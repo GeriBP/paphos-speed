@@ -54,7 +54,7 @@ REALHOOKif(kd<5.5){ vec3 wall=diffuseColor.rgb; { float mx=max(wall.r,max(wall.g
   else { float riser=st<2.5?.0:.34; bool isD=abs(h.x-dx)<.5; float np=max(1.,floor((uw-1.6)/1.5+.5)),pw=(uw-.4)/np; float fr=1.-smoothstep(.045,.045+w,min(min(h.x-a.x,b.x-h.x),b.y-h.y)); fr=max(fr,1.-smoothstep(.03,.03+w,abs(abs(h.x-dx)-.5))); fr=max(fr,(isD?0.:1.-smoothstep(.025,.025+w,pw*.5-abs(fract((h.x-a.x)/pw)*pw-pw*.5)))); fr=max(fr,1.-smoothstep(.03,.03+w,abs(h.y-2.08)));
    float bs=(h.y<riser&&!isD)?1.:0.; vec3 rm=room(h,S,uw,st,sd); float F=.05+.8*pow(1.-ndv,4.); vec3 rf=mirror(V,N)*(1.-uNight*.85); vec3 gl=rm*(1.-F);
    if((st>3.5&&st<4.5||st>5.5&&st<6.5)&&!isD&&h.y<2.){ vec2 pc=h/vec2(.95,1.3); vec2 pf=fract(pc); float ph=h21(floor(pc)+sd*33.); if(ph>.62){ float po=rect(pf,vec2(.08,.1),vec2(.92,.93),.01+w); vec3 pcx=mix(pal(fract(ph*9.)),vec3(.93),step(.5,fract(ph*5.))*.85); pcx=mix(pcx,vec3(.93),rect(pf,vec2(.18,.55),vec2(.82,.8),.01+w)*.8); pcx=mix(pcx,pal(fract(ph*23.)),rect(pf,vec2(.25,.2),vec2(.75,.42),.01+w)); gl=mix(gl,pcx,po*.94);} }
-   g=mix(gl,fc,max(fr,bs)); vec2 s2=h+SL*D; if(ndl>.02&&(s2.y>b.y||s2.x<a.x||s2.x>b.x))g*=.72; float gg=m*(1.-max(fr,bs)); gE=mix(rm*(.13+uNight*1.4),rf,F)*gg; g=mix(g,g*.30,gg); } }
+   g=mix(gl,fc,max(fr,bs)); vec2 s2=h+SL*D; if(ndl>.02&&(s2.y>b.y||s2.x<a.x||s2.x>b.x))g*=.72; float gg=m*(1.-max(fr,bs)); gE=mix(rm*(.13+uNight*.42),rf,F)*gg; g=mix(g,g*.30,gg); } }
  diffuseColor.rgb=mix(wall*mix(.75,1.,smoothstep(0.,.5,P.y)),g,m);
 } else if(kd<8.5&&kd>7.5){ float s=fract(P.x*3.6),t=fract(P.y*2.8),ff=clamp(1.-length(cameraPosition-vW)/110.,0.,1.); diffuseColor.rgb*=1.-ff*(.34*smoothstep(.5,.95,abs(s-.5)*2.)+.22*step(t,.13)); diffuseColor.rgb*=.78+.3*h21(floor(vec2(P.x*3.6,P.y*2.8)))*ff+.15*(1.-ff)+.2*vn(vW.xz*1.1);
 } else if(kd>11.5&&kd<12.5){ float bar=step(abs(fract(P.x/.12)-.5),.13); float rail=step(.93,P.y)+step(P.y,.09); if(rail<.5){ if(w<.016){ if(bar<.5)discard; } else diffuseColor.a=mix(bar,.27,clamp((w-.016)*70.,0.,1.)); }
@@ -73,14 +73,14 @@ const REALK = `if(kd>39.5){ vec3 c=diffuseColor.rgb; float al=vW.x*.71+vW.z*.71,
  else if(kd<47.5){ vec2 g=P/.24; g.x+=.5*mod(floor(g.y),2.); vec2 f=fract(g)-.5; float e=step(P.y,.05)+step(.93,fract(P.y)*step(P.y,1.01)); if(w<.05&&length(f)<.36&&e<.5)discard; if(w>=.05)c*=.72; }
  else if(kd<49.5){ float x=abs(fract(P.x/.24)-.5)*.24,y=P.y,r=.026+.055*exp(-pow((y-.34)*5.2,2.))+.02*exp(-pow((y-.72)*14.,2.)); if(y<.94&&y>.08){ if(w<.035){ if(x>r)discard; c*=1.-.45*smoothstep(.2,1.,x/r); } else diffuseColor.a=.55; } }
  else if(kd<50.5){ float s=fract(P.x/.34); if(w<.05){ if(s>.32)discard; } else diffuseColor.a=.38; }
- else if(kd<51.5){ vec2 g=vec2(P.x/2.4,P.y/.95),f=min(fract(g),1.-fract(g))*vec2(2.4,.95); c*=.92+.1*h21(floor(g))+.06*n; c*=1.-.35*lod*(1.-smoothstep(.006,.014+w,min(f.x,f.y))); c*=.95; gE=mirror(V,N)*(.03+.4*pow(1.-ndv,4.)); }
+ else if(kd<51.5){ vec2 g=vec2(P.x/2.4,P.y/.95),f=min(fract(g),1.-fract(g))*vec2(2.4,.95); c*=.92+.1*h21(floor(g))+.06*n; c*=1.-.35*lod*(1.-smoothstep(.006,.014+w,min(f.x,f.y))); c*=.95; if(abs(N.y)<.5)gE=mirror(V,N)*(.03+.4*pow(1.-ndv,4.)); }
  else if(kd<52.5){ vec2 g=P/vec2(.26,.13); g.x+=h21(vec2(floor(g.y),2.))*.6+.5*mod(floor(g.y),2.); vec2 f=min(fract(g),1.-fract(g)); c*=.72+.45*h21(floor(g))*lod+.22*(1.-lod); c*=1.-.35*lod*(1.-smoothstep(.02,.1,min(f.x,f.y))); }
  else if(kd<53.5){ c=mix(vec3(.05,.42,.52),vec3(.35,.8,.85),vn(vW.xz*1.6+uTime*.5)*.6); vec3 wn=normalize(vec3((texture2D(tWater,vW.xz*.23+uTime*.02).rg-.5)*.22,1.).xzy); vec3 rf=mirror(V,wn); float Fw=.02+.9*pow(1.-max(-dot(V,wn),.05),5.); float net=pow(1.-min(1.,abs(texture2D(tWater,vW.xz*.12+uTime*.011).b-texture2D(tWater,vW.zx*.10-uTime*.013).b)*5.),3.); c=vec3(.07,.40,.50)*(.8+.7*net); gE=rf*Fw+vec3(.0,.10,.13)*uNight; }
  else if(kd>54.5){ c*=.55+.5*vn(vec2(al*1.1,vW.y*2.2))+.35*vn(vec2(al*4.,vW.y*5.)); }
- else { float a=vn(vW.xz*.4),b=vn(vW.xz*9.); c*=.72+.3*a+.3*b*lod+.15*(1.-lod); }
+ else { float a=vn(vW.xz*.4),b=vn(vW.xz*9.),gg=smoothstep(.0,.06,c.g-max(c.r,c.b)); if(gg>0.){ vec3 gt=mix(texture2D(tGrass,vW.xz*.33).rgb,texture2D(tGrass,vec2(vW.x*.8-vW.z*.6,vW.x*.6+vW.z*.8)*.083).rgb,.4)/vec3(.074,.125,.016); c=mix(c,mix(vec3(.105,.165,.032),vec3(.17,.19,.055),a)*mix(vec3(1.),gt,.8),gg*(abs(N.y)>.5?1.:.6)); } c*=.72+.3*a+.3*b*lod+.15*(1.-lod); }
  diffuseColor.rgb=c;
 } else `;
-const EMI = `totalEmissiveRadiance+=gE; if(uNight>.01)totalEmissiveRadiance+=gM*uNight*step(.5,gSeed)*mix(vec3(1.,.72,.38),vec3(.85,.9,1.),step(.92,gSeed))*(.3+gSeed*.5);`;
+const EMI = `totalEmissiveRadiance+=gE; if(uNight>.01)totalEmissiveRadiance+=gM*uNight*step(.5,gSeed)*mix(vec3(1.,.72,.38),vec3(.85,.9,1.),step(.92,gSeed))*(.05+gSeed*.16)*(.55+.45*sin(vF.x*3.1+gSeed*40.)*sin(vF.y*2.3+gSeed*9.));`;
 const BODY = BODY0.replace('REALHOOK', REALK);
 const AWN = ['#b3372c', '#1f5c8f', '#2f6b4a', '#c98a2b', '#7a2f3a', '#e8e0cf', '#35424f'];
 
