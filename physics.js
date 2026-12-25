@@ -21,19 +21,21 @@ export const SPECS = {
 };
 const torque = (T, r) => { let i = 1; while (i < T.length - 1 && r > T[i][0]) i++; const a = T[i - 1], b = T[i]; return lerp(a[1], b[1], clamp((r - a[0]) / (b[0] - a[0]), 0, 1)); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, G = 9.81;
-export function newState(kind, x, z, th) { return { kind, x, z, th, wx: 0, wz: 0, r: 0, steer: 0, gear: 0, rpm: 850, boost: 0, shift: 0, y: floorH(x, z, level(x, z)) + .17, pitch: 0, roll: 0, bp: 0, br: 0, bvp: 0, bvr: 0, spin: 0, skid: 0, slip: 0, hit: 0, road: null, onRoad: true, vx: 0, load: 0, man: 0, pw: 0 }; }
+export function newState(kind, x, z, th) { return { kind, x, z, th, wx: 0, wz: 0, r: 0, steer: 0, gear: 0, rpm: 850, boost: 0, shift: 0, y: floorH(x, z, level(x, z)) + .17, pitch: 0, roll: 0, bp: 0, br: 0, bvp: 0, bvr: 0, spin: 0, skid: 0, slip: 0, hit: 0, road: null, onRoad: true, vx: 0, load: 0, back: false, pw: 0 }; }
 
-// Q and E (or the buttons and a gamepad): d is -1 or 1. The gear stays the driver's until HOLD seconds pass without a shift; then the automatic is back. false: that gear is not possible now
-export const HOLD = 7;
+// manual gears (inp.manual): Q and E, the buttons or a gamepad; d is -1 or 1. Below first comes reverse (s.back), only below CREEP. false: that gear is not possible now
+export const CREEP = 5 / 3.6;
 export function shiftGear(s, d) {
-  const c = SPECS[s.kind], g = s.gear + d; if (s.vx < -.5 || g < 0 || g >= c.gears.length) return false; if (d < 0 && Math.abs(s.vx) / c.R * 9.549 * c.gears[g] * c.fin > c.red * 1.02) return false;   // would over-rev the engine
-  s.gear = g; s.man = HOLD; s.shift = d > 0 ? (c.sh || .2) * .8 : .12; if (d > 0 && c.turbo && s.boost > .5) s.bov = s.boost; return true;
+  const c = SPECS[s.kind], g = s.gear + d; if (s.back) { if (d < 0 || s.vx < -CREEP) return false; s.back = false; s.shift = .15; return true; }
+  if (g < 0) { if (Math.abs(s.vx) > CREEP) return false; s.back = true; s.shift = .15; return true; }
+  if (g >= c.gears.length || d < 0 && Math.abs(s.vx) / c.R * 9.549 * c.gears[g] * c.fin > c.red * 1.02) return false;   // would over-rev the engine
+  s.gear = g; s.shift = d > 0 ? (c.sh || .2) * .8 : .12; if (d > 0 && c.turbo && s.boost > .5) s.bov = s.boost; return true;
 }
 
 export const DR = { lat: .4, on: .6 };
 // power slide, 0 to 1, rear-wheel drive only: full lock and full gas in a gear whose torque comes near the grip of the rear tyres (first, much less second) spin them up. A slide that is there already, from the handbrake too, is kept up by the gas alone. Off the gas it is over at once
 function power(s, c, inp, dt) {
-  const p = s.pw || 0; if (!c.drift || inp.calm || s.vx < .5 || inp.brake > .1 || (s.gas || 0) < .3 && !inp.gas) return Math.max(0, p - dt * 3.5);
+  const p = s.pw || 0; if (!c.drift || inp.calm || s.back || s.vx < .5 || inp.brake > .1 || (s.gas || 0) < .3 && !inp.gas) return Math.max(0, p - dt * 3.5);
   const ratio = c.gears[s.gear] * c.fin, rear = c.m * G * c.a / (c.a + c.b) * c.mu * (s.onRoad ? 1 : .8), u = torque(c.tc, Math.max(s.rpm, c.red * .55)) * ratio / c.R * c.eff / (1 + c.rot * ratio * ratio) / rear;
   const side = Math.atan2(s.wx * -Math.cos(s.th) + s.wz * Math.sin(s.th), Math.max(2.5, s.vx)), slide = clamp((Math.abs(side) - .16) / .14, 0, 1), ask = clamp((Math.abs(inp.steer) - .75) / .2, 0, 1) * clamp((u - .56) / .14, 0, 1), keep = slide * clamp((u - .3) / .12, 0, 1) * (inp.steer * side > .02 ? .45 : 1);
   const go = Math.max(ask, keep) * clamp(((s.gas || 0) - .55) / .35, 0, 1); return clamp(p + (go > p ? 2.6 : -1.6) * dt, Math.min(p, go), Math.max(p, go));
@@ -49,20 +51,21 @@ export function step(s, inp, dt) {
   s.steer += clamp(want - s.steer, -dt * (c.sr || 3.4), dt * (c.sr || 3.4));
   // engine and gearbox
   const ratio = c.gears[s.gear] * c.fin, wr = av / c.R * 9.549 * ratio; let th = inp.gas, brk = inp.brake, rev = false;
-  if (inp.brake > 0 && vx < .8) { rev = true; th = inp.brake * .75; brk = 0; } if (inp.gas > 0 && vx < -.8) { brk = inp.gas; th = 0; }
-  if (s.man > 0) { if (Math.abs(beta) < .2 || av < 3) s.man -= dt; if (rev) s.man = 0; else if (s.gear > 0 && wr < c.idle * (av < 1 ? 2 : 1.15)) s.gear--; }   // your own gear: kept through a slide, and it never stalls
-  if (s.shift > 0) s.shift -= dt; else if (!rev && !(s.man > 0)) {
+  const man = inp.manual; if (!man) s.back = false;
+  if (s.back) { th = 0; if (inp.gas > 0) { if (vx < .8) { rev = true; th = inp.gas * .75; } else brk = Math.max(brk, inp.gas); } } else {
+    if (!man && inp.brake > 0 && vx < .8) { rev = true; th = inp.brake * .75; brk = 0; } if (inp.gas > 0 && vx < -.8) { brk = Math.max(brk, inp.gas); th = 0; } }
+  if (s.shift > 0) s.shift -= dt; else if (!rev && !man) {
     const up = lerp(c.red * .42, c.red * (c.up || .93), th), dn = lerp(c.red * .2, c.red * (c.dn || .46), th);
     if (wr > up && s.gear < c.gears.length - 1) { s.gear++; s.shift = c.sh || .2; if (c.turbo && s.boost > .5) s.bov = s.boost; } else if (wr < dn && s.gear > 0 && c.gears[s.gear - 1] / c.gears[s.gear] * wr < c.red * .86) { s.gear--; s.shift = .12; }
   }
-  if (rev) s.gear = 0; const neutral = inp.hand && av < 1.2 && !rev;                    // handbrake on and standing still: out of gear, the engine revs freely
-  if (neutral) s.gear = 0;
+  if (rev) s.gear = 0; const neutral = inp.hand && av < 1.2 && (!rev || man);                    // handbrake on and standing still: out of gear, the engine revs freely
+  if (neutral && !man) s.gear = 0;
   const tr = Math.max(wr * (1 + .2 * pw), c.idle, th * (c.launch || Math.min(c.red * .5, 3400)) * (s.gear === 0 ? 1 : 0)); if (neutral) { const go = c.idle + th * (c.red * 1.06 - c.idle); s.rpm = Math.min(c.red, s.rpm + (go - s.rpm) * Math.min(1, dt * (go > s.rpm ? 3.4 : 2.1))); if (s.rpm >= c.red) s.rpm -= 260; } else s.rpm += (Math.min(tr, c.red) - s.rpm) * Math.min(1, dt * (s.rpm > tr + 1500 ? 6 : 14));
   const n = s.rpm / c.red, curve = clamp(.42 + 1.5 * n - 1.05 * n * n, .3, 1); s.boost += ((th > .3 && s.rpm > 2600 ? 1 : 0) - s.boost) * dt * (th > .3 ? 2.6 : 7); s.load = th;
-  let F = s.shift > 0 ? 0 : th * (c.tc ? torque(c.tc, s.rpm) : c.tq * curve) * (1 - c.turbo * .35 * (1 - s.boost)) * ratio / c.R * (c.eff || .88) / (1 + (c.rot || 0) * ratio * ratio); if (wr > c.red || neutral) { F = 0; if (s.man > 0 && th > .5) s.rpm -= 260; } if (rev) F = vx > -11 ? -F * .7 : 0;
+  let F = s.shift > 0 ? 0 : th * (c.tc ? torque(c.tc, s.rpm) : c.tq * curve) * (1 - c.turbo * .35 * (1 - s.boost)) * ratio / c.R * (c.eff || .88) / (1 + (c.rot || 0) * ratio * ratio); if (wr > c.red || neutral) { F = 0; if (man && th > .5) s.rpm -= 260; } if (rev && !neutral) F = vx > -11 ? -F * .7 : 0;
   // surface
   const mu = c.mu * (s.onRoad ? 1 : dirt), Fzf = c.m * G * c.b / L * (1 - clamp(s.ax || 0, -9, 9) * .035), Fzr = c.m * G - Fzf, dir = Math.sign(vx) || 1;
-  const eng = vx * -(s.shift > 0 || th > .05 ? 0 : 260 * c.gears[s.gear] / 3.6) * (s.man > 0 ? .4 : .12), B = brk * c.m * G * 1.05;
+  const eng = vx * -(s.shift > 0 || th > .05 ? 0 : 260 * c.gears[s.gear] / 3.6) * (man ? .4 : .12), B = brk * c.m * G * 1.05;
   let Xf = F * (c.awd === 1 ? 1 : c.awd === .5 ? .45 : 0) - dir * B * .68 * Math.min(1, av / .4), Xr = F * (c.awd === 1 ? 0 : c.awd === .5 ? .55 : 1) - dir * B * .32 * Math.min(1, av / .4) + eng, latR = 1;
   if (inp.hand) { Xr = -dir * mu * Fzr * .62 * Math.min(1, av / .5); latR = .78; } else if (c.tail) latR = 1 - c.tail * gas * clamp((vx - 9) / 6, 0, 1) * Math.min(1, Math.abs(s.steer) / Math.max(.05, max)) * (s.shift > 0 ? .6 : 1); latR *= 1 - DR.lat * pw;
   const mf = mu * Fzf, mr = mu * Fzr * 1.07, slide = Math.min(1, Math.max(0, Math.abs(beta) - (c.hold ? hold * .6 : .04)) * 7) * (1 - free), pull = Math.max(.35, 1 - slide * .6 - Math.min(c.lat ? .42 : .25, Math.abs(s.steer) / Math.max(.05, max) * (c.lat ? .42 : .25) * clamp((av - 5) / 8, 0, 1)) * (1 - free)); if (!brk && !inp.hand) { const lim = F > 0 ? lerp(pull, 1, pw) : 1; Xf = clamp(Xf, -mf * lim, mf * lim); Xr = clamp(Xr, -mr * lim, mr * lim); }   // traction control: sideways grip comes first
