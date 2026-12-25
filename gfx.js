@@ -120,15 +120,15 @@ export function groundMap(W) { groundTex.image = { data: W.H, width: W.nx, heigh
 const UP = new THREE.Vector3(0, 1, 0), R = new THREE.Vector3(), Q = new THREE.Vector3();
 export class Sun {
   constructor(scene) {
-    this.l = [0, 1, 2].map(i => { const l = new THREE.DirectionalLight(0xffffff, 1); l.castShadow = true; Object.assign(l.shadow.camera, { near: 5, far: 1400 }); l.shadow.autoUpdate = false; scene.add(l, l.target); return l; }); this.frame = 0; this.at = new THREE.Vector3(1e9, 0, 0);
+    this.l = [0, 1, 2].map(i => { const l = new THREE.DirectionalLight(0xffffff, 1); l.castShadow = true; Object.assign(l.shadow.camera, { near: 5, far: 1400 }); l.shadow.autoUpdate = false; scene.add(l, l.target); return l; }); this.frame = 0; this.pace = 2; this.at = new THREE.Vector3(1e9, 0, 0);
   }
   // sizes in pixels per map, half widths in metres
   set(on, px, half) { this.half = half; this.l.forEach((l, i) => { l.visible = i === 0 || on && !!half[i]; l.castShadow = on && !!half[i]; const s = l.shadow; if (half[i]) { Object.assign(s.camera, { left: -half[i], right: half[i], top: half[i], bottom: -half[i] }); s.camera.updateProjectionMatrix(); s.bias = -[.00012, .0002, .0005][i]; s.normalBias = [.018, .05, .22][i] * (half[i] / [24, 85, 330][i]) * 2048 / px[i] * 1; } if (px[i] && s.mapSize.x !== px[i]) { s.mapSize.set(px[i], px[i]); s.map?.dispose(); s.map = null; } }); this.at.x = 1e9; }
   color(dir, c) { this.dir = dir; this.l.forEach(l => { l.color.setRGB(c.x, c.y, c.z); }); this.at.x = 1e9; }
   // x, y, z: where the player is; fx, fz: where they look; wide: metres to cover (bird's eye)
   update(x, y, z, fx, fz, wide = 0) {
-    this.frame++; R.crossVectors(UP, this.dir).normalize(); Q.crossVectors(this.dir, R); const far = Math.hypot(x - this.at.x, z - this.at.z) > 24 || this.frame % 40 === 0;
-    this.l.forEach((l, i) => { if (!l.castShadow && i) return; if (i === 2 && !far && !wide) return; let h = this.half[i] || 60; if (wide) { h = [wide * .5, wide, wide * 1.7][i]; } const c = l.shadow.camera; if (Math.abs(c.right - h) > .01) { Object.assign(c, { left: -h, right: h, top: h, bottom: -h }); c.updateProjectionMatrix(); }
+    this.frame++; R.crossVectors(UP, this.dir).normalize(); Q.crossVectors(this.dir, R); const far = Math.hypot(x - this.at.x, z - this.at.z) > 24 || this.frame % 40 === 0, jump = Math.hypot(x - (this.px ?? 1e9), z - this.pz) > 12; this.px = x; this.pz = z;
+    this.l.forEach((l, i) => { if (!l.castShadow && i) return; if (!wide && (i === 2 && !far || i === 1 && !jump && this.frame % this.pace)) return; let h = this.half[i] || 60; if (wide) { h = [wide * .5, wide, wide * 1.7][i]; } const c = l.shadow.camera; if (Math.abs(c.right - h) > .01) { Object.assign(c, { left: -h, right: h, top: h, bottom: -h }); c.updateProjectionMatrix(); }
       const o = wide ? 0 : h * .62, X = x + fx * o, Z = z + fz * o, px = l.shadow.mapSize.x, t = 2 * h / px, a = Math.round((X * R.x + y * R.y + Z * R.z) / t) * t, b = Math.round((X * Q.x + y * Q.y + Z * Q.z) / t) * t, d = X * this.dir.x + y * this.dir.y + Z * this.dir.z;
       l.target.position.set(0, 0, 0).addScaledVector(R, a).addScaledVector(Q, b).addScaledVector(this.dir, d); l.position.copy(l.target.position).addScaledVector(this.dir, 700); l.shadow.needsUpdate = l.castShadow; });
     if (far) this.at.set(x, y, z);
