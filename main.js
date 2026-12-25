@@ -57,7 +57,7 @@ addEventListener('resize', resize);
 
 // ---------- game state
 let signs, lights = false, camMode = 0, mode = 'title', paused = false, foot = null, shop = null, venue = null, quest = null, inside = false, dest = null, guide = null, chal = null, job = null, routeMesh = null, bird = null, now = 0;
-let multi = null, seat = null; const cars = []; let me = null;               // cars: every car you can use; me: the one you are in
+let multi = null, seat = null, lastCar = null; const cars = []; let me = null;               // cars: every car you can use; me: the one you are in
 const keys = {}, touch = { x: 0, y: 0, gas: 0, brake: 0, hand: 0, run: 0 }, look = { yaw: 0, pitch: .0, t: 0 };
 const PLACES = [['Paphos Castle', [-1078, 1345]], ['Paphos Lighthouse', LAND.light], ['Roman Odeon', LAND.odeon], ['Saranta Kolones', LAND.kolones], ['Tombs of the Kings', LAND.tombs], ['Agia Kyriaki Chrysopolitissa', LAND.chryso], ['Pafiako Stadium', LAND.stadium], ['Paphos Town Hall', LAND.town], ['Kings Avenue Mall', [-503, 23]], ['I Love Pafos sign', [-304, 1108]], ['Municipal Market', [8, -1375]], ['Paphos General Hospital', [2446, -2512]], ['Harbour Bus Station', [-700, 1070]], ['Municipal Baths beach', [-272, 1153]], ['Konia church', [3522, -2094]], ['Konia square', [3570, -2110]]];
 
@@ -98,12 +98,18 @@ function collideCars() {
 const P = () => foot ? foot : me ? me.s : { x: 0, z: 0 };
 function getOut() {
   if (!me || me.s.speed > 3) { toast('Stop the car first'); return; } if (chal) endChal('Challenge cancelled: you left the car'); const s = me.s, l = [-Math.cos(s.th), Math.sin(s.th)]; let x, z; for (const o of [-1.7, 1.7, -2.6, 2.6]) { x = s.x + l[0] * o; z = s.z + l[1] * o; if (!hitWalls(x, z, .5)) break; }
-  s.wx = s.wz = s.r = 0; foot = { x, z, y: floorH(x, z, s.y), th: s.th, vy: 0, v: 0, ph: 0 }; look.yaw = s.th; look.pitch = -.12; const c = me; me = null; poseCar(c); hero.visible = true; toast('On foot'); syncTouch();
+  s.wx = s.wz = s.r = 0; foot = { x, z, y: floorH(x, z, s.y), th: s.th, vy: 0, v: 0, ph: 0 }; look.yaw = s.th; look.pitch = -.12; const c = lastCar = me; me = null; poseCar(c); hero.visible = true; toast('On foot'); syncTouch();
 }
 function nearestCar() { let b = null, bd = 3.6; for (const c of cars) { const d = Math.hypot(c.s.x - foot.x, c.s.z - foot.z); if (d < bd) { bd = d; b = { c }; } } for (const n of W.parkedNear) for (const q of n.live) { const d = Math.hypot(q[0] - foot.x, q[1] - foot.z); if (!q.gone && d < bd) { bd = d; b = { q }; } } const r = multi.lift(foot.x, foot.z, bd); return r ? { r } : b; }
 function getIn() {
-  const b = nearestCar(); if (!b || inside) return; if (b.r) return rideWith(b.r); let c = b.c; if (b.q) { const q = b.q; q.gone = true; c = addCar(KINDN[q[3]], q[0], q[1], q[2], q.color); c.pid = q.id; W.parkedNear.forEach(n => n.x = 1e9); } me = c; foot = null; hero.visible = false; document.exitPointerLock?.(); look.t = 0; toast(RIDES[c.kind]?.name || { hatch: 'City hatchback', suv: 'Family SUV', pickup: 'Double-cab pickup', sedan: 'Family saloon', van: 'Delivery van' }[c.kind]); syncTouch();
+  const b = nearestCar(); if (!b || inside) return; if (b.r) return rideWith(b.r); let c = b.c; if (b.q) { const q = b.q; q.gone = true; c = addCar(KINDN[q[3]], q[0], q[1], q[2], q.color); c.pid = q.id; W.parkedNear.forEach(n => n.x = 1e9); } sitIn(c);
 }
+function sitIn(c) {
+  me = c; foot = null; hero.visible = false; document.exitPointerLock?.(); look.t = 0; toast(RIDES[c.kind]?.name || { hatch: 'City hatchback', suv: 'Family SUV', pickup: 'Double-cab pickup', sedan: 'Family saloon', van: 'Delivery van' }[c.kind]); syncTouch();
+}
+// straight back into the car you left, however far away it is
+const leftCar = () => foot && !foot.ride && !inside && !bird ? cars.includes(lastCar) ? lastCar : cars.find(c => c.own) : null;
+function backToCar() { const c = leftCar(); if (!c) return; sitIn(c); camSnap = true; updateNear(c.s.x, c.s.z, true); }
 // copilot in a friend's car. You still count as on foot, but foot.ride names the car and seat is that car on this screen
 function rideWith(r) {
   if (r.full) { toast(`The seat next to ${r.name} is taken`); return; } if (r.speed > 3) { toast(`${r.name} has to stop first`); return; }
@@ -231,7 +237,7 @@ function readInput(dt) {
 function press(k) {
   if (mode !== 'play') return; if (k === 'Escape') { if (openP) closeP(); else if (bird) toggleBird(); else openPanel('optP'); return; }
   if (k === 'KeyM') return openP === 'mapP' ? closeP() : openPanel('mapP'); if (k === 'KeyT') return openP === 'retosP' ? closeP() : openPanel('retosP'); if (k === 'KeyJ' && multi.on) return multi.answer(1); if (k === 'KeyN') return openP === 'netP' ? closeP() : openPanel('netP'); if (k === 'KeyG') return openP === 'carsP' ? closeP() : openPanel('carsP'); if (openP) return; if (k === 'KeyB') return toggleBird(); if (bird) return;
-  if (k === 'KeyF') foot?.ride ? leaveRide() : foot ? getIn() : getOut(); else if (k === 'KeyE') useAction()?.[1](); else if (k === 'KeyC') { if (foot && !foot.ride) save.foot = save.foot === '1' ? '3' : '1'; else { camMode = (camMode + 1) % 3; if (camMode === 1 && !(me || seat).model) camMode = 2; camSnap = true; } } else if (k === 'KeyL') lights = !lights; else if (k === 'KeyR' && me) { if (chal) { const h = chal, i = h.i ? h.c.cps[h.i - 1] : h.c.pts[0], n = h.c.cps[h.i]; respawn(i, n); } else if (!quest.reset()) respawn(); }
+  if (k === 'KeyF') foot?.ride ? leaveRide() : foot ? getIn() : getOut(); else if (k === 'KeyE') useAction()?.[1](); else if (k === 'KeyC') { if (foot && !foot.ride) save.foot = save.foot === '1' ? '3' : '1'; else { camMode = (camMode + 1) % 3; if (camMode === 1 && !(me || seat).model) camMode = 2; camSnap = true; } } else if (k === 'KeyL') lights = !lights; else if (k === 'KeyR' && !me) backToCar(); else if (k === 'KeyR') { if (chal) { const h = chal, i = h.i ? h.c.cps[h.i - 1] : h.c.pts[0], n = h.c.cps[h.i]; respawn(i, n); } else if (!quest.reset()) respawn(); }
 }
 function respawn(a, n) { const s = me.s, p = a ? placeOnRoad(...a, ...n) : placeOnRoad(s.x, s.z); Object.assign(s, newState(s.kind, p.x, p.z, p.th)); camSnap = true; }
 addEventListener('keydown', e => { if (e.target.matches?.('input,select')) { if (e.key === 'Escape') { e.target.blur(); closeP(); } return; } if (/^(Arrow|Space|Tab)/.test(e.code) && !openP && mode === 'play') e.preventDefault(); if (!e.repeat) { keys[e.code] = true; if (e.code === 'KeyH') snd.horn(true); if (!e.ctrlKey && !e.metaKey) press(e.code); } });
@@ -249,7 +255,7 @@ function syncTouch() { const f = !!foot; $('touch').hidden = !document.body.clas
   const hold = (i, k) => { const b = $(i); b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); touch[k] = 1; }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { touch[k] = 0; if (k === 'gas') touch.hand = 0; }); }; hold('pGas', 'gas'); hold('pBrake', 'brake'); hold('pHand', 'hand'); hold('pRun', 'run');
   $('pGas').addEventListener('pointermove', e => { if (!$('pGas').hasPointerCapture(e.pointerId)) return; touch.hand = e.clientY < $('pGas').getBoundingClientRect().top - 8 ? 1 : 0; });   // slide the thumb up for the handbrake
   $('pF').onclick = () => press('KeyF'); $('pE').onclick = () => press('KeyE'); $('pC').onclick = () => press('KeyC'); }
-for (const [i, k] of [['bRetos', 'KeyT'], ['bNet', 'KeyN'], ['bCars', 'KeyG'], ['bMap', 'KeyM'], ['bCam', 'KeyC'], ['bReset', 'KeyR'], ['bF', 'KeyF'], ['bBird', 'KeyB'], ['bOpt', 'Escape'], ['birdX', 'KeyB']]) $(i).onclick = e => { press(k); e.currentTarget.blur(); };
+for (const [i, k] of [['bRetos', 'KeyT'], ['bNet', 'KeyN'], ['bCars', 'KeyG'], ['bMap', 'KeyM'], ['bCam', 'KeyC'], ['bReset', 'KeyR'], ['bBack', 'KeyR'], ['bF', 'KeyF'], ['bBird', 'KeyB'], ['bOpt', 'Escape'], ['birdX', 'KeyB']]) $(i).onclick = e => { press(k); e.currentTarget.blur(); };
 $('goalX').onclick = () => { if (chal) endChal('Challenge cancelled'); else if (quest.on) quest.end('Quest cancelled'); else { job = null; clearGuide(); } };
 
 // ---------- panels and bird's eye
@@ -304,7 +310,7 @@ function zone(x, z) { const Z = [['Harbour', -850, 1150], ['Kato Paphos', -150, 
 let hudT = 0, lastName = '';
 function hud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = .05; const p = inside ? venue : P(), r = nearRoad(p.x, p.z, 6); if (r && r.k < 6 && r.e.n) lastName = W.names[r.e.n]; $('streetName').textContent = inside ? venue.name : lastName || 'Paphos'; const z = zone(p.x, p.z); $('area').textContent = z; save.zones[z] = (save.zones[z] || 0) + .05;
-  drawMini(); drawTach(); const a = bird ? null : useAction(), n = foot && !foot.ride && !a && !inside && !bird && nearestCar(), t = a ? `E  ${a[0]}` : n ? n.r ? `F  Ride with ${n.r.name}` : 'F  Get in' : ''; $('prompt').hidden = !t; if (t) $('prompt').textContent = isTouch ? t.slice(3) : t;
+  drawMini(); drawTach(); const a = bird ? null : useAction(), n = foot && !foot.ride && !a && !inside && !bird && nearestCar(), t = a ? `E  ${a[0]}` : n ? n.r ? `F  Ride with ${n.r.name}` : 'F  Get in' : ''; const far = leftCar(); $('bBack').hidden = !far || Math.hypot(far.s.x - foot.x, far.s.z - foot.z) < 25; $('prompt').hidden = !t; if (t) $('prompt').textContent = isTouch ? t.slice(3) : t;
   const G = $('goal'), qh = quest.hud(guide ? routeLeft() : 0), show = chal || guide || qh; G.hidden = !show || !!bird; if (qh) { $('goalT').textContent = qh[0]; $('goalS').textContent = qh[1]; } else if (chal) { $('goalT').textContent = fmt(chal.t); $('goalS').textContent = `${chal.net ? multi.place() : chal.c.n}, gate ${chal.i + 1} of ${chal.c.cps.length}`; } else if (job && guide) { $('goalT').textContent = job.left > 0 ? fmt(job.left) : 'Late'; $('goalS').textContent = `${job.items} to ${job.name}, ${Math.round(routeLeft() / 10) * 10} m`; } else if (guide) { const l = routeLeft(); $('goalT').textContent = l > 950 ? `${(l / 1000).toFixed(1)} km` : `${Math.round(l / 10) * 10} m`; $('goalS').textContent = guide.name; }
   { const k = G.hidden ? '' : $('goalS').textContent + innerWidth; if (k !== clearK) { clearK = k; const T = $('toast'); T.style.marginTop = 0; const y = T.offsetTop, a = G.offsetTop, b = a + G.offsetHeight; if (k && a < y + 12 && b + 6 > y) T.style.marginTop = b + 6 - y + 'px'; } }   // messages stay clear of the goal panel
 }
