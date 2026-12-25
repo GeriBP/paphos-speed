@@ -43,6 +43,7 @@ export async function loadData(progress) {
 export function ring(a) { const o = [[a[0] / 10, a[1] / 10]]; let x = a[0], z = a[1]; for (let i = 2; i < a.length; i += 2) { x += a[i]; z += a[i + 1]; o.push([x / 10, z / 10]); } return o; }
 
 export function groundH(x, z) {
+  if (x > -460 && x < -200 && z > 1100 && z < 1250 && W.terrace) { const f = W.terrace(x, z); if (f !== null) return f; }   // the terraces of the municipal baths (bay.js)
   const fx = (x - W.gx0) / W.G, fz = (z - W.gz0) / W.G;
   const i = Math.min(Math.max(Math.floor(fx), 0), W.nx - 2), j = Math.min(Math.max(Math.floor(fz), 0), W.nz - 2), u = fx - i, v = fz - j, H = W.H, k = j * W.nx + i;
   const a = H[k], b = H[k + 1], c = H[k + W.nx], d = H[k + W.nx + 1];
@@ -70,7 +71,7 @@ W.inDist = (x, z) => (x + 686) ** 2 + (z - 1154) ** 2 < 2040 * 2040; W.up = (x, 
 export function isLand(x, z) {
   const i = Math.floor((x - W.gx0) / W.G), j = Math.floor((z - W.gz0) / W.G);
   if (i < 0 || j < 0 || i >= W.nx - 1 || j >= W.nz - 1) return false;
-  if (W.decks && x > -1080 && x < -290 && z > 1150 && z < 1400) for (const D of W.decks) if (inPoly(D, x, z)) return true;
+  if (W.decks && x > -1080 && x < -240 && z > 1130 && z < 1400) for (const D of W.decks) if (inPoly(D, x, z)) return true;
   const m = W.mask[j][i]; if (m === '1') return true; if (m === '0') return false;
   const t = W.coastTris, s = (a, b, c) => (x * 10 - t[c]) * (t[b + 1] - t[c + 1]) - (t[b] - t[c]) * (z * 10 - t[c + 1]);
   for (const q of W.coastCells.get(j * W.nx + i) || []) {

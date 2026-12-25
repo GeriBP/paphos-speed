@@ -10,9 +10,9 @@ import { Net, MAX, available, cleanCode, cleanName, num, enc, dec } from './net.
 
 const $ = i => document.getElementById(i), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const angd = (a, b) => { let d = (b - a) % 6.28319; return d > 3.14159 ? d - 6.28319 : d < -3.14159 ? d + 6.28319 : d; };
-const TINT = [{ n: 'Blue', paint: '#1c4590', ui: '#4b9bff' }, { n: 'Red', paint: '#9e1219', ui: '#ff5a52' }, { n: 'Yellow', paint: '#d39a0c', ui: '#ffd23e' }, { n: 'Green', paint: '#0f5f38', ui: '#3ddc84' }, { n: 'Orange', paint: '#e06c00', ui: '#ff8f2e' }, { n: 'Purple', paint: '#43207a', ui: '#b98aff' }, { n: 'White', paint: '#d9dde0', ui: '#ffffff' }, { n: 'Black', paint: '#0b0c0f', ui: '#7d8794' }];   // one colour per place, so nobody shares one
-// a player's colour is a place in TINT, or a hex code of their own
-const looks = new Map(), look = c => isHex(c) ? looks.get(c) || looks.set(c, { n: `Custom ${c.toUpperCase()}`, paint: c, ui: bright(c) }).get(c) : TINT[c] || TINT[0];
+const TINT = [{ n: 'Blue', paint: '#1c4590', ui: '#4b9bff' }, { n: 'Red', paint: '#9e1219', ui: '#ff5a52' }, { n: 'Yellow', paint: '#d39a0c', ui: '#ffd23e' }, { n: 'Green', paint: '#0f5f38', ui: '#3ddc84' }, { n: 'Orange', paint: '#e06c00', ui: '#ff8f2e' }, { n: 'Purple', paint: '#43207a', ui: '#b98aff' }, { n: 'White', paint: '#d9dde0', ui: '#ffffff' }, { n: 'Black', paint: '#0b0c0f', ui: '#7d8794' }];
+// a player's colour is the paint of their own car, as a hex code; ui is the same colour for the name tags and lists
+const looks = new Map(), look = c => isHex(c) ? looks.get(c) || looks.set(c, { paint: c, ui: TINT.find(t => t.paint === c)?.ui || bright(c) }).get(c) : TINT[0];
 const RATE = 1 / 15, STALE = 3.5, FOOT = 1, BRAKE = 2, LIGHTS = 4, HORN = 8, RIDE = 16, NOCAR = 65535;
 const el = (t, x, c) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; if (c) e.className = c; return e; };
 
@@ -59,7 +59,7 @@ export function makeMulti(G) {
 
   // ---------- what the others say
   function readPeer(p, q) {
-    const d = q.presence; if (d === p.last) return; p.last = d; const name = cleanName(d.n), sl = isHex(d.c) ? d.c : num(d.c, 0, MAX - 1, 0) | 0; p.j = num(d.j, 0, 1e15); p.h = num(d.h, 0, 1e15);
+    const d = q.presence; if (d === p.last) return; p.last = d; const name = cleanName(d.n), sl = isHex(d.c) ? d.c : TINT[0].paint; p.j = num(d.j, 0, 1e15); p.h = num(d.h, 0, 1e15);
     if (name !== p.name || sl !== p.slot) { p.name = name; p.slot = sl; if (p.tag) { G.scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); } p.tag = tag(name, look(sl).ui); p.tag.visible = false; G.scene.add(p.tag); }
     if (Array.isArray(d.r)) p.race = { id: num(d.r[0], 0, 1e15), gate: num(d.r[1], 0, 999), left: num(d.r[2], 0, 1e6), t: d.r[3] === null ? null : num(d.r[3], 0, 1e5), out: !!d.r[4] }; else p.race = null;
     p.ask = Array.isArray(d.q) ? [num(d.q[0], 0, 1e15), num(d.q[1], 0, 1e9), num(d.q[2], 0, 999) | 0] : null; p.reply = Array.isArray(d.a) ? [num(d.a[0], 0, 1e15), num(d.a[1], 0, 2) | 0] : null; const v = d.v, ride = Array.isArray(v) && typeof v[0] === 'string' ? [v[0].slice(0, 64), num(v[1], 0, NOCAR - 1) | 0] : null, was = p.ride?.[0] === net.me; if (ride?.[0] === net.me !== was && p.seen) G.toast(was ? `${p.name} got out` : `${p.name} got in with you`); p.ride = ride; p.seen = 1; p.b = d.b; p.gone = Array.isArray(d.g) ? d.g.slice(0, 12).filter(Number.isInteger) : [];
@@ -202,38 +202,25 @@ export function makeMulti(G) {
     // one player too many, who slipped in at the same moment, steps back
     if (L.filter(q => q.presence.j < net.j).length >= MAX) { stop(`That game already has ${MAX} players.`); return; }
     for (const q of L) { let p = R.get(q.peer); if (!p) { p = newPeer(q.peer); R.set(q.peer, p); readPeer(p, q); if (net.raw() - started > 2) G.toast(`${p.name} joined`); makeTraffic(G.flow()); } else readPeer(p, q); } const ids = new Set(L.map(q => q.peer)); for (const p of [...R.values()]) if (!ids.has(p.id)) { G.toast(`${p.name} left`); dropPeer(p); if (host) makeTraffic(G.flow()); }
-    for (const p of R.values()) if (p.slot === slot && (p.j < net.j || p.j === net.j && p.id < net.me)) { setSlot(freeSlot([...R.values()].map(q => q.slot))); G.toast(`${p.name} has that colour already, so your car is ${look(slot).n.toLowerCase()}`); }   // the player who came first keeps the colour
-    wear(); if (fresh && !host && [...R.values()].some(p => p.x !== undefined)) { fresh = false; const c = G.me(); if (c && bodies.some(v => Math.hypot(v.s.x - c.s.x, v.s.z - c.s.z) < 5)) G.back(8 * Math.max(1, [...R.values()].filter(p => p.j < net.j).length)); }   // everybody starts at the same kerb: do not appear inside a friend's car
+    slot = G.colour(); if (fresh && !host && [...R.values()].some(p => p.x !== undefined)) { fresh = false; const c = G.me(); if (c && bodies.some(v => Math.hypot(v.s.x - c.s.x, v.s.z - c.s.z) < 5)) G.back(8 * Math.max(1, [...R.values()].filter(p => p.j < net.j).length)); }   // everybody starts at the same kerb: do not appear inside a friend's car
     checkHost(); if (!host) { const h = R.get(hostId)?.last; if (h) { if (h.H !== net.lastH) { net.lastH = h.H; net.sync(h.H, h.e?.[net.me]); } readTraffic(h.T); readRace(h.R); } }
     bodies.length = walkers.length = 0; for (const p of R.values()) showPeer(p, dt); showRiders(dt); hear();
     const g = [...R.values()].flatMap(p => p.gone || []), key = g.join(); if (key !== goneKey) { goneKey = key; const S = new Set(g); for (const n of W.parkedNear) for (const q of n.items) if (S.has(q.id) && !q.gone) { q.gone = true; n.x = 1e9; } }
     updRace(); sendT -= dt; if (sendT <= 0) { sendT = Math.max(sendT + RATE, 0); send(); } uiT -= dt; if (uiT <= 0) { uiT = .25; list(); if (G.openP() === 'netP') drawLobby(); }
   };
   M.dots = () => { const L = [...R.values()].filter(p => p.x !== undefined), up = p => p.ride && carOf(p.ride) && (p.ride[0] === net.me || R.get(p.ride[0])?.st?.i === p.ride[1]); return L.filter(p => !up(p)).map(p => [p.x, p.z, look(p.slot).ui, [p, ...L.filter(q => up(q) && q.ride[0] === p.id)].map(q => q.name).join(' + ')]); };
-  // your own car wears your colour while you play together, and gets its own paint back afterwards
-  const paint = new Map(); function wear() { const c = G.me(), m = c?.model?.mats?.paint; if (!m || paint.has(m)) return; paint.set(m, m.color.getHex()); m.color.set(look(slot).paint); }
-  const freeSlot = used => { const w = G.save.tint; return (isHex(w) || Number.isInteger(w) && TINT[w]) && !used.includes(w) ? w : TINT.findIndex((_, i) => !used.includes(i)); };
-  function setSlot(i) { slot = i; for (const m of paint.keys()) m.color.set(look(i).paint); }
-  function unpaint() { for (const [m, c] of paint) m.color.setHex(c); paint.clear(); }
 
   // ---------- lobby
-  function reset() { G.sounds([]); for (const p of [...R.values()]) dropPeer(p); bodies.length = walkers.length = 0; if (G.chal()?.net) G.endChal(''); race = mine = lastT = ask = reply = null; tried.clear(); $('netAsk').hidden = true; hits = []; seen = new Map(); goneKey = ''; slot = 0; unpaint(); const guest = !host; host = false; hostId = null; for (const t of traffic) t.net = null; if (guest) adoptTraffic(); makeTraffic(G.flow()); $('netL').hidden = true; }
+  function reset() { G.sounds([]); for (const p of [...R.values()]) dropPeer(p); bodies.length = walkers.length = 0; if (G.chal()?.net) G.endChal(''); race = mine = lastT = ask = reply = null; tried.clear(); $('netAsk').hidden = true; hits = []; seen = new Map(); goneKey = ''; const guest = !host; host = false; hostId = null; for (const t of traffic) t.net = null; if (guest) adoptTraffic(); makeTraffic(G.flow()); $('netL').hidden = true; }
   function stop(msg) { const n = net; net = null; n?.leave(); reset(); note = msg || ''; if (msg) G.toast(msg, 4); drawLobby(); }
   async function go(create) {
     if (busy || net) return; const name = cleanName($('netName').value), code = cleanCode($('netCode').value); if (!create && code.length < 4) { note = 'The code has four letters.'; return drawLobby(); } G.save.name = name === 'Driver' && !$('netName').value.trim() ? '' : name; G.store(); busy = create ? 'Opening a game' : 'Looking for that game'; note = ''; drawLobby();
-    try { const n = await Net.open(code, name, create), used = n.others().map(q => q.presence.c); { const f = freeSlot(used); setSlot(f === -1 ? 0 : f); } net = n; started = n.raw(); fresh = !create; sendT = seq = 0; if (create) { net.h0 = n.j; become(n.j); } if (G.openP()) G.openPanel(G.openP()); if (!create) G.toast('You are in. Look for your friends on the map', 4); }
+    try { const n = await Net.open(code, name, create); slot = G.colour(); net = n; started = n.raw(); fresh = !create; sendT = seq = 0; if (create) { net.h0 = n.j; become(n.j); } if (G.openP()) G.openPanel(G.openP()); if (!create) G.toast('You are in. Look for your friends on the map', 4); }
     catch (e) { note = { off: OFF, none: `No game found with the code ${code.toUpperCase()}. Check it with your friend.`, full: `That game already has ${MAX} players.` }[e.message] || (e.code === 'limit_reached' ? 'Too many games are open right now. Try again in a minute.' : e.code === 'not_permitted' || e.code === 'not_granted' ? OFF : 'Could not connect. Try again.'); if (!['none', 'full', 'off'].includes(e.message)) console.warn('multiplayer', e); } busy = ''; drawLobby();
   }
   const OFF = 'Playing together needs you to be signed in to Claude, and invited to this game by its owner. You can still play alone.';
-  function drawColours() {                                                // pick the colour of your car, before joining or during the game; taken ones are marked
-    const B = $('netCols'), by = new Map([...R.values()].map(p => [p.slot, p.name])), w = G.save.tint, on = net ? slot : isHex(w) || TINT[w] ? w : -1, own = isHex(on);
-    const take = i => { const p = net && [...R.values()].find(p => p.slot === i); if (p) return G.toast(`${p.name} has that colour already`); G.save.tint = i; G.store(); if (net) { setSlot(i); sendT = 0; } drawLobby(); };
-    if (!B.children.length) { TINT.forEach((t, i) => { const b = el('button'); b.type = 'button'; b.style.setProperty('--c', t.paint); b.onclick = () => take(i); B.append(b); }); const b = el('button', 'Custom', 'mix'); b.type = 'button'; b.onclick = () => { const w = net ? slot : G.save.tint; mix(isHex(w) ? w : G.save.mix || look(w).paint, c => { if (!c) return; G.save.mix = c; const n = TINT.findIndex(t => t.paint === c); take(n < 0 ? c : n); }); }; B.append(b); }
-    { const b = B.lastChild; b.setAttribute('aria-pressed', own); own ? b.style.setProperty('--c', on) : b.style.removeProperty('--c'); }
-    TINT.forEach((t, i) => { const b = B.children[i], who = by.get(i); b.disabled = !!who; b.setAttribute('aria-pressed', i === on); b.title = who ? `${t.n}, taken by ${who}` : t.n; b.setAttribute('aria-label', b.title); }); $('netColN').textContent = on === -1 ? 'First free colour' : look(on).n;
-  }
   function drawLobby() {
-    drawColours(); const on = !!net; $('netOut').hidden = on; $('netIn').hidden = !on; $('netNote').textContent = busy ? `${busy}…` : note || (off ? OFF : ''); for (const i of ['netNew', 'netJoin']) $(i).disabled = !!busy || !!off; $('bNetN').textContent = on ? `${R.size + 1}/${MAX}` : ''; if (!on) return;
+    const on = !!net; $('netOut').hidden = on; $('netIn').hidden = !on; $('netNote').textContent = busy ? `${busy}…` : note || (off ? OFF : ''); for (const i of ['netNew', 'netJoin']) $(i).disabled = !!busy || !!off; $('bNetN').textContent = on ? `${R.size + 1}/${MAX}` : ''; if (!on) return;
     $('netBig').textContent = net.code.toUpperCase(); const L = $('netWho'), row = (name, s, x) => { const li = el('li'), d = el('i'); d.style.background = look(s).ui; li.append(d, el('b', name), el('span', x)); return li; }; L.replaceChildren(row(`${net.name} (you)`, slot, host ? 'Host' : ''), ...[...R.values()].sort((a, b) => a.j - b.j).map(p => row(p.name, p.slot, awake(p) ? p.id === hostId ? 'Host' : '' : 'Away'))); const left = MAX - R.size - 1; if (left) L.append(el('li', left === 1 ? '1 free place' : `${left} free places`, 'free'));
     const on2 = live(); $('netHow').textContent = on2 ? `Race on: ${G.CH[race.c].n}` : 'Choose a race. Your friends are asked if they want to join, and everybody who does starts together.'; $('netRaces').hidden = !!on2; $('netStop').hidden = !host || !on2 || race.t0 === null;
   }
