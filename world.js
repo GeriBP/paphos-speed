@@ -282,19 +282,26 @@ export function hitWalls(x, z, r, y) {                                // push a 
 
 // ---------- trees, lamps, parked cars: only the ones around the player are drawn
 const DUMMY = new THREE.Object3D(), TC = new THREE.Color();
+const IM = new THREE.Matrix4();
 export class Near {
   constructor(scene, geo, mat, items, R, cap, place, tint, shadow = true, r0 = 0) {
     Object.assign(this, { items, R, r0, place, tint, x: 1e9, z: 1e9, hash: new Map() });
     items.forEach((t, i) => { const k = Math.floor(t[0] / 100) * 1009 + Math.floor(t[1] / 100); (this.hash.get(k) || this.hash.set(k, []).get(k)).push(i); });
-    this.m = new THREE.InstancedMesh(geo, mat, cap); this.m.frustumCulled = false; this.m.castShadow = shadow; this.m.count = 0; this.cap = cap; this.live = []; if (tint) this.m.setColorAt(0, TC.set('#fff')); scene.add(this.m);
+    this.m = new THREE.InstancedMesh(geo, mat, cap); this.m.frustumCulled = false; this.m.castShadow = shadow; this.m.count = 0; this.cap = cap; this.live = []; geo.boundingSphere || geo.computeBoundingSphere(); if (shadow) this.trim(geo.boundingSphere); if (tint) this.m.setColorAt(0, TC.set('#fff')); scene.add(this.m);
+  }
+  // each shadow picture draws only as far down the list (nearest first) as something still falls into it
+  trim(ball) {
+    const m = this.m, v = new THREE.Vector3(); let all = 0; m.onAfterShadow = () => { m.count = all; };
+    m.onBeforeShadow = (r, o, cam, light) => { all = m.count; const E = light.matrixWorldInverse.elements, A = m.instanceMatrix.array, h = light.right; let n = all; for (; n > 0; n--) { const i = (n - 1) * 16, s = Math.hypot(A[i], A[i + 1], A[i + 2]) * 1.25; v.copy(ball.center).applyMatrix4(IM.fromArray(A, i)); const q = h + ball.radius * s; if (Math.abs(E[0] * v.x + E[4] * v.y + E[8] * v.z + E[12]) < q && Math.abs(E[1] * v.x + E[5] * v.y + E[9] * v.z + E[13]) < q) break; } m.count = n; };
   }
   update(x, z, force) {
     if (!force && Math.hypot(x - this.x, z - this.z) < 25) return false; this.x = x; this.z = z;
-    const R = this.fn ? this.fn() : this.R * (W.quality ?? 1), c = Math.ceil(R / 100), X = Math.floor(x / 100), Z = Math.floor(z / 100); let n = 0; this.live.length = 0;
+    const R = this.fn ? this.fn() : this.R * (W.quality ?? 1), c = Math.ceil(R / 100), X = Math.floor(x / 100), Z = Math.floor(z / 100); const near = []; this.live.length = 0;
     for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) for (const id of this.hash.get((X + i) * 1009 + Z + j) || []) {
-      const t = this.items[id]; if (n >= this.cap || t.gone) continue; const D = Math.hypot(t[0] - x, t[1] - z); if (D > R || D < this.r0) continue;
-      this.place(DUMMY, t, id); DUMMY.updateMatrix(); this.m.setMatrixAt(n, DUMMY.matrix); if (this.tint) this.m.setColorAt(n, TC.set(this.tint(t, id))); this.live.push(t); n++;
+      const t = this.items[id]; if (t.gone) continue; const D = Math.hypot(t[0] - x, t[1] - z); if (D > R || D < this.r0) continue;
+      near.push([D, id]);
     }
+    near.sort((a, b) => a[0] - b[0]); let n = Math.min(near.length, this.cap); near.length = n; near.forEach(([, id], i) => { const t = this.items[id]; this.place(DUMMY, t, id); DUMMY.updateMatrix(); this.m.setMatrixAt(i, DUMMY.matrix); if (this.tint) this.m.setColorAt(i, TC.set(this.tint(t, id))); this.live.push(t); });
     this.m.count = n; this.m.instanceMatrix.needsUpdate = true; if (this.m.instanceColor) this.m.instanceColor.needsUpdate = true; return true;
   }
 }
