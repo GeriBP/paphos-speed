@@ -11,6 +11,7 @@ import { SPECS, newState, step, surface } from './physics.js';
 import * as snd from './sound.js';
 import { draft } from './draft.js';
 import { Post } from './post.js';
+import { speedAmount, speedfx } from './speedfx.js';
 import { makeQuests } from './pelican.js';
 import { VIA } from './pelican.js';
 import { makeMulti } from './multi.js';
@@ -20,7 +21,7 @@ import { ROOM as MARKET } from './market.js';
 
 const $ = i => document.getElementById(i), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, isTouch = matchMedia('(pointer: coarse)').matches;
-const KEY = 'paphos-speed-1', save = Object.assign({ time: 'day', q: 'auto', foot: '3', traffic: 18, vol: .6, best: {}, km: 0, secs: 0, top: 0, zones: {}, earned: 0, orders: 0, car: 'sti' }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+const KEY = 'paphos-speed-1', save = Object.assign({ time: 'day', q: 'auto', foot: '3', traffic: 18, vol: .6, best: {}, km: 0, secs: 0, top: 0, zones: {}, earned: 0, orders: 0, car: 'sti', rush: !calm }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 
 // ---------- renderer, sky, light
@@ -274,7 +275,7 @@ $('zIn').onclick = () => bird.h = Math.max(60, bird.h / 1.35); $('zOut').onclick
 let dl = null; window.claude?.use?.('downloads').then(d => { dl = d; $('shot').hidden = !d; }).catch(() => { });
 $('shot').onclick = () => { render(0); view.toBlob(async b => { try { await dl.save({ filename: 'paphos.jpg', data: b }); toast('Photo saved'); } catch { toast('The photo was not saved'); } }, 'image/jpeg', .92); };
 function fillStats() { const L = $('stats'); L.textContent = ''; const z = Object.entries(save.zones).sort((a, b) => b[1] - a[1])[0], m = Math.round(save.secs / 60); for (const [k, v] of [['Time played', m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`], ['Distance driven', `${(save.km).toFixed(1)} km`], ['Top speed', `${Math.round(save.top)} km/h`], ['Favourite area', z ? z[0] : 'None yet'], ['Bakery earnings', `€${save.earned}`]]) { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; L.append(a, b); } $('oTime').value = save.time; $('oQ').value = save.q; $('oFoot').value = save.foot; $('oTraf').value = save.traffic; $('oVol').value = save.vol; }
-$('oTime').onchange = e => setTime(e.target.value); $('oQ').onchange = e => { save.q = e.target.value; auto = 1; setQuality(); updateNear(P().x, P().z, true); }; $('oFoot').onchange = e => save.foot = e.target.value; $('oTraf').onchange = e => { save.traffic = +e.target.value; makeTraffic(flow()); makePeople(crowd()); }; $('oVol').oninput = e => { save.vol = +e.target.value; snd.setVol(save.vol); };
+$('oTime').onchange = e => setTime(e.target.value); $('oQ').onchange = e => { save.q = e.target.value; auto = 1; setQuality(); updateNear(P().x, P().z, true); }; $('oFoot').onchange = e => save.foot = e.target.value; $('oTraf').onchange = e => { save.traffic = +e.target.value; makeTraffic(flow()); makePeople(crowd()); }; $('oRush').value = save.rush ? '1' : '0'; $('oRush').onchange = e => { save.rush = e.target.value === '1'; store(); }; $('oVol').oninput = e => { save.vol = +e.target.value; snd.setVol(save.vol); };
 
 // ---------- 2D map
 const M2 = { base: null, S: W.phone ? 3.5 : 2, view: { x: 0, z: 0, k: .2 } };
@@ -329,6 +330,7 @@ function camera(dt) {
   else { const A = me || seat, s = A.s; look.t -= dt; if (look.t <= 0) { look.yaw = lerp(look.yaw, 0, Math.min(1, dt * 4)); look.pitch = lerp(look.pitch, 0, Math.min(1, dt * 4)); }
     if (camMode === 0) { const vd = s.speed > 5 && s.vx > 0 ? s.th + clamp(angd(s.th, Math.atan2(-s.wx, -s.wz)), -.7, .7) * .55 : s.th; camYaw = camSnap ? s.th : camYaw + angd(camYaw, vd) * Math.min(1, dt * 5.5); const a = camYaw + look.yaw, big = A.kind === 'pickup' ? 1.2 : 1, d = (5.3 + s.speed * .028) * camDist * big, h = (1.95 + look.pitch * -4) * big; let k = 1; for (let i = 3; i <= 8; i++) if (hitWalls(s.x + Math.sin(a) * d * i / 8, s.z + Math.cos(a) * d * i / 8, .3)) { k = Math.max(.3, (i - 1) / 8); break; } cp.set(s.x + Math.sin(a) * d * k, 0, s.z + Math.cos(a) * d * k); const hy = Math.max(s.y + h, groundH(cp.x, cp.z) + .7); camera.y = camSnap || !isFinite(camera.y) ? hy : lerp(camera.y ?? hy, hy, Math.min(1, dt * 9)); cam.position.set(cp.x, camera.y, cp.z); cam.lookAt(s.x - Math.sin(a) * 2, s.y + 1.0, s.z - Math.cos(a) * 2); fov = 58 + Math.min(18, s.speed * .33); if (s.hit > .3 && !calm) cam.position.y += Math.sin(now * 70) * .04 * s.hit; }
     else { A.g.updateMatrixWorld(true); if (camMode === 1 && A.model) { v3.set(...A.model.eye); A.model.body.localToWorld(v3); } else { v3.set(0, 1.2, -1.0); A.g.localToWorld(v3); } cam.position.copy(v3); cam.rotation.set(s.pitch + s.bp + look.pitch - (camMode === 1 ? .15 : 0), s.th + look.yaw, s.roll - s.br, 'YXZ'); fov = 70 + Math.min(8, s.speed * .14); } camSnap = false; }
+  { const A = mode === 'play' && !bird && save.rush && (me || foot?.ride && seat); fov += speedAmount(dt, A ? A.s.vx ?? A.s.speed : 0, A ? A.s.tow : 0) * 5; }
   if (me && !bird && mode === 'play' && !calm) fov += (me.s.tow || 0) * 5;
   const walk = foot && !(foot.ride && seat), near = !bird && !walk && mode === 'play' && camMode ? .06 : bird ? 3 : walk ? .15 : .4; if (Math.abs(cam.fov - fov) > .05 || cam.near !== near) { cam.fov = lerp(cam.fov, fov, bird || walk || mode === 'title' ? 1 : .2); cam.near = near; cam.updateProjectionMatrix(); }
 }
@@ -347,7 +349,7 @@ function tick(dt) {
   else if (!foot.ride) { updFoot(dt); snd.engine(800, 0, 0, 0, 0, false); }
   if (multi.on && openP) for (const k in keys) keys[k] = false; multi.update(dt); if (foot?.ride) updRide(); updTraffic(dt); updPeople(dt); ball.update(dt); if (job) job.left -= dt; quest.update(dt, me, foot, inside); if (inside) venue.room.live?.update(now); if (guide && !chal && !quest.on) { const l = Math.hypot(P().x - guide.x, P().z - guide.z); if (!job && l < 14) { toast(`You have arrived: ${guide.name}`); clearGuide(); snd.beep(990, .25); } } updSmoke(dt);
 }
-let blobs = null; const BM = new THREE.Matrix4(), BS = new THREE.Vector3(), BW = { sti: [1, 1], cayman: [1.03, .98], s2000: [1, .94], mx5: [.97, .9], hatch: [1, .8], sedan: [1, .92], suv: [1.06, .9], pickup: [1.06, 1.04], van: [1.1, 1.05], bus: [1.4, 2.15], bike: [.42, .55] };
+let blobs = null; const BM = new THREE.Matrix4(), BS = new THREE.Vector3(), BW = { sti: [1, 1], cayman: [1.03, .98], s2000: [1, .94], mx5: [.97, .9], colt: [.98, .89], prado: [1.1, 1.08], hatch: [1, .8], sedan: [1, .92], suv: [1.06, .9], pickup: [1.06, 1.04], van: [1.1, 1.05], bus: [1.4, 2.15], bike: [.42, .55] };
 function underCars() {
   if (!blobs) { blobs = new THREE.InstancedMesh(W.blobGeo, W.blobMat, 56); blobs.frustumCulled = false; blobs.renderOrder = 6; scene.add(blobs); } let n = 0;
   const put = (o, k) => { if (n < 56 && o.visible) blobs.setMatrixAt(n++, BM.compose(o.position, o.quaternion, BS.set((BW[k] || BW.sti)[0], 1, (BW[k] || BW.sti)[1]))); };
@@ -359,6 +361,7 @@ function render(dt) {
   updateNear(p.x, p.z); W.lod(p.x, p.z); if (!bird) signs.update(p.x, p.z); const F = bird ? Math.max(far, bird.h * 4) : far; scene.fog.near = F * (bird ? .6 : .22); scene.fog.far = F * 1.25; for (const t of W.tiles.values()) t.mesh.visible = Math.hypot(t.x - cx, t.z - cz) < F;
   if (lights && me) { const s = me.s, f = [-Math.sin(s.th), -Math.cos(s.th)]; beamL.intensity = save.time === 'night' ? 300 : 90; beamL.position.set(s.x + f[0] * 1.9, s.y + .85, s.z + f[1] * 1.9); beamL.target.position.set(s.x + f[0] * 24, s.y - .4 + s.pitch * 20, s.z + f[1] * 24); } else beamL.intensity = 0;
   if (W.beam.visible) W.beam.rotation.y = now * .6; shopMark.position.set(shop.x + shop.nx, groundH(shop.x, shop.z) + 4.7 + Math.sin(now * 2) * .15, shop.z + shop.nz); shopMark.rotation.y = now * 1.5; W.tickBoats(now, p.x, p.z); if (W.quality < 1 || noPost) renderer.render(scene, cam); else (post ||= new Post(renderer)).render(scene, cam, renderer.toneMappingExposure * 1.12, uni.night.value, save.time === 'sunset' ? 1 : 0);
+  speedfx(renderer, camMode === 1, W.phone);
 }
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0), raw = t - last; last = t; if (openP === 'mapP' && !multi.on || document.hidden) return; if (mode === 'play' && !paused) { tick(dt); drawRoute(); hud(dt); } else now += dt * .5, uni.time.value = now; if (openP !== 'mapP') render(dt);

@@ -3,6 +3,8 @@ import { makeSTI } from './sti.js';
 import { makeCayman } from './cayman.js';
 import { makeS2000 } from './s2000.js';
 import { makeMX5 } from './mx5.js';
+import { makeColt } from './colt.js';
+import { makePrado } from './prado.js';
 import { makeDriver } from './driver.js';
 
 export const RIDES = {
@@ -10,6 +12,8 @@ export const RIDES = {
   cayman: { make: makeCayman, name: 'Porsche Cayman 2.7', short: '2007 Cayman 2.7', year: 2007, facts: ['245 hp, 2.7 flat six', 'Rear-wheel drive, 1,300 kg'], accel: 6.1, top: 258, feel: 'Lift off the gas and it tucks into the bend' },
   s2000: { make: makeS2000, name: 'Honda S2000', short: 'Honda S2000', year: 2000, facts: ['240 hp, 2.0 four that revs to 9,000', 'Rear-wheel drive, 1,270 kg'], accel: 6.2, top: 240, feel: 'Quickest to turn, and the tail slides on the gas' },
   mx5: { make: makeMX5, name: 'Mazda MX-5', short: 'Mazda MX-5', year: 1990, facts: ['115 hp, 1.6 four', 'Rear-wheel drive, 955 kg, pop-up headlights'], accel: 8.7, top: 185, feel: 'Light and playful, leans into every bend' },
+  colt: { make: makeColt, name: 'Mitsubishi Colt 1.3', short: 'Mitsubishi Colt', year: 2005, facts: ['95 hp, 1.3 four', 'Front-wheel drive, 970 kg'], accel: 11.1, top: 180, feel: 'Small and easy, pulls wide if you floor it' },
+  prado: { make: makePrado, name: 'Toyota Land Cruiser Prado', short: 'Land Cruiser Prado', year: 2007, facts: ['173 hp, 3.0 turbo diesel', 'Four-wheel drive, 2,100 kg'], accel: 11.2, top: 175, feel: 'Heavy and rolls in bends, hardly slows off the road' },
 };
 // colours to choose from; the first eight are those of the friends' games, in the same order
 export const COLOURS = [['Blue', '#1c4590'], ['Red', '#9e1219'], ['Yellow', '#d39a0c'], ['Green', '#0f5f38'], ['Orange', '#e06c00'], ['Purple', '#43207a'], ['White', '#d9dde0'], ['Black', '#0b0c0f'], ['Silver', '#b0b5b9'], ['Grey', '#4c5257'], ['Light blue', '#4f86ad'], ['Sand', '#a08c66']];

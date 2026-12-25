@@ -1,13 +1,16 @@
-// The beach ball on the pitch of the stadium. It is always there: cars push it, people on foot kick it, and when it leaves the pitch it
-// comes back from the sky onto the centre spot. In a shared game whoever touched it last looks after it and tells the others where it is.
+// The beach ball on the pitch of the stadium. It is always there: cars push it, people on foot kick it, and it bounces off the edges of the pitch.
+// A goal counts for the other side, and then the ball comes back from the sky onto the centre spot. In a shared game whoever touched it last
+// looks after it and tells the others where it is and what the score is.
 import * as THREE from 'three';
-import { W, groundH, hitWalls, inPoly } from './world.js';
+import { W, groundH, hashWall, inPoly } from './world.js';
 import { pitch, TRACK } from './pafiako.js';
 import { num } from './net.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r2 = v => Math.round(v * 100) / 100, hyp = Math.hypot;
 export const R = 1.1;                                                     // metres: as big as a car's bonnet is long, and it still fits under the crossbar
-const G9 = 9.81, DRAG = .022, GRASS = .17, H = 1 / 120, OUT = 1.3, SKY = 32, FAST = 40, BAR = 2.44;
+const G9 = 9.81, DRAG = .022, GRASS = .17, H = 1 / 120, WAIT = 1.8, SKY = 32, FAST = 40, BAR = 2.44, DEEP = 3.2, X0 = 2, X1 = 70, Z0 = 2, Z1 = 108.7, P0 = 32.3, P1 = 39.7;   // the lines of the pitch and the posts, in metres across and along
+// the goal at the near end is Blue's, the one at the far end is Red's
+const SIDES = [{ n: 'Blue', c: '#2f7bff' }, { n: 'Red', c: '#ff4238' }];
 // a car is two boxes, the body and the cabin: [half width, half length, from, to, how far back]
 const BOXES = [[.88, 2.1, .1, .78, 0], [.66, 1, .78, 1.32, .25]], BUS = [[1.25, 5.4, .2, 3, 0]];
 const C0 = pitch(36, 55.35), AX = pitch(37, 55.35).map((v, i) => v - C0[i]), AZ = pitch(36, 56.35).map((v, i) => v - C0[i]);
@@ -21,14 +24,36 @@ function skin() {                                                         // six
 }
 function shade() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), k = g.createRadialGradient(32, 32, 4, 32, 32, 31); k.addColorStop(0, 'rgba(0,0,0,.75)'); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
 
+// a net behind each goal in the colour of its side
+function nets(scene) {
+  for (const [e, s, side] of [[Z0, -1, 0], [Z1, 1, 1]]) {
+    const V = [], y = lawn(...pitch(36, e)) - .06, at = (a, h, d) => { const [x, z] = pitch(a, e + s * d); return [x, y + h, z]; }, line = (p, q) => V.push(...at(...p), ...at(...q)), step = .37, top = 1.3; const N = Math.round((P1 - P0) / step), back = h => DEEP - (DEEP - top) * h / BAR;
+    for (let i = 0; i <= N; i++) { const a = P0 + (P1 - P0) * i / N; line([a, BAR, 0], [a, BAR, top]); line([a, BAR, top], [a, 0, DEEP]); } for (let i = 0; i <= 6; i++) { const h = BAR * i / 6; line([P0, h, back(h)], [P1, h, back(h)]); for (const a of [P0, P1]) line([a, h, 0], [a, h, back(h)]); }
+    for (let i = 1; i < 4; i++) line([P0, BAR, top * i / 4], [P1, BAR, top * i / 4]); for (let i = 1; i < 8; i++) { const d = DEEP * i / 8, h = d < top ? BAR : BAR * (DEEP - d) / (DEEP - top); for (const a of [P0, P1]) line([a, 0, d], [a, h, d]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: SIDES[side].c, transparent: true, opacity: .8 })); scene.add(m);
+    for (const [p, q] of [[[P0, 0, 0], [P0, BAR, 0]], [[P1, 0, 0], [P1, BAR, 0]], [[P0, BAR, 0], [P1, BAR, 0]]]) { const A = new THREE.Vector3(...at(...p)), B = new THREE.Vector3(...at(...q)), b = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, A.distanceTo(B) + .1, 10), new THREE.MeshLambertMaterial({ color: SIDES[side].c })); b.position.copy(A).lerp(B, .5); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); b.castShadow = true; scene.add(b); }
+  }
+}
+// the scoreboard on two poles behind the far goal, readable from the whole pitch
+function board(scene) {
+  const [x, z] = pitch(36, 146), g = groundH(x, z), w = 13, h = 5.2, c = document.createElement('canvas'), t = new THREE.CanvasTexture(c), o = new THREE.Group(), box = (a, b, d, X, Y, Z, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, d), new THREE.MeshLambertMaterial({ color: k })); m.position.set(X, Y, Z); m.castShadow = true; o.add(m); };
+  c.width = 1024; c.height = 410; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; o.position.set(x, g, z); o.rotation.y = Math.atan2(C0[0] - x, C0[1] - z); box(w + .5, h + .5, .4, 0, 7.4, -.25, '#2b3140'); const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); f.position.set(0, 7.4, 0); o.add(f);
+  for (const s of [-1, 1]) { box(.4, 6, .4, s * 4.6, 2.2, -.3, '#8b9096'); const X = x + Math.cos(o.rotation.y) * s * 4.6, Z = z - Math.sin(o.rotation.y) * s * 4.6; hashWall([X - .3, Z], [X + .3, Z]); hashWall([X, Z - .3], [X, Z + .3]); } scene.add(o);
+  return S => { const q = c.getContext('2d'); q.fillStyle = '#0d121d'; q.fillRect(0, 0, 1024, 410); q.textAlign = 'center'; q.textBaseline = 'middle'; SIDES.forEach((s, i) => { const X = i ? 770 : 254; q.fillStyle = s.c; q.fillRect(X - 214, 26, 428, 84); q.fillStyle = '#fff'; q.font = '800 62px Saira, Arial'; q.fillText(s.n.toUpperCase(), X, 71); q.font = '800 270px Saira, Arial'; q.fillText(S[i], X, 270, 400); }); q.fillStyle = '#ffd23e'; for (const y of [205, 305]) q.fillRect(498, y, 28, 28); t.needsUpdate = true; };
+}
+
 // G: scene, me(), foot(), cars() (your own), multi(), night(), pos(), toast, beep, bonk
 export function makeBall(G) {
   const map = skin(), mat = new THREE.MeshStandardMaterial({ map, roughness: .42, metalness: 0, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0 }), mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 40, 28), mat); mesh.castShadow = mesh.receiveShadow = true; G.scene.add(mesh); mesh.rotation.set(.5, .4, .3);
   const spot = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shade(), transparent: true, depthWrite: false, fog: false, toneMapped: false })); spot.renderOrder = 6; G.scene.add(spot);   // a soft spot straight below shows where it will land
+  // where the ball meets the invisible wall, a ring lights up for a moment
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.72, 1, 40), new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, fog: false })); ring.visible = false; G.scene.add(ring); let glow = 0;
+  nets(G.scene); const paint = board(G.scene), hud = document.createElement('div'); hud.id = 'score'; hud.hidden = true; hud.setAttribute('aria-label', 'Football score'); SIDES.forEach((s, i) => { const e = document.createElement('span'), b = document.createElement('b'); e.style.setProperty('--c', s.c); e.textContent = s.n; i ? e.prepend(b) : e.append(b); hud.append(e); }); document.getElementById('toast').before(hud);
+  const show = () => { paint(B.score); hud.querySelectorAll('b').forEach((b, i) => { b.textContent = B.score[i]; }); };
   // the wheels stand on the grass, which lies a little higher than the ground around it
   const up = W.up; W.up = (x, z, road) => { const dx = x - C0[0], dz = z - C0[1]; if (dx * dx + dz * dz < 9000) { const [a, b] = onPitch(x, z); if (a > 0 && a < 72 && b > 0 && b < 110.7) return GRASS; if (inPoly(TRACK, x, z)) return .13; } return up(x, z, road); };
-  const B = { x: C0[0], y: lawn(...C0) + R, z: C0[1], vx: 0, vy: 0, vz: 0, out: 0, drops: 0, goals: 0, rest: true }, off = [0, 0, 0], w = new THREE.Vector3(), q = new THREE.Quaternion(), n = new THREE.Vector3(), posts = [2, 108.7].map(b => [32.3, 39.7].map(a => pitch(a, b)));
-  let seq = 0, owner = null, net = null, saw = null, quiet = 0, drops = 0, goals = 0, scored = false;
+  const B = { x: C0[0], y: lawn(...C0) + R, z: C0[1], vx: 0, vy: 0, vz: 0, out: 0, drops: 0, score: [0, 0], rest: true }, off = [0, 0, 0], w = new THREE.Vector3(), q = new THREE.Quaternion(), n = new THREE.Vector3(), posts = [Z0, Z1].map(b => [P0, P1].map(a => pitch(a, b)));
+  let seq = 0, owner = null, net = null, saw = null, quiet = 0, seen = [0, 0];
   const mine = () => !net || owner === net.me, near = () => { const p = G.pos(); return hyp(p.x - B.x, p.z - B.z) < 160; };
 
   // ---------- physics
@@ -52,40 +77,47 @@ export function makeBall(G) {
       if (B.vy < -1.1) { hard = -B.vy; B.vy *= -.68; B.vx *= .93; B.vz *= .93; } else B.vy = 0; B.y = y;
       const v = hyp(B.vx, B.vz), f = v > .02 ? Math.max(0, v - (.55 + v * .3) * dt) / v : 0; B.vx *= f; B.vz *= f; w.set(B.vz / R, 0, -B.vx / R);   // rolling; the pitch slopes, but the ball stays where it is left
     }
-    for (const P of posts) if (Math.abs(P[0][0] - B.x) < 12 && Math.abs(P[0][1] - B.z) < 12) { const g = lawn(...P[0]); for (const [px, pz] of P) { const d = hyp(B.x - px, B.z - pz) || 1; if (d < R + .07 && B.y < g + BAR + R * .5) hard = Math.max(hard, push((B.x - px) / d, 0, (B.z - pz) / d, R + .07 - d, 0, 0, 0, .55)); }
-      const ex = P[1][0] - P[0][0], ez = P[1][1] - P[0][1], t = clamp(((B.x - P[0][0]) * ex + (B.z - P[0][1]) * ez) / (ex * ex + ez * ez), 0, 1), dx = B.x - P[0][0] - ex * t, dy = B.y - g - BAR, dz = B.z - P[0][1] - ez * t, d = hyp(dx, dy, dz) || 1; if (d < R + .07) hard = Math.max(hard, push(dx / d, dy / d, dz / d, R + .07 - d, 0, 0, 0, .55)); }
-    if (B.y < y + 3) { const h = hitWalls(B.x, B.z, R); if (h) push(h.nx, 0, h.nz, h.push, 0, 0, 0, .5); }
-    return hard;
+    for (const P of posts) if (Math.abs(P[0][0] - B.x) < 12 && Math.abs(P[0][1] - B.z) < 12) { const g = lawn(...P[0]); for (const [px, pz] of P) { const d = hyp(B.x - px, B.z - pz) || 1; if (d < R + .07 && B.y < g + BAR) hard = Math.max(hard, push((B.x - px) / d, 0, (B.z - pz) / d, R + .07 - d, 0, 0, 0, .55)); }
+      const ex = P[1][0] - P[0][0], ez = P[1][1] - P[0][1], t = clamp(((B.x - P[0][0]) * ex + (B.z - P[0][1]) * ez) / (ex * ex + ez * ez), 0, 1), dx = B.x - P[0][0] - ex * t, dy = B.y - g - BAR, dz = B.z - P[0][1] - ez * t, d = hyp(dx, dy, dz) || 1; if (d < R + .07 && dy > -.55) hard = Math.max(hard, push(dx / d, dy / d, dz / d, R + .07 - d, 0, 0, 0, .55)); }
+    return Math.max(hard, edges());
   }
-  function rules(dt) {                                                    // out when all of it is over the line, as in football
-    if (B.out) { B.out += dt; if (B.out > OUT && mine()) drop(); return; }
-    const [a, b] = onPitch(B.x, B.z), over = b < 2 - R || b > 108.7 + R; if (!over && a > 2 - R && a < 70 + R) return; B.out = .001; if (mine() && over && a > 32.3 && a < 39.7 && B.y < lawn(B.x, B.z) + BAR) B.goals++;
+  // the edges of the pitch hold the ball at any height and let the cars through; only the goals are open, up to the net
+  function edges() {
+    const [a, b] = onPitch(B.x, B.z), e = b < 55.35 ? 0 : 1, d = e ? b - Z1 : Z0 - b, low = B.y < lawn(B.x, B.z) + BAR - .5, mouth = a > P0 && a < P1 && low; let hard = 0;
+    const stop = (n, over, k, wall) => { if (over <= 0) return; const s = push(n[0], 0, n[1], over, 0, 0, 0, k); hard = Math.max(hard, s); if (wall && s > 1.5 && glow < .7) { glow = 1; ring.position.set(B.x - n[0] * R, B.y, B.z - n[1] * R); ring.rotation.y = Math.atan2(n[0], n[1]); } }, neg = v => [-v[0], -v[1]], inn = e ? neg(AZ) : AZ;
+    if (d > 0 && low) { stop(AX, P0 + R - a, .2); stop(neg(AX), a - P1 + R, .2); stop(inn, d - DEEP + R + .3, .15); B.y = Math.min(B.y, lawn(B.x, B.z) + BAR - .5); return hard; }          // in the net
+    if (!mouth) stop(inn, d + R, .75, true); stop(AX, X0 + R - a, .75, true); stop(neg(AX), a - X1 + R, .75, true); return hard;
+  }
+  function rules(dt) {                                                    // a goal when all of it is over the line, as in football
+    if (B.out) { B.out += dt; if (B.out > WAIT && mine()) drop(); return; }
+    const b = onPitch(B.x, B.z)[1], e = b < Z0 - R ? 0 : b > Z1 + R ? 1 : -1; if (e < 0) return; B.out = .001; if (mine()) B.score = B.score.map((v, i) => i === e ? v : v + 1);
   }
   function drop() { Object.assign(B, { x: C0[0], y: lawn(...C0) + SKY, z: C0[1], vx: 0, vy: -4, vz: 0, out: 0, rest: false }); B.drops++; off.fill(0); }
   function run(t, hear) { for (let i = 0, k = Math.max(1, Math.ceil(t / H)); i < k; i++) { const h = move(t / k); if (hear && h > 1.5) bonk(h * .6); rules(t / k); } if (B.vy === 0 && !B.vx && !B.vz && !B.out && Math.abs(B.y - lawn(B.x, B.z) - R) < .01) B.rest = true; }
   function bonk(v) { if (quiet > 0) return; const p = G.pos(), d = hyp(p.x - B.x, p.z - B.z); if (d > 120) return; quiet = .09; G.bonk(clamp(v / 14, .08, 1) / (1 + (d / 18) ** 1.5)); }
 
-  // ---------- shared game. b = [how many times it changed hands, when, x, y, z, vx, vy, vz, out for, drops, goals]
-  function pack() { if (!net || owner !== net.me) return null; return [seq, Math.round(net.clk() * 1000) / 1000, r2(B.x), r2(B.y), r2(B.z), r2(B.vx), r2(B.vy), r2(B.vz), r2(B.out), B.drops, B.goals]; }
-  function claim() { if (net && owner !== net.me) { owner = net.me; seq++; } }
+  // ---------- shared game. b = [how many times it changed hands, when, x, y, z, vx, vy, vz, time since the goal, drops, Blue, Red]
+  function pack() { if (!net || owner !== net.me) return null; return [seq, Math.round(net.clk() * 1000) / 1000, r2(B.x), r2(B.y), r2(B.z), r2(B.vx), r2(B.vy), r2(B.vz), r2(B.out), B.drops, ...B.score]; }
+  function claim() { if (net && owner !== net.me) { if (owner === null) B.score = [0, 0]; owner = net.me; seq++; } }
   function listen(M) {
     if (M.net !== net) { net = M.net; owner = saw = null; seq = 0; } if (!net?.me) return;
-    let b = null, id = null, at = -1; for (const p of M.remotes.values()) if (Array.isArray(p.b) && p.b.length > 10) { const s = num(p.b[0], 0, 1e9); if (s > at || s === at && p.id < id) { b = p.b; id = p.id; at = s; } }
+    let b = null, id = null, at = -1; for (const p of M.remotes.values()) if (Array.isArray(p.b) && p.b.length > 11) { const s = num(p.b[0], 0, 1e9); if (s > at || s === at && p.id < id) { b = p.b; id = p.id; at = s; } }
     if (b && b !== saw && (at > seq || at === seq && (id === owner || owner === null || id < owner))) {
       saw = b; const X = B.x + off[0], Y = B.y + off[1], Z = B.z + off[2], joined = owner === null, fresh = joined || num(b[9], 0, 1e9) !== B.drops; seq = at; owner = id;
-      Object.assign(B, { x: num(b[2], C0[0] - 200, C0[0] + 200, C0[0]), y: num(b[3], 0, 300, B.y), z: num(b[4], C0[1] - 200, C0[1] + 200, C0[1]), vx: num(b[5], -60, 60), vy: num(b[6], -60, 60), vz: num(b[7], -60, 60), out: num(b[8], 0, 9), drops: num(b[9], 0, 1e9), goals: num(b[10], 0, 1e9), rest: false }); if (joined) { drops = B.drops; goals = B.goals; }
+      Object.assign(B, { x: num(b[2], C0[0] - 200, C0[0] + 200, C0[0]), y: num(b[3], 0, 300, B.y), z: num(b[4], C0[1] - 200, C0[1] + 200, C0[1]), vx: num(b[5], -60, 60), vy: num(b[6], -60, 60), vz: num(b[7], -60, 60), out: num(b[8], 0, 9), drops: num(b[9], 0, 1e9), score: [num(b[10], 0, 9999) | 0, num(b[11], 0, 9999) | 0], rest: false }); if (joined) { seen = B.score; show(); }
       const age = clamp(net.clk() - num(b[1], 0, 1e9), 0, .5); if (age > .004) run(age, false); if (fresh) off.fill(0); else { off[0] = X - B.x; off[1] = Y - B.y; off[2] = Z - B.z; if (hyp(...off) > 14) off.fill(0); }
     }
     if (M.host && owner !== net.me && (owner === null || !M.awake(owner))) claim();   // nobody looks after it, or that player has gone
   }
 
-  return { B, pack, mesh, get owner() { return owner; }, get seq() { return seq; }, dot: () => [B.x, B.z],
+  show(); return { B, pack, mesh, get owner() { return owner; }, get seq() { return seq; }, dot: () => [B.x, B.z],
     update(dt) {
       const M = G.multi(), me = G.me(), f = G.foot(); quiet -= dt; listen(M); let hit = 0;
       if (me) { const h = touchCar(me.s, me.kind); if (h) { claim(); hit = h; } } else if (f && !f.ride && !G.inside()) { const h = touchFoot(f); if (h) { claim(); hit = h; } }
       for (const L of [G.cars(), M.cars(), W.rivals || []]) for (const c of L) if (c !== me && c.s) hit = Math.max(hit, touchCar(c.s, c.kind)); for (const t of M.walkers()) hit = Math.max(hit, touchFoot({ x: t.x, z: t.z, y: lawn(t.x, t.z), v: 0, th: 0 })); if (hit > .8) bonk(hit);
       if (!B.rest) run(dt, true); else w.set(0, 0, 0);
-      if (B.drops !== drops || B.goals !== goals) { const g = B.goals > goals; drops = B.drops; goals = B.goals; if (near()) { if (g) { G.toast('Goal!'); G.beep(880, .14); setTimeout(() => G.beep(1175, .35), 150); } else if (!scored) G.toast('Out! The ball drops back in the middle'); } scored = g; }
+      if (B.score[0] !== seen[0] || B.score[1] !== seen[1]) { const i = B.score[0] > seen[0] ? 0 : B.score[1] > seen[1] ? 1 : -1; seen = B.score; show(); if (i >= 0 && near()) { G.toast(`Goal for ${SIDES[i].n}!  ${B.score.join(' : ')}`, 3); G.beep(880, .14); setTimeout(() => G.beep(1175, .35), 150); } }
+      hud.hidden = !near() || G.inside(); glow = Math.max(0, glow - dt * 2.4); ring.visible = glow > 0; if (glow) { ring.scale.setScalar(R * (.7 + (1 - glow) * 1.9)); ring.material.opacity = glow * .75; }
       const e = Math.exp(-dt * 9); for (let i = 0; i < 3; i++) off[i] *= e; const a = w.length(); if (a > .01) mesh.quaternion.premultiply(q.setFromAxisAngle(n.copy(w).divideScalar(a), a * dt));
       const x = B.x + off[0], z = B.z + off[2], g = lawn(x, z), y = Math.max(g + R, B.y + off[1]), p = G.pos(), k = hyp(p.x - x, p.z - z) < (W.phone ? 450 : 800); mesh.position.set(x, y, z); mesh.visible = k; mat.emissiveIntensity = G.night() * .3; const h = y - g - R; spot.visible = k; spot.position.set(x, g + .06, z); spot.scale.setScalar(R * (1 + Math.min(h, 32) * .03)); spot.material.opacity = clamp(.62 - h * .012, .2, .62);
     } };
