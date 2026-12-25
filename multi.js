@@ -112,7 +112,7 @@ export function makeMulti(G) {
   const rt = new THREE.Vector3();
   function hear() {
     const c = G.cam.position, ride = G.foot()?.ride, L = [], m = G.me()?.s, mx = m?.wx || 0, mz = m?.wz || 0; rt.setFromMatrixColumn(G.cam.matrixWorld, 0);
-    if (!G.inside() && isFinite(c.x + c.y + rt.x)) for (const p of R.values()) { const o = p.st; if (!drives(p) || net.clk() - o.t > .9 || same(ride, [p.id, o.i])) continue; const s = p.cars.get(o.i)?.s; if (!s) continue; const dx = s.x - c.x, dy = (s.y || 0) - c.y, dz = s.z - c.z, d = Math.hypot(dx, dy, dz) || .1; L.push({ id: p.id, kind: s.kind, rpm: o.rpm, load: o.load, skid: o.skid, horn: o.f & HORN, d, pan: (dx * rt.x + dz * rt.z) / Math.max(d, 4), away: ((s.wx - mx) * dx + (s.wz - mz) * dz) / d }); }
+    if (!G.inside() && isFinite(c.x + c.y + rt.x)) for (const p of R.values()) { const o = p.st; if (!drives(p) || net.clk() - o.t > .9 || same(ride, [p.id, o.i])) continue; const s = p.cars.get(o.i)?.s; if (!s) continue; const dx = s.x - c.x, dy = (s.y || 0) - c.y, dz = s.z - c.z, d = Math.hypot(dx, dy, dz) || .1; L.push({ id: p.id, s, kind: s.kind, rpm: o.rpm, load: o.load, skid: o.skid, horn: o.f & HORN, d, pan: (dx * rt.x + dz * rt.z) / Math.max(d, 4), away: ((s.wx - mx) * dx + (s.wz - mz) * dz) / d }); }
     G.sounds(L, W.phone ? 3 : 5);
   }
   const awake = p => performance.now() / 1000 - p.seenT < STALE; M.awake = id => { const p = R.get(id); return !!p && awake(p); };
