@@ -69,10 +69,10 @@ export function makeMulti(G) {
   }
   function showPeer(p, dt) {
     const o = p.st; if (!o) return; settle(o, ahead(o, net.clk() - o.t), dt); let hx = o.X, hz = o.Z, hy;
-    for (const [i, v] of p.cars) if (p.foot || i !== o.i) { if (!v.rest) continue; v.s.wx = v.s.wz = 0; pose(v, ...v.rest, 0, false, false, dt); bodies.push(v); }
+    for (const [i, v] of p.cars) if (p.foot || i !== o.i) { if (v.near?.driver) v.near.driver.group.visible = false; if (!v.rest) continue; v.s.wx = v.s.wz = 0; pose(v, ...v.rest, 0, false, false, dt); bodies.push(v); }
     if (p.ride) { if (p.body) p.body.visible = false; return; }             // sits in somebody's car: see showRiders
     if (p.foot) {
-      if (!p.body) { p.body = person(901, HERO); G.scene.add(p.body); } const sp = Math.hypot(o.wx, o.wz); hy = groundH(o.X, o.Z) + W.up(o.X, o.Z); p.ph += sp * dt * 3.1; p.body.visible = true; p.body.position.set(o.X, hy, o.Z); p.body.rotation.y = o.T; if (sp > .15) p.body.userData.walk(p.ph, clamp(sp * .22, 0, 1)); else p.body.userData.idle(net.clk(), 0); walkers.push({ x: o.X, z: o.Z }); hy += 2;
+      if (!p.body) { p.body = person(901, HERO); G.scene.add(p.body); } const sp = Math.hypot(o.wx, o.wz); hy = groundH(o.X, o.Z) + W.up(o.X, o.Z); p.body.visible = true; p.body.position.set(o.X, hy, o.Z); p.body.rotation.y = o.T; if (sp > .15) p.body.userData.move(dt, sp); else p.body.userData.idle(net.clk(), 0); walkers.push({ x: o.X, z: o.Z }); hy += 2;
     } else {
       if (p.body) p.body.visible = false; const v = vehicle(p, o.i, o.kind, o.color), q = v.near; v.s.wx = o.wx; v.s.wz = o.wz; if (net.clk() - o.t > .9) v.s.wx = v.s.wz = 0; v.rest = null; pose(v, o.X, o.Z, o.T, o.steer, o.f & BRAKE, o.f & LIGHTS, dt); bodies.push(v); hy = v.y + 1.75;
       if (q?.driver) { q.driver.group.visible = q.g.visible; if (q.g.visible) { v.wheel = (v.wheel || 0) + clamp(o.steer * 6 - (v.wheel || 0), -dt * 12, dt * 12); if (q.rim) q.rim.rotation.z = v.wheel; q.driver.update(Math.max(dt, .001), v.wheel, { r: o.r, vx: v.s.vx, steer: o.steer }, false); } }
