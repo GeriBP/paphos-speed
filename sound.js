@@ -72,3 +72,5 @@ const blip = (g, v, d) => { if (!ac) return; const t = ac.currentTime; g.gain.ca
 export const thump = v => o.hitG && blip(o.hitG, Math.min(1.6, v), .35), horn = on => o.hornG && o.hornG.gain.setTargetAtTime(on ? .07 : 0, ac.currentTime, .01);
 export function bov(v) { if (!o.bovG) return; const t = ac.currentTime; o.bf.frequency.cancelScheduledValues(t); o.bf.frequency.setValueAtTime(4200, t); o.bf.frequency.exponentialRampToValueAtTime(1300, t + .3); blip(o.bovG, v * .34, .34); }   // the pressure let go between gears
 export function beep(f = 660, d = .15) { if (!ac) return; const s = ac.createOscillator(), g = ac.createGain(); s.frequency.value = f; s.connect(g).connect(out); s.start(); blip(g, .16, d); s.stop(ac.currentTime + d + .05); }
+// a big ball full of air: a hollow note that falls, v 0 to 1
+export function bonk(v) { if (!ac) return; const t = ac.currentTime, s = ac.createOscillator(), g = ac.createGain(); s.type = 'triangle'; s.frequency.setValueAtTime(250 + v * 130, t); s.frequency.exponentialRampToValueAtTime(95, t + .16); s.connect(g).connect(out); s.start(); blip(g, .05 + v * .5, .24); s.stop(t + .3); }
