@@ -34,22 +34,32 @@ function nets(scene) {
     for (const [p, q] of [[[P0, 0, 0], [P0, BAR, 0]], [[P1, 0, 0], [P1, BAR, 0]], [[P0, BAR, 0], [P1, BAR, 0]]]) { const A = new THREE.Vector3(...at(...p)), B = new THREE.Vector3(...at(...q)), b = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, A.distanceTo(B) + .1, 10), new THREE.MeshLambertMaterial({ color: SIDES[side].c })); b.position.copy(A).lerp(B, .5); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); b.castShadow = true; scene.add(b); }
   }
 }
-// the scoreboard on two poles behind the far goal, readable from the whole pitch
-function board(scene) {
-  const [x, z] = pitch(36, 146), g = groundH(x, z), w = 13, h = 5.2, c = document.createElement('canvas'), t = new THREE.CanvasTexture(c), o = new THREE.Group(), box = (a, b, d, X, Y, Z, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, d), new THREE.MeshLambertMaterial({ color: k })); m.position.set(X, Y, Z); m.castShadow = true; o.add(m); };
-  c.width = 1024; c.height = 410; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; o.position.set(x, g, z); o.rotation.y = Math.atan2(C0[0] - x, C0[1] - z); box(w + .5, h + .5, .4, 0, 7.4, -.25, '#2b3140'); const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); f.position.set(0, 7.4, 0); o.add(f);
-  for (const s of [-1, 1]) { box(.4, 6, .4, s * 4.6, 2.2, -.3, '#8b9096'); const X = x + Math.cos(o.rotation.y) * s * 4.6, Z = z - Math.sin(o.rotation.y) * s * 4.6; hashWall([X - .3, Z], [X + .3, Z]); hashWall([X, Z - .3], [X, Z + .3]); } scene.add(o);
-  return S => { const q = c.getContext('2d'); q.fillStyle = '#0d121d'; q.fillRect(0, 0, 1024, 410); q.textAlign = 'center'; q.textBaseline = 'middle'; SIDES.forEach((s, i) => { const X = i ? 770 : 254; q.fillStyle = s.c; q.fillRect(X - 214, 26, 428, 84); q.fillStyle = '#fff'; q.font = '800 62px Saira, Arial'; q.fillText(s.n.toUpperCase(), X, 71); q.font = '800 270px Saira, Arial'; q.fillText(S[i], X, 270, 400); }); q.fillStyle = '#ffd23e'; for (const y of [205, 305]) q.fillRect(498, y, 28, 28); t.needsUpdate = true; };
+// two big scoreboards on poles, one behind each goal, so that one is always in view from the pitch; the back shows the same to the street
+function boards(scene) {
+  const w = 22, h = 8.8, Y = 9.6, c = document.createElement('canvas'), t = new THREE.CanvasTexture(c), lit = new THREE.MeshBasicMaterial({ map: t, toneMapped: false, fog: false }); c.width = 1024; c.height = 410; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  for (const b of [-49, 147]) {
+    const [x, z] = pitch(36, b), o = new THREE.Group(), box = (a, b, d, X, y, Z, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, d), new THREE.MeshLambertMaterial({ color: k })); m.position.set(X, y, Z); m.castShadow = true; o.add(m); }; o.position.set(x, groundH(x, z), z); o.rotation.y = Math.atan2(C0[0] - x, C0[1] - z); box(w + .7, h + .7, .5, 0, Y, 0, '#2b3140');
+    for (const s of [1, -1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit); f.position.set(0, Y, s * .27); if (s < 0) f.rotation.y = Math.PI; o.add(f); box(.55, 7, .55, s * 7.5, 2.4, 0, '#8b9096'); const X = x + Math.cos(o.rotation.y) * s * 7.5, Z = z - Math.sin(o.rotation.y) * s * 7.5; hashWall([X - .4, Z], [X + .4, Z]); hashWall([X, Z - .4], [X, Z + .4]); } scene.add(o);
+  }
+  return (S, goal = -1) => {                                              // goal: the side that has just scored fills the board
+    const q = c.getContext('2d'); q.textAlign = 'center'; q.textBaseline = 'middle'; if (goal >= 0) { q.fillStyle = SIDES[goal].c; q.fillRect(0, 0, 1024, 410); q.fillStyle = '#fff'; q.font = '900 300px Saira, Arial'; q.fillText('GOAL!', 512, 222, 960); t.needsUpdate = true; return; }
+    q.fillStyle = '#0d121d'; q.fillRect(0, 0, 1024, 410); SIDES.forEach((s, i) => { const X = i ? 770 : 254; q.fillStyle = s.c; q.fillRect(X - 234, 20, 468, 92); q.fillStyle = '#fff'; q.font = '800 70px Saira, Arial'; q.fillText(s.n.toUpperCase(), X, 70); q.font = '800 330px Saira, Arial'; q.fillText(S[i], X, 272, 440); }); q.fillStyle = '#ffd23e'; for (const y of [205, 310]) q.fillRect(497, y, 30, 30); t.needsUpdate = true;
+  };
+}
+// paper thrown up from both posts of the goal that was hit
+function confetti(scene) {
+  const N = 260, P = new Float32Array(N * 3), K = new Float32Array(N * 3), V = [], g = new THREE.BufferGeometry(), c = new THREE.Color(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(K, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ size: .32, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false })); m.frustumCulled = m.visible = false; scene.add(m); let left = 0;
+  return { throw(posts, side) { left = 4; m.visible = true; for (let i = 0; i < N; i++) { const [x, z] = posts[i % 2], a = Math.random() * 6.283, v = Math.random() * 5; P.set([x, lawn(x, z) + 1.5, z], i * 3); V[i] = [Math.cos(a) * v, 9 + Math.random() * 9, Math.sin(a) * v, Math.random() * 6]; c.set(i % 3 ? SIDES[side].c : i % 2 ? '#ffffff' : '#ffd23e').toArray(K, i * 3); } g.attributes.color.needsUpdate = true; },
+    update(dt) { if (left <= 0) return; left -= dt; m.visible = left > 0; m.material.opacity = Math.min(1, left); for (let i = 0; i < N; i++) { const v = V[i], j = i * 3; v[1] = Math.max(-2.6, v[1] - 11 * dt); P[j] += (v[0] + Math.sin(left * 4 + v[3])) * dt; P[j + 1] = Math.max(lawn(P[j], P[j + 2]) + .03, P[j + 1] + v[1] * dt); P[j + 2] += (v[2] + Math.cos(left * 4 + v[3])) * dt; } g.attributes.position.needsUpdate = true; } };
 }
 
-// G: scene, me(), foot(), cars() (your own), multi(), night(), pos(), toast, beep, bonk
+// G: scene, me(), foot(), cars() (your own), multi(), night(), pos(), beep, bonk
 export function makeBall(G) {
   const map = skin(), mat = new THREE.MeshStandardMaterial({ map, roughness: .42, metalness: 0, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0 }), mesh = new THREE.Mesh(new THREE.SphereGeometry(R, 40, 28), mat); mesh.castShadow = mesh.receiveShadow = true; G.scene.add(mesh); mesh.rotation.set(.5, .4, .3);
   const spot = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shade(), transparent: true, depthWrite: false, fog: false, toneMapped: false })); spot.renderOrder = 6; G.scene.add(spot);   // a soft spot straight below shows where it will land
   // where the ball meets the invisible wall, a ring lights up for a moment
   const ring = new THREE.Mesh(new THREE.RingGeometry(.72, 1, 40), new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, fog: false })); ring.visible = false; G.scene.add(ring); let glow = 0;
-  nets(G.scene); const paint = board(G.scene), hud = document.createElement('div'); hud.id = 'score'; hud.hidden = true; hud.setAttribute('aria-label', 'Football score'); SIDES.forEach((s, i) => { const e = document.createElement('span'), b = document.createElement('b'); e.style.setProperty('--c', s.c); e.textContent = s.n; i ? e.prepend(b) : e.append(b); hud.append(e); }); document.getElementById('toast').before(hud);
-  const show = () => { paint(B.score); hud.querySelectorAll('b').forEach((b, i) => { b.textContent = B.score[i]; }); };
+  nets(G.scene); const show = boards(G.scene), paper = confetti(G.scene); let party = 0, flash = false, by = 0;
   // the wheels stand on the grass, which lies a little higher than the ground around it
   const up = W.up; W.up = (x, z, road) => { const dx = x - C0[0], dz = z - C0[1]; if (dx * dx + dz * dz < 9000) { const [a, b] = onPitch(x, z); if (a > 0 && a < 72 && b > 0 && b < 110.7) return GRASS; if (inPoly(TRACK, x, z)) return .13; } return up(x, z, road); };
   const B = { x: C0[0], y: lawn(...C0) + R, z: C0[1], vx: 0, vy: 0, vz: 0, out: 0, drops: 0, score: [0, 0], rest: true }, off = [0, 0, 0], w = new THREE.Vector3(), q = new THREE.Quaternion(), n = new THREE.Vector3(), posts = [Z0, Z1].map(b => [P0, P1].map(a => pitch(a, b)));
@@ -104,20 +114,21 @@ export function makeBall(G) {
     let b = null, id = null, at = -1; for (const p of M.remotes.values()) if (Array.isArray(p.b) && p.b.length > 11) { const s = num(p.b[0], 0, 1e9); if (s > at || s === at && p.id < id) { b = p.b; id = p.id; at = s; } }
     if (b && b !== saw && (at > seq || at === seq && (id === owner || owner === null || id < owner))) {
       saw = b; const X = B.x + off[0], Y = B.y + off[1], Z = B.z + off[2], joined = owner === null, fresh = joined || num(b[9], 0, 1e9) !== B.drops; seq = at; owner = id;
-      Object.assign(B, { x: num(b[2], C0[0] - 200, C0[0] + 200, C0[0]), y: num(b[3], 0, 300, B.y), z: num(b[4], C0[1] - 200, C0[1] + 200, C0[1]), vx: num(b[5], -60, 60), vy: num(b[6], -60, 60), vz: num(b[7], -60, 60), out: num(b[8], 0, 9), drops: num(b[9], 0, 1e9), score: [num(b[10], 0, 9999) | 0, num(b[11], 0, 9999) | 0], rest: false }); if (joined) { seen = B.score; show(); }
+      Object.assign(B, { x: num(b[2], C0[0] - 200, C0[0] + 200, C0[0]), y: num(b[3], 0, 300, B.y), z: num(b[4], C0[1] - 200, C0[1] + 200, C0[1]), vx: num(b[5], -60, 60), vy: num(b[6], -60, 60), vz: num(b[7], -60, 60), out: num(b[8], 0, 9), drops: num(b[9], 0, 1e9), score: [num(b[10], 0, 9999) | 0, num(b[11], 0, 9999) | 0], rest: false }); if (joined) { seen = B.score; party = 0; show(seen); }
       const age = clamp(net.clk() - num(b[1], 0, 1e9), 0, .5); if (age > .004) run(age, false); if (fresh) off.fill(0); else { off[0] = X - B.x; off[1] = Y - B.y; off[2] = Z - B.z; if (hyp(...off) > 14) off.fill(0); }
     }
     if (M.host && owner !== net.me && (owner === null || !M.awake(owner))) claim();   // nobody looks after it, or that player has gone
   }
 
-  show(); return { B, pack, mesh, get owner() { return owner; }, get seq() { return seq; }, dot: () => [B.x, B.z],
+  show(seen); return { B, pack, mesh, get owner() { return owner; }, get seq() { return seq; }, dot: () => [B.x, B.z],
     update(dt) {
       const M = G.multi(), me = G.me(), f = G.foot(); quiet -= dt; listen(M); let hit = 0;
       if (me) { const h = touchCar(me.s, me.kind); if (h) { claim(); hit = h; } } else if (f && !f.ride && !G.inside()) { const h = touchFoot(f); if (h) { claim(); hit = h; } }
       for (const L of [G.cars(), M.cars(), W.rivals || []]) for (const c of L) if (c !== me && c.s) hit = Math.max(hit, touchCar(c.s, c.kind)); for (const t of M.walkers()) hit = Math.max(hit, touchFoot({ x: t.x, z: t.z, y: lawn(t.x, t.z), v: 0, th: 0 })); if (hit > .8) bonk(hit);
       if (!B.rest) run(dt, true); else w.set(0, 0, 0);
-      if (B.score[0] !== seen[0] || B.score[1] !== seen[1]) { const i = B.score[0] > seen[0] ? 0 : B.score[1] > seen[1] ? 1 : -1; seen = B.score; show(); if (i >= 0 && near()) { G.toast(`Goal for ${SIDES[i].n}!  ${B.score.join(' : ')}`, 3); G.beep(880, .14); setTimeout(() => G.beep(1175, .35), 150); } }
-      hud.hidden = !near() || G.inside(); glow = Math.max(0, glow - dt * 2.4); ring.visible = glow > 0; if (glow) { ring.scale.setScalar(R * (.7 + (1 - glow) * 1.9)); ring.material.opacity = glow * .75; }
+      if (B.score[0] !== seen[0] || B.score[1] !== seen[1]) { const i = B.score[0] > seen[0] ? 0 : B.score[1] > seen[1] ? 1 : -1; seen = B.score; flash = false; party = 0; show(seen); if (i >= 0) { by = i; party = 2.4; paper.throw(posts[1 - i], i); if (near()) { G.beep(880, .14); setTimeout(() => G.beep(1175, .35), 150); } } }
+      if (party > 0) { party -= dt; const on = party > 0 && party % .6 < .4; if (on !== flash) { flash = on; show(seen, on ? by : -1); } } paper.update(dt);
+      glow = Math.max(0, glow - dt * 2.4); ring.visible = glow > 0; if (glow) { ring.scale.setScalar(R * (.7 + (1 - glow) * 1.9)); ring.material.opacity = glow * .75; }
       const e = Math.exp(-dt * 9); for (let i = 0; i < 3; i++) off[i] *= e; const a = w.length(); if (a > .01) mesh.quaternion.premultiply(q.setFromAxisAngle(n.copy(w).divideScalar(a), a * dt));
       const x = B.x + off[0], z = B.z + off[2], g = lawn(x, z), y = Math.max(g + R, B.y + off[1]), p = G.pos(), k = hyp(p.x - x, p.z - z) < (W.phone ? 450 : 800); mesh.position.set(x, y, z); mesh.visible = k; mat.emissiveIntensity = G.night() * .3; const h = y - g - R; spot.visible = k; spot.position.set(x, g + .06, z); spot.scale.setScalar(R * (1 + Math.min(h, 32) * .03)); spot.material.opacity = clamp(.62 - h * .012, .2, .62);
     } };

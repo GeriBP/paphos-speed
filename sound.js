@@ -12,7 +12,7 @@ export function voice(A, set, to) {
   const S = build(set, true), g = A.createGain(), t = A.currentTime + .02; g.gain.value = 0; g.connect(to); const L = S.L.map(q => { const s = A.createBufferSource(), v = A.createGain(); s.buffer = q.buf ||= buf(A, q.data); s.loop = true; v.gain.value = 0; s.connect(v).connect(g); s.start(t); return { ...q, s, v }; });
   return { set, g, stop() { for (const q of L) { q.s.stop(); q.v.disconnect(); } g.disconnect(); }, play(t, rpm, load, vol, ease = .03) {
     const x = clamp(rpm, 500, 9200); let k = 0; while (k < LEVELS.length - 2 && x > LEVELS[k + 1]) k++; const f = clamp(Math.log(x / LEVELS[k]) / Math.log(LEVELS[k + 1] / LEVELS[k]), 0, 1);
-    for (const q of L) { q.s.playbackRate.setTargetAtTime(x / q.rpm, t, ease); q.v.gain.setTargetAtTime((q.k === k ? 1 - f : q.k === k + 1 ? f : 0) * (q.on ? load : 1 - load), t, ease); } g.gain.setTargetAtTime(vol, t, .05);
+    for (const q of L) { q.s.playbackRate.setTargetAtTime(x / q.rpm, t, ease); q.v.gain.setTargetAtTime((q.k === k ? 1 - f : q.k === k + 1 ? f : 0) * (q.on ? load : 1 - load), t, ease); } g.gain.setTargetAtTime(vol, t, Math.min(.05, ease * 1.7));
   } };
 }
 // what the engine does at time t after the key is turned: cranking, catching with a flare, settling to idle
@@ -37,13 +37,14 @@ export function setVol(v) { if (out) out.gain.value = v; }
 export function pauseAudio(p) { if (ac) p ? ac.suspend() : ac.resume(); }
 const shot = (b, v, at = ac.currentTime, rate = 1, to = o.eng) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g).connect(to); s.start(at); };
 const loud = (set, rpm, load) => (set === 'sti' || set === 'evo' ? 1 : set === 'six' ? .85 : set === 'vtec' ? .72 + .3 * clamp((rpm - 5800) / 500, 0, 1) * load : .6) * (.62 + .22 * Math.min(1, rpm / 6500) + .5 * load);
-export function engine(rpm, load, boost, skid, speed, on, { kind = 'sti', red = 7600, inside = false, running = false, tow = 0, t = ac?.currentTime } = {}) {
+export function engine(rpm, load, boost, skid, speed, on, { kind = 'sti', red = 7600, inside = false, running = false, tow = 0, lim = false, t = ac?.currentTime } = {}) {
   if (!ac) return; const set = setOf(kind), sti = set === 'sti';
   if (on && (!o.on || o.v?.set !== set)) { if (o.v && o.v.set !== set) { const w = o.v; w.g.gain.setTargetAtTime(0, t, .03); setTimeout(() => w.stop(), 400); o.v = null; } o.v ||= voice(ac, set, o.eng); o.t0 = running ? -9 : t; if (!running) shot(clips.start, sti ? .5 : .4, t, sti ? 1 : 1.12); } o.on = on;
   if (o.v) {
-    const age = t - o.t0, crank = on && age < CRANK, wob = rpm < 1300 ? Math.sin(t * 5.1) * 9 + Math.sin(t * 13.7) * 7 : 0, r = Math.max(rpm, on ? Math.min(rpm + flare(age), 2300) : 0) + wob; let l = Math.max(load, age < CRANK + .3 && !crank ? .6 : 0); if (rpm > red * .985 && load > .3 && t * 15 % 1 < .45) l = 0;   // the limiter cuts in and out
-    o.load += (l - o.load) * .35; o.v.play(t, on ? r : 420, clamp(o.load, 0, 1), !on || crank ? 0 : loud(set, rpm, o.load), on ? .03 : .16);
-    if (sti) { o.peak = Math.max(o.peak - .02, load > .6 && rpm > 3900 ? 1 : 0); if (o.peak > .5 && load < .15) { o.peak = 0; const n = 2 + Math.floor(Math.random() * 4); let at = t + .07; for (let i = 0; i < n; i++) { shot(clips.pop, .16 + Math.random() * .22, at, .8 + Math.random() * .5); at += .05 + Math.random() * .13; } } }   // crackle when you lift off
+    const age = t - o.t0, crank = on && age < CRANK, wob = rpm < 1300 ? Math.sin(t * 5.1) * 9 + Math.sin(t * 13.7) * 7 : 0, r = Math.max(rpm, on ? Math.min(rpm + flare(age), 2300) : 0) + wob; let l = Math.max(load, age < CRANK + .3 && !crank ? .6 : 0);
+    o.load += (l - o.load) * (lim ? .9 : .35);   // on the limiter the load jumps between full and nothing
+    o.v.play(t, on ? r : 420, clamp(o.load, 0, 1), !on || crank ? 0 : loud(set, rpm, o.load) * (lim && load < .1 ? .3 : 1), lim ? .008 : on ? .03 : .16);
+    if (sti) { o.peak = Math.max(o.peak - .02, load > .6 && rpm > 3900 ? 1 : 0); if (o.peak > .5 && load < .15 && !lim) { o.peak = 0; const n = 2 + Math.floor(Math.random() * 4); let at = t + .07; for (let i = 0; i < n; i++) { shot(clips.pop, .16 + Math.random() * .22, at, .8 + Math.random() * .5); at += .05 + Math.random() * .13; } } }   // crackle when you lift off
   }
   o.cab.frequency.setTargetAtTime(inside ? 1500 : 9000, t, .08); o.boom.gain.setTargetAtTime(inside ? 4 : 0, t, .08);
   o.turbo.frequency.setTargetAtTime(1900 + boost * 5600 + rpm * .12, t, .12); o.turboG.gain.setTargetAtTime(on ? boost * boost * .006 : 0, t, .1); o.spool.frequency.setTargetAtTime(1500 + boost * 3800, t, .12); o.spoolG.gain.setTargetAtTime(on ? boost * (.03 + load * .09) : 0, t, .1);
@@ -71,6 +72,8 @@ export const heardCars = () => [...far.keys()];
 const blip = (g, v, d) => { if (!ac) return; const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); };
 export const thump = v => o.hitG && blip(o.hitG, Math.min(1.6, v), .35), horn = on => o.hornG && o.hornG.gain.setTargetAtTime(on ? .07 : 0, ac.currentTime, .01);
 export function bov(v) { if (!o.bovG) return; const t = ac.currentTime; o.bf.frequency.cancelScheduledValues(t); o.bf.frequency.setValueAtTime(4200, t); o.bf.frequency.exponentialRampToValueAtTime(1300, t + .3); blip(o.bovG, v * .34, .34); }   // the pressure let go between gears
+// one ignition cut on the rev limiter
+export const limiter = () => { if (ac && clips?.pop) shot(clips.pop, .42 + Math.random() * .12, ac.currentTime, .85 + Math.random() * .12); };
 export const bang = v => { if (ac && clips?.pop && v > .02) { shot(clips.pop, v * .95, ac.currentTime, .5 + Math.random() * .22, out); shot(clips.pop, v * .4, ac.currentTime + .012, 1 + Math.random() * .4, out); } };   // anti-lag: a deep bang with a crack on top
 export function beep(f = 660, d = .15) { if (!ac) return; const s = ac.createOscillator(), g = ac.createGain(); s.frequency.value = f; s.connect(g).connect(out); s.start(); blip(g, .16, d); s.stop(ac.currentTime + d + .05); }
 // a big ball full of air: a hollow note that falls, v 0 to 1
