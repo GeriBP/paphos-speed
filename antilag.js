@@ -1,14 +1,43 @@
 // Anti-lag for the tuned Evo: when you lift off, fuel burns in the exhaust and keeps the turbo spinning, with bangs and flames from the pipe.
 // It works the same for a friend's Evo, from the engine speed and throttle that arrive over the connection.
+// The fire: every bang is a jet out of the pipe, a fireball that rolls away and turns to smoke, sparks that bounce on the road and a flash that lights the road up. All of it is one draw call.
 import * as THREE from 'three';
+import { W } from './world.js';
 export const PIPE = { evo: [-.47, .315, 2.25] };                          // where the exhaust ends, in the car's own measurements
-const HOLD = 2.4, cars = new Map(), flames = [], rnd = (a, b) => a + Math.random() * (b - a);
-let scene, bang;
+const HOLD = 2.4, cars = new Map(), rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), JET = 0, BALL = 1, SPARK = 2, GLOW = 3, ROAD = 4;
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches ? .3 : 1;   // softer flashes for whoever asks the device for less motion
+let scene, bang, bits = [], at = 0, geo, mesh, hit = 0, count = 0; const A = {};
 export function init(sc, onBang) {
-  scene = sc; bang = onBang; const cone = (r, l, c, o) => { const g = new THREE.ConeGeometry(r, l, 10, 1, true).rotateX(Math.PI / 2).translate(0, 0, l / 2); g.deleteAttribute('uv'); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); };
-  for (let i = 0; i < 4; i++) { const g = new THREE.Group(); g.add(cone(.085, .75, 0xff5a10, .75), cone(.055, .5, 0xffc040, .9), cone(.035, .26, 0x9fc4ff, .9)); const ball = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), g.children[0].material); ball.scale.z = 1.5; g.add(ball); g.visible = false; g.rotation.order = 'YXZ'; scene.add(g); flames.push({ g, t: 0, car: null }); }
+  scene = sc; bang = onBang; const n = W.phone ? 70 : 220; geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); geo.setIndex([0, 1, 2, 0, 2, 3]); geo.instanceCount = 0;
+  for (const k of ['p', 'd', 'c']) { const a = A[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, a); } for (let i = 0; i < n; i++) bits.push({ l: 0 });
+  // p: place and half length, d: direction and half width, c: what it is, how old (0 to 1), seed, strength
+  mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: `attribute vec4 p,d,c;varying vec2 u;varying vec4 k;void put(vec4 v,float near){vec4 q=projectionMatrix*vec4(v.xy,min(v.z+near,-.1),1.);gl_Position=projectionMatrix*v;gl_Position.z=max(-.999,q.z/q.w)*gl_Position.w;}   // near: metres that it counts as closer, so that the road doesn't cut the glow off
+      void main(){u=position.xy;k=c;if(c.x>3.5){put(viewMatrix*vec4(p.xyz+vec3(position.x*p.w,0.,position.y*p.w),1.),.9);return;}
+      vec4 v=viewMatrix*vec4(p.xyz,1.);vec3 e=mat3(viewMatrix)*d.xyz;if(c.x<.5||c.x>1.5&&c.x<2.5){vec2 t=length(e.xy)>1e-3?normalize(e.xy):vec2(1.,0.);v.xyz+=e*position.x*p.w+vec3(t*position.x+vec2(-t.y,t.x)*position.y,0.)*max(d.w,-v.z*.001);}else v.xy+=position.xy*p.w;put(v,c.x>2.5?4.:c.x<1.5?.5:0.);}`,
+    fragmentShader: `varying vec2 u;varying vec4 k;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}float fb(vec2 p){return n(p)*.55+n(p*2.1+7.)*.3+n(p*4.3+3.)*.15;}
+      vec3 fire(float t){return vec3(5.5,1.25,.08)*smoothstep(0.,.45,t)+vec3(2.,4.2,.55)*smoothstep(.4,.8,t)+vec3(1.,3.,6.)*smoothstep(.8,1.1,t);}
+      void main(){float a=0.,o=k.y;vec3 c;
+      if(k.x<.5){float x=u.x*.5+.5,w=(.3+.7*sqrt(x))*pow(max(0.,1.-x),.6)*1.15,y=abs(u.y+(fb(vec2(x*4.-o*6.,k.z*50.))-.5)*x*.9);float b=clamp(1.-y/max(w,.01),0.,1.);b*=.6+.8*fb(vec2(x*5.-o*14.,u.y*2.+k.z*90.));float t=b*(1.25-x*.55)*(1.-o*.6)*k.w;c=fire(t)+vec3(.15,.5,3.2)*b*smoothstep(.32,.02,x);c*=smoothstep(0.,.18,b)*smoothstep(1.,.8,x);}
+      else if(k.x<1.5){float r=length(u),f=fb(u*2.2+k.z*40.+vec2(0.,-o*1.6)),b=smoothstep(1.,.15,r+(f-.5)*1.1);float t=b*(1.15-o*1.5)*k.w*(.55+.9*f);c=fire(t);a=b*smoothstep(.15,.5,o)*(1.-o)*.5;c+=vec3(.05,.045,.045)*a;}
+      else if(k.x<2.5){c=mix(vec3(6.,3.4,.9),vec3(4.,.7,.04),o)*(1.-u.y*u.y)*(.3+.7*smoothstep(-1.,1.,u.x))*(1.-o);}
+      else{float r=length(u),g=max(0.,1.-r);c=vec3(3.,.95,.16)*(k.x<3.5?g*g*g*.5+pow(g,12.)*2.:g*g*.42)*k.w*(1.-o)*(1.-o);}
+      if(max(c.r,a)<.004)discard;gl_FragColor=vec4(c,a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` })); mesh.frustumCulled = false; mesh.renderOrder = 11; mesh.visible = false; scene.add(mesh);
 }
-function fire(c, size) { const f = flames.reduce((a, b) => a.t < b.t ? a : b); f.t = rnd(.05, .1); f.car = c; f.size = size; f.g.children.forEach(q => q.rotation.z = rnd(0, 6)); }
+const add = (k, life, o) => Object.assign(bits[at++ % bits.length], { k, l: 1, life, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: .1, grow: 0, w: .1, pow: 1, seed: Math.random(), car: null }, o);
+// size: about .3 to 1. Now and then a bang comes out much bigger than you expect
+function fire(c, size) {
+  const s = c.q.s, k = size * (Math.random() < .16 ? 1.75 : rnd(.9, 1.2)), few = W.phone ? .4 : 1, n = Math.sin(s.th), m = Math.cos(s.th), wx = s.wx || 0, wz = s.wz || 0;
+  const [px, py, pz] = PIPE[c.q.kind], x = s.x + px * m + pz * n, y = s.y + py, z = s.z - px * n + pz * m, g = s.y + .03;
+  add(ROAD, .2, { car: c, y: .04, back: .5, r: 1.5 + k * 1.5, pow: k * CALM }); add(GLOW, .13 + k * .05, { car: c, y: py, back: .3, r: .7 + k * 1.1, pow: k * CALM });
+  for (let i = 0; i < 2; i++) add(JET, rnd(.1, .15) + k * .04, { car: c, y: py, len: (i ? .32 : .62) * (.45 + k * .85) * rnd(.85, 1.15), w: (i ? .1 : .15) * (.6 + k * .7), pow: .95 + k * .25, up: rnd(-.02, .1) });
+  for (let i = 0, e = Math.round((3 + k * 5) * few); i < e; i++) { const v = rnd(2, 9) * (.5 + k * .6), a = rnd(-.2, .2), f = .82; add(BALL, rnd(.18, .36) + k * .14, { x: x + n * i * .05, y, z: z + m * i * .05, vx: wx * f + (n * Math.cos(a) + m * Math.sin(a)) * v, vy: rnd(-.1, 1.5), vz: wz * f + (m * Math.cos(a) - n * Math.sin(a)) * v, r: rnd(.05, .1), grow: rnd(.16, .34) * (.5 + k * .75), pow: rnd(.95, 1.25) }); }
+  for (let i = 0, e = Math.round(k * k * 15 * few); i < e; i++) { const v = rnd(3, 13), a = rnd(-.55, .55); add(SPARK, rnd(.3, .8), { x, y, z, vx: wx * .7 + (n * Math.cos(a) + m * Math.sin(a)) * v, vy: rnd(-.6, 3.4), vz: wz * .7 + (m * Math.cos(a) - n * Math.sin(a)) * v, w: rnd(.005, .009), floor: g }); }
+  if (c.q.id === 'me') hit = Math.min(1.3, Math.max(hit, k));
+}
 // list: { id, kind, s (x, y, z, th), rpm, load, red, d (metres away), shift }. Returns true while the pressure is being kept up for the car with id 'me'
 export function update(dt, list) {
   let kept = false; const seen = new Set();
@@ -21,9 +50,16 @@ export function update(dt, list) {
     else if (q.load > .5 && q.rpm > q.red * .97 && c.next <= 0) { boom(rnd(.5, .9)); c.next = rnd(.07, .16); }     // on the limiter
   }
   for (const id of [...cars.keys()]) if (!seen.has(id)) cars.delete(id);
-  for (const f of flames) {
-    f.t -= dt; const s = f.car?.q.s; if (f.g.visible = f.t > 0 && !!s) { const [x, y, z] = PIPE[f.car.q.kind] || PIPE.evo, c = Math.cos(s.th), n = Math.sin(s.th); f.g.position.set(s.x + x * c + z * n, s.y + y, s.z - x * n + z * c); f.g.rotation.y = s.th; const k = f.size * rnd(.75, 1.15); f.g.scale.set(.8 + k * .5, .8 + k * .5, k * 1.1); }
+  hit = Math.max(0, hit - dt * 7); let n = 0; count = 0; const P = A.p.array, D = A.d.array, C = A.c.array;
+  for (const b of bits) {
+    if (b.l <= 0) continue; b.l -= dt / b.life; const s = b.car?.q.s; if (b.l <= 0 || b.car && (!s || !seen.has(b.car.q.id))) { b.l = 0; continue; }
+    const j = n++ * 4, o = 1 - b.l; let dx = 0, dy = 0, dz = 0, r = b.r;
+    if (b.car) { const [x, , z] = PIPE[b.car.q.kind], sn = Math.sin(s.th), cs = Math.cos(s.th), jet = b.k === JET, L = jet ? b.len * Math.min(1, .45 + o * 2.5) : 0, back = z + (jet ? L * .97 : b.back); b.x = s.x + x * cs + back * sn; b.z = s.z - x * sn + back * cs; dx = sn; dy = b.up || 0; dz = cs; P[j + 1] = s.y + b.y + (jet ? L * dy : 0); if (jet) r = L; }
+    else { if (b.k === SPARK) { b.vy -= 9.8 * dt; if (b.y < b.floor && b.vy < 0) { b.y = b.floor; b.vy *= -.45; b.vx *= .8; b.vz *= .8; } } else { const e = Math.exp(-dt * 3.2); b.vx *= e; b.vz *= e; b.vy += dt * 2.2; } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; P[j + 1] = b.y; if (b.k === SPARK) { const v = Math.hypot(b.vx, b.vy, b.vz) || 1; dx = b.vx / v; dy = b.vy / v; dz = b.vz / v; r = Math.min(.3, v * .014); } else r = b.r + b.grow * Math.sqrt(o); }
+    P[j] = b.x; P[j + 2] = b.z; P[j + 3] = r; D[j] = dx; D[j + 1] = dy; D[j + 2] = dz; D[j + 3] = b.w; C[j] = b.k; C[j + 1] = o; C[j + 2] = b.seed; C[j + 3] = b.pow; if (b.k === JET) count++;
   }
+  geo.instanceCount = n; mesh.visible = n > 0; if (n) for (const k in A) { A[k].clearUpdateRanges(); A[k].addUpdateRange(0, n * 4); A[k].needsUpdate = true; }
   return kept;
 }
-export const burning = () => flames.filter(f => f.g.visible).length;
+export const burning = () => count;                                       // jets of fire there are right now
+export const punch = () => hit;                                           // 0 to 1.3 right after a bang of your own car: the camera takes a small kick from it

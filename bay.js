@@ -18,12 +18,18 @@ const wide = a => 1 + .3 * clamp(a, 0, 90) / 80, span = (a0, a1, o0, o1, n = 6) 
 const edgeW = s => [CORNER[0] - .884 * s, CORNER[1] + .467 * s], curve = Array.from({ length: 13 }, (_, i) => { const t = i / 12, a = edgeW(24), b = P(24, 0); return [0, 1].map(k => a[k] * (1 - t) ** 2 + 2 * CORNER[k] * t * (1 - t) + b[k] * t * t); });
 const LOW = 1.35, FLOOR = 1.7, STEP = [2.05, 2.4, 2.75], HIGH = 2.75;
 const sand = '#d3c39c', ochre = '#c8ad72', grey = '#a9a69f', pale = '#e9e6dd';
+// the squares lie just above the map's own pavements (WALK in district.js), which run on underneath, so that no gap can open between them
+const LIFT = .36;
 // [outline, height or a function of the place, colour, surface, draped]; a later one lies on top of an earlier one
-const inland = (x, z, y, o) => { const c = W.base(x, z) + .07; return Math.max(c, y + (c - y) * smooth((o - 27) / 13)); };
+const inland = (x, z, y, o) => { const c = W.base(x, z) + LIFT; return Math.max(c, y + (c - y) * smooth((o - 27) / 13)); };
+// the squares: level with the terraces in the east and with the covered bays in the west, rising to the streets behind; one height for both, so that they meet
+const east = (x, z) => { const [a, o] = back(x, z); return a > 5.5 && o > 24 ? inland(x, z, HIGH, o / wide(a)) : inland(x, z, clamp(LOW + (o - 2) * .061, LOW, HIGH), o); };
+const west = (x, z) => { const t = -((x - BAYS[0]) * SEA[0] + (z - BAYS[1]) * SEA[1]), c = W.base(x, z) + LIFT; return Math.max(c, 1.78 + (c - 1.78) * smooth((t - 8) / 10)); };
+const square = (x, z) => { const w = smooth((x + 342) / 20); return w === 0 ? west(x, z) : w === 1 ? east(x, z) : west(x, z) * (1 - w) + east(x, z) * w; };
 const ZONES = [
-  ['cobble', [P(5, 11), P(5, 25), P(6, 25.6), P(80, 32.5), [-233, 1150.5], [-219, 1156], [-223, 1130], [-262, 1110], [-285, 1111], [-297, 1114], [-311, 1117.5], [-321, 1116], [-331, 1122], [-345, 1123], [-348, 1131], [-336, 1137], [-333, 1141], P(-3, -1), P(6, 5)], (x, z) => { const [a, o] = back(x, z); return a > 5.5 && o > 24 ? inland(x, z, HIGH, o / wide(a)) : inland(x, z, clamp(LOW + (o - 2) * .061, LOW, HIGH), o); }, grey, 52, 3],
-  ['cobble', [R(-62, -9), R(-58, -8.4), R(-19.5, -4.3), R(-4, -4.9), R(33, -4.9), [-348, 1132], [-331, 1121.5], [-313, 1109], [-317, 1101.5], [-368, 1125], [-422, 1149], [-436, 1155], [-455, 1165]], (x, z) => { const t = -((x - BAYS[0]) * SEA[0] + (z - BAYS[1]) * SEA[1]), c = W.base(x, z) + .07; return Math.max(c, 1.78 + (c - 1.78) * smooth((t - 8) / 10)); }, grey, 52, 3],
-  ['walk', [R(-19.5, -4.6), R(-19.5, 4.2), R(28.8, 4.2), R(28.8, -.2), R(-4, -.2), R(-4, -4.9)], 1.75, '#b7b2a7', 51],
+  ['cobble', [P(5, 11), P(5, 25), P(6, 25.6), P(80, 32.5), [-233, 1150.5], [-219, 1156], [-223, 1130], [-262, 1110], [-285, 1110], [-291, 1109], [-296, 1106.5], [-303, 1108], [-306.5, 1108.8], [-309.5, 1108.7], [-312.3, 1107.4], [-316, 1105], [-331, 1118], [-345, 1123], [-348, 1131], [-340, 1138], [-333, 1141], P(-3, -1), P(6, 5)], square, grey, 52, 3],
+  ['cobble', [R(-62, -9), R(-58, -8.4), R(-19.5, -4.3), R(-4, -4.9), R(33, -4.9), [-348, 1132], [-331, 1121.5], [-316, 1109], [-316.5, 1100.2], [-369, 1122.3], [-423, 1147], [-436, 1155], [-455, 1165]], square, grey, 52, 3],
+  ['walk', [R(-19.5, -4.6), R(-19.5, 4.2), R(28.8, 4.2), R(28.8, -.2), R(.2, -.2), R(.2, -4.9)], 1.75, '#b7b2a7', 51],
   ['deck', [R(-18.4, 5.3), R(-18.4, 4.2), R(28.8, 4.2), R(28.8, 12.2), R(-10.5, 9.6)], LOW, sand, 51],
   ['pool wall', [R(-18.4, 5.2), R(-45, 5.6), R(-45.6, 7.6), R(-45, 9.6), R(-10.3, 9.6), R(-12, 5.2)], LOW, sand, 51],
   ['pool side', [R(-58, -8.6), R(-19.4, -4.6), R(-19.4, -1.6), R(-58, -5.4)], LOW, ochre, 51],
@@ -33,7 +39,7 @@ const ZONES = [
   ['floor', span(6, 62, 5.8, 14.5), FLOOR, '#8f8f8d', 51], ['timber', span(62, 80, 5.8, 14.5), FLOOR, '#8d8171', 44],
   ...[0, 1, 2].map(i => ['terrace', span(6, 80, 14.5 + i * 3.5, 18 + i * 3.5), STEP[i], sand, 51]),
   ['side wall', [P(3.4, 11.2), P(6.1, 11.2), P(6.1, 25.7), P(3.4, 25.7)], HIGH + .12, ochre, 51],
-  ['walk to the changing rooms', [P(80, 5.8), P(80, 32.5), [-233, 1150.5], [-229, 1160], [-232, 1173], [-236, 1195], [-241, 1226], [-250.5, 1226], [-247.6, 1196], [-246.6, 1186]], (x, z) => Math.max(1.55, W.base(x, z) + .07, z < 1172 ? HIGH - (z - 1150) * .055 : 0), '#a39c8f', 51, 2.5],
+  ['walk to the changing rooms', [P(80, 5.8), P(80, 32.5), [-233, 1150.5], [-229, 1160], [-232, 1173], [-236, 1195], [-241, 1226], [-250.5, 1226], [-247.6, 1196], [-246.6, 1186]], (x, z) => Math.max(1.55, W.base(x, z) + LIFT, z < 1172 ? HIGH - (z - 1150) * .055 : 0), '#a39c8f', 51, 2.5],
   ['beach', [P(62.2, 3.6), P(61, -6), P(70, -9), P(80, -9), [-258, 1196], [-248.5, 1200], [-247, 1190], [-246.6, 1185], P(82, 6)], (x, z) => { const [a, o] = back(x, z), q = o + Math.max(0, a - 58.5) * .262; return q > 0 ? W.base(x, z) + .15 + q * .025 : Math.max(-.6, .95 + q * .24); }, '#c4bdad', 54, 1.5],
   ['platform', [R(18.6, 9), R(18.6, 21.5), R(23.4, 21.5), R(23.4, 9)], 1.2, '#b9a679', 51],
   ['west platform', [R(-6.6, 8), R(-6.6, 13.5), R(-1.4, 13.5), R(-1.4, 8)], 1.25, '#b9a679', 51],
@@ -59,9 +65,10 @@ export function bayFloor() {
   const X = -460, Z = 1100, D = .5, NX = 520, NZ = 300, F = new Float32Array(NX * NZ).fill(NaN); W.base = (x, z) => { const t = W.terrace; W.terrace = null; const h = groundH(x, z); W.terrace = t; return h; };
   for (const [, p, y] of ZONES) { const xs = p.map(q => q[0]), zs = p.map(q => q[1]); for (let j = Math.max(0, Math.floor((Math.min(...zs) - Z) / D)); j <= Math.min(NZ - 1, (Math.max(...zs) - Z) / D); j++) for (let i = Math.max(0, Math.floor((Math.min(...xs) - X) / D)); i <= Math.min(NX - 1, (Math.max(...xs) - X) / D); i++) { const x = X + i * D, z = Z + j * D; if (inPoly(p, x, z)) F[j * NX + i] = typeof y === 'function' ? y(x, z) : Math.max(y, W.base(x, z) + .03); } }
   const zone = (x, z) => { const i = Math.round((x - X) / D), j = Math.round((z - Z) / D); return i >= 0 && j >= 0 && i < NX && j < NZ && F[j * NX + i] === F[j * NX + i]; };
-  // drop what the map had drawn here: paths, kerbs, benches, bushes
-  const S = W.street, HC = [-686, 1154]; for (const q of S[0]) { const V = q[1], I = q[2], keep = []; for (let i = 0; i < I.length; i += 3) { const a = [I[i], I[i + 1], I[i + 2]], x = a.reduce((s, k) => s + V[k * 2], 0) / 60 + HC[0], z = a.reduce((s, k) => s + V[k * 2 + 1], 0) / 60 + HC[1]; if (!zone(x, z)) keep.push(...a); } if (keep.length < I.length) q[2] = keep; }
-  for (const k of ['bench', 'info', 'bike', 'recy']) S[2][k] = (S[2][k] || []).filter(q => !zone(q[0] / 10, q[1] / 10)); S[1] = S[1].filter(q => !zone(q[1] / 20, q[2] / 20)); W.trees = W.trees.filter(q => !zone(q[0] / 10, q[1] / 10) && !(q[2] === 3 && hyp(q[0] / 10 + 254.7, q[1] / 10 - 1187.8) < 4));
+  // drop what the map had put here: kerbs, benches, bushes. Its pavements stay and pass underneath (ground() in district.js)
+  const S = W.street;
+  for (const q of S[0]) { const V = q[1], I = q[2], keep = [], at = (a, b) => zone((V[a * 2] + V[b * 2]) / 40 - 686, (V[a * 2 + 1] + V[b * 2 + 1]) / 40 + 1154); for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i], I[i + 1], I[i + 2]]; if (!(at(a, a) && at(b, b) && at(c, c) && at(a, b) && at(b, c) && at(c, a))) keep.push(a, b, c); } q[2] = keep; }   // what lies wholly under the squares can go
+  for (const k of ['bench', 'info', 'bike', 'recy']) S[2][k] = (S[2][k] || []).filter(q => !zone(q[0] / 10, q[1] / 10)); S[1] = S[1].flatMap(q => { const out = []; let x = 0, z = 0, cur = null, px = 0, pz = 0; for (let i = 1; i < q.length; i += 2) { x += q[i]; z += q[i + 1]; if (zone(x / 20, z / 20)) cur = null; else if (cur) cur.push(x - px, z - pz); else out.push(cur = [q[0], x, z]); px = x; pz = z; } return out.filter(k => k.length > 4); }); W.trees = W.trees.filter(q => !zone(q[0] / 10, q[1] / 10) && !(q[2] === 3 && hyp(q[0] / 10 + 254.7, q[1] / 10 - 1187.8) < 4));
   S[5] = S[5].filter(q => !zone(q[0] / 10, q[1] / 10));
   W.decks = [...DECKS];
   // height at a place on the terraces, or null
@@ -80,7 +87,7 @@ export function bay({ Q, kit, tile, palm, lawn }) {
   // ---- floors, with their edges going down to the ground or into the water
   for (const [name, p, h, c, k, step] of ZONES) {
     const B = p[0][0] < -340 && name !== 'cobble' ? K : K2, q = ccw(p); B.sd = .3; if (step) { const t = W.terrace; W.terrace = h; lawn(B, p, .025, C[c], k, step); W.terrace = t; } else B.cap(q, h + .025, C[c], k);
-    if (name === 'beach' || name === 'cobble') continue; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], F = B.F(a, b, 0); if (F.l < .3) continue; const ya = typeof h === 'number' ? h : h(...a), yb = typeof h === 'number' ? h : h(...b); B.q(F, [[0, -1.6, 0], [0, ya + .025, 0], [F.l, yb + .025, 0], [F.l, -1.6, 0]], [0, 0, 1], C[ochre], 51); }
+    if (name === 'beach') continue; const rim = typeof h === 'number' ? q : q.flatMap((a, i) => { const b = q[(i + 1) % q.length], n = Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / 1.5); return Array.from({ length: n }, (_, j) => [a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); }); for (let i = 0; i < rim.length; i++) { const a = rim[i], b = rim[(i + 1) % rim.length], F = B.F(a, b, 0); if (F.l < .3) continue; const ya = typeof h === 'number' ? h : h(...a), yb = typeof h === 'number' ? h : h(...b); B.q(F, [[0, -1.6, 0], [0, ya + .025, 0], [F.l, yb + .025, 0], [F.l, -1.6, 0]], [0, 0, 1], C[name === 'cobble' ? '#c6bfb7' : ochre], 51); }
   }
   const G = (k, g, m, c, t = 15) => k.geo(g, m, C[c], t), box = (w, h, d) => new THREE.BoxGeometry(w, h, d), cyl = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n), TU = Math.atan2(-U[1], U[0]), TE = Math.atan2(-E[1], E[0]);   // turns that line things up with the two rulers
   const put = (k, g, [x, z], h, th, c, t) => G(k, g, M4(x, h, z, 0, th, 0), c, t);
