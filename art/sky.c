@@ -48,8 +48,8 @@ static D pn(D x, D y, D z, unsigned s) { const int P = 1 << 16; return perlin((x
 static D dens(V p, int fine) {
   D h = p.y, x = p.x, z = p.z; if (h < B0 || h > B1) return 0; D t = (h - B0) / (B1 - B0);
   D c = 0, a = 1, W = 0; D fx = x / 1500., fz = z / 1500.; for (int i = 0; i < 4; i++) { c += a * pn(fx, .5 + i, fz, SEED + i); W += a; a *= .5; fx *= 2.03; fz *= 2.03; } c = c / W * 1.45 + .5;
-  D big = pn(x / 15000., .5, z / 15000., SEED + 77) * .5; D inland = ss(-9000, 9000, x * .45 - z * .9) * .16 - .10; D cov = COVER + big * .30 + inland; c = cl((c - (1 - cov)) / fmax(cov, .05), 0, 1); if (c <= 0) return 0; c = pow(c, .8);
-  D top = .16 + .84 * c * c * (3 - 2 * c); if (t > top) return 0; D shape = ss(0, .05, t) * (1 - ss(.45, 1, t / top)); D n = tri(NA, x / 1100, h / 1100, z / 1100) * .7 + tri(NA, x / 430 + .4, h / 430, z / 430) * .3; D d = c * shape * 1.25 + (n - .60) * 2.3 - .36; if (d <= 0) return 0;
+  D big = pn(x / 15000., .5, z / 15000., SEED + 77) * .5; D inland = ss(-9000, 9000, x * .45 - z * .9) * .16 - .10; D cov = COVER + big * .30 + inland; c = cl((c - (1 - cov)) / .34, 0, 1); if (c <= 0) return 0; c = pow(c, .7);
+  D top = .12 + .88 * c; if (t > top) return 0; D shape = ss(0, .05, t) * (1 - ss(.45, 1, t / top)); D n = tri(NA, x / 1100, h / 1100, z / 1100) * .7 + tri(NA, x / 430 + .4, h / 430, z / 430) * .3; D d = c * shape * 1.25 + (n - .60) * 2.3 - .36; if (d <= 0) return 0;
   if (fine) { D e = tri(NB, x / 520, h / 520, z / 520) * .6 + tri(NB, x / 150 + .3, h / 150, z / 150) * .4; d -= (t < .12 ? mix(.3, .8, t / .12) : .8) * (1 - e) * (1.15 - cl(d * 1.1, 0, 1)); } return cl(d * 1.7, 0, 1);
 }
 static D hg(D c, D g) { return (1 - g * g) / (4 * M_PI * pow(1 + g * g - 2 * g * c, 1.5)); }
