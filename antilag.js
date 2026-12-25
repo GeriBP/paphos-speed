@@ -28,14 +28,14 @@ export function init(sc, onBang) {
       }` })); mesh.frustumCulled = false; mesh.renderOrder = 11; mesh.visible = false; scene.add(mesh);
 }
 const add = (k, life, o) => Object.assign(bits[at++ % bits.length], { k, l: 1, life, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: .1, grow: 0, w: .1, pow: 1, seed: Math.random(), car: null }, o);
-// size: about .3 to 1. Now and then a bang comes out much bigger than you expect
+// size: about .3 to 1. Now and then a bang comes out a little bigger. Kept short and small on purpose: we found the first version too much
 function fire(c, size) {
-  const s = c.q.s, k = size * (Math.random() < .16 ? 1.75 : rnd(.9, 1.2)), few = W.phone ? .4 : 1, n = Math.sin(s.th), m = Math.cos(s.th), wx = s.wx || 0, wz = s.wz || 0;
+  const s = c.q.s, k = size * (Math.random() < .1 ? 1.3 : rnd(.8, 1.05)), few = W.phone ? .4 : 1, n = Math.sin(s.th), m = Math.cos(s.th), wx = s.wx || 0, wz = s.wz || 0;
   const [px, py, pz] = PIPE[c.q.kind], x = s.x + px * m + pz * n, y = s.y + py, z = s.z - px * n + pz * m, g = s.y + .03;
-  add(ROAD, .2, { car: c, y: .04, back: .5, r: 1.5 + k * 1.5, pow: k * CALM }); add(GLOW, .13 + k * .05, { car: c, y: py, back: .3, r: .7 + k * 1.1, pow: k * CALM });
-  for (let i = 0; i < 2; i++) add(JET, rnd(.1, .15) + k * .04, { car: c, y: py, len: (i ? .32 : .62) * (.45 + k * .85) * rnd(.85, 1.15), w: (i ? .1 : .15) * (.6 + k * .7), pow: .95 + k * .25, up: rnd(-.02, .1) });
-  for (let i = 0, e = Math.round((3 + k * 5) * few); i < e; i++) { const v = rnd(2, 9) * (.5 + k * .6), a = rnd(-.2, .2), f = .82; add(BALL, rnd(.18, .36) + k * .14, { x: x + n * i * .05, y, z: z + m * i * .05, vx: wx * f + (n * Math.cos(a) + m * Math.sin(a)) * v, vy: rnd(-.1, 1.5), vz: wz * f + (m * Math.cos(a) - n * Math.sin(a)) * v, r: rnd(.05, .1), grow: rnd(.16, .34) * (.5 + k * .75), pow: rnd(.95, 1.25) }); }
-  for (let i = 0, e = Math.round(k * k * 15 * few); i < e; i++) { const v = rnd(3, 13), a = rnd(-.55, .55); add(SPARK, rnd(.3, .8), { x, y, z, vx: wx * .7 + (n * Math.cos(a) + m * Math.sin(a)) * v, vy: rnd(-.6, 3.4), vz: wz * .7 + (m * Math.cos(a) - n * Math.sin(a)) * v, w: rnd(.005, .009), floor: g }); }
+  add(ROAD, .2, { car: c, y: .04, back: .5, r: .7 + k * .7, pow: k * .3 * CALM }); add(GLOW, .13 + k * .05, { car: c, y: py, back: .3, r: .3 + k * .4, pow: k * .32 * CALM });
+  for (let i = 0; i < 2; i++) add(JET, rnd(.07, .11) + k * .02, { car: c, y: py, len: (i ? .17 : .3) * (.45 + k * .75) * rnd(.85, 1.15), w: (i ? .055 : .085) * (.6 + k * .6), pow: .82 + k * .2, up: rnd(-.02, .1) });
+  for (let i = 0, e = Math.round((1 + k * 2.5) * (few < 1 ? .6 : 1)); i < e; i++) { const v = rnd(1, 4) * (.5 + k * .6), a = rnd(-.2, .2), f = .93; add(BALL, rnd(.1, .19) + k * .06, { x: x + n * i * .05, y, z: z + m * i * .05, vx: wx * f + (n * Math.cos(a) + m * Math.sin(a)) * v, vy: rnd(-.1, 1.5), vz: wz * f + (m * Math.cos(a) - n * Math.sin(a)) * v, r: rnd(.03, .06), grow: rnd(.08, .17) * (.5 + k * .7), pow: rnd(.8, 1) }); }
+  for (let i = 0, e = k > .75 ? Math.round(rnd(0, 2.6) * few) : 0; i < e; i++) { const v = rnd(2, 7), a = rnd(-.55, .55); add(SPARK, rnd(.3, .8), { x, y, z, vx: wx * .7 + (n * Math.cos(a) + m * Math.sin(a)) * v, vy: rnd(-.6, 1.6), vz: wz * .7 + (m * Math.cos(a) - n * Math.sin(a)) * v, w: rnd(.005, .009), floor: g }); }
   if (c.q.id === 'me') hit = Math.min(1.3, Math.max(hit, k));
 }
 // list: { id, kind, s (x, y, z, th), rpm, load, red, d (metres away), shift }. Returns true while the pressure is being kept up for the car with id 'me'
@@ -62,4 +62,4 @@ export function update(dt, list) {
   return kept;
 }
 export const burning = () => count;                                       // jets of fire there are right now
-export const punch = () => hit;                                           // 0 to 1.3 right after a bang of your own car: the camera takes a small kick from it
+export const punch = () => hit;                                           // 0 to 1.3 right after a bang of your own car: for the tests
