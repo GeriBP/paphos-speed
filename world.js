@@ -300,7 +300,7 @@ export class Near {
   }
 }
 export const CARC = ['#f1f1ee', '#e9e9e6', '#c9ccd0', '#8d9299', '#3b3e44', '#a3232a', '#27466f', '#d8d3c4', '#5c6b52', '#f4f4f2'];
-export const KINDN = ['hatch', 'suv', 'pickup', 'sedan', 'van'];
+export const KINDN = ['hatch', 'suv', 'pickup', 'sedan', 'van', 'tnote'];
 export function buildProps(scene) {
   W.near = []; const V = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
   const cyl = (a, b, h, s = 6) => new THREE.CylinderGeometry(a, b, h, s, 1, true), ico = r => new THREE.IcosahedronGeometry(r, 1);
@@ -337,7 +337,8 @@ const dk = '#3c4146'; const lg = merge([[cyl(.055, .085, 7, 10), dk, at(0, 3.5, 
   // parked cars
   W.makeCarMat = paint;
   W.kindGeo = { bus: vehicle('bus'), taxi: vehicle('taxi') }; W.parkedNear = [];
-  KINDN.forEach((k, i) => { W.kindGeo[k] = vehicle(k); const cm = paint(k); const L = W.parked.map((q, j) => Object.assign([q[0] / 10, q[1] / 10, -q[2] / 100 - Math.PI / 2 + (j % 2) * Math.PI, [0, 0, 0, 3, 1, 1, 2, rnd(j, 5) < .5 ? 4 : 3][q[3] % 8]], { id: j, color: CARC[Math.floor(rnd(j, 6) * CARC.length)] })).filter(q => q[3] === i).map(q => { if (k === 'van') q.color = '#ecebe6'; return q; }), pl = (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + .05, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); };
+  const nt = j => rnd(j, 7) < .55 ? 5 : 0;                              // more than half of the small cars are Notes
+  KINDN.forEach((k, i) => { W.kindGeo[k] = vehicle(k); const cm = paint(k); const L = W.parked.map((q, j) => Object.assign([q[0] / 10, q[1] / 10, -q[2] / 100 - Math.PI / 2 + (j % 2) * Math.PI, [nt(j), nt(j), nt(j), 3, 1, 1, 2, rnd(j, 5) < .5 ? 4 : 3][q[3] % 8]], { id: j, color: CARC[Math.floor(rnd(j, 6) * CARC.length)] })).filter(q => q[3] === i).map(q => { if (k === 'van') q.color = '#ecebe6'; return q; }), pl = (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + .05, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); };
     const n = new Near(scene, W.kindGeo[k], cm, L, 34, 60, pl, q => q.color), f = new Near(scene, vehicle(k, true), cm, L, 230, 400, pl, q => q.color, true, 34); W.near.push(n, f); W.parkedNear.push(n, f); });
 }
 export function updateNear(x, z, force) { for (const n of W.near) n.update(x, z, force); }

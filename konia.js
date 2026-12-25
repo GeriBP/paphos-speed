@@ -28,7 +28,7 @@ export function konia({ Q, kit }) {
 
 const tree = (x, z, k = 1) => W.trees.push([Math.round(x * 10), Math.round(z * 10), k]);
 // plants with real leaves, drawn round the player like the other trees: [x, z, size, height above the ground, kind, spread]
-const GREEN = []; const plant = (x, z, s, y = 0, k = 'bush', w = 1) => GREEN.push([x, z, s, y, k, w]);
+const GREEN = []; export const plant = (x, z, s, y = 0, k = 'bush', w = 1) => GREEN.push([x, z, s, y, k, w]);
 export function greenery(scene) {
   const G = treeGeos(), F = treeGeos(true), T = { bush: ['#c9e07a', G.boug, F.boug], hedge: ['#b4cc86', G.boug, F.boug], russet: ['#d79a6c', G.street, F.street], pine: ['#7f9a68', G.olive, F.olive] };
   for (const k in T) {

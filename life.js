@@ -23,6 +23,7 @@ export function buildLife(s, ctx) {
   for (let k = 0, ch = 1; ch && k < 60; k++) { ch = 0; for (let n = 0; n < N; n++) { const L = out[n].filter(l => out[l.to].some(q => q.e !== l.e)); if (L.length !== out[n].length) { out[n] = L; ch = 1; } } }          // drop dead ends so nobody drives into one
   // roundabouts: short one-way loops that always turn the same way
   for (const l of W.adj.flat()) { const e = l.e; if (!e.ow || e.c > 5 || e.ring || e.len > 60) continue; const walk = (n, L, turn, len) => { if (len > 260 || L.length > 16) return null; if (n === (l.d > 0 ? e.a : e.b) && L.length > 2) return Math.abs(Math.abs(turn) - 2 * PI) < 1.3 ? L : null; for (const q of W.adj[n]) { if (!q.e.ow || q.e.c > 5 || L.includes(q.e)) continue; const t = turnOf(L.last, q); if (Math.abs(t) > 1.25 || t < -.3) continue; const K = [...L, q.e]; K.last = q; const R = walk(q.to, K, turn + t + bend(q), len + q.e.len); if (R) return R; } return null; }; const L0 = [e]; L0.last = l; const R = walk(l.to, L0, bend(l), e.len); if (R) for (const q of R) q.ring = 1; }
+  for (const i of [7660, 7677, 7678, 7679, 7689, 7690, 7676]) W.edges[i].ring = 1;        // the wide roundabout before Konia is not round enough to be found above
   signals(); crossings(); roadPaint();
 }
 const bend = l => { const a = headOut(l), b = headIn(l); return Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]); };
@@ -72,8 +73,8 @@ function roadPaint() {                                                    // sto
 }
 
 // ---------- vehicles
-const DIM = { hatch: [1.98, 1.25], sedan: [2.3, 1.38], suv: [2.24, 1.34], pickup: [2.62, 1.55], van: [2.65, 1.65], bus: [5.45, 2.95] };          // half length, half wheelbase
-const MIX = ['hatch', 'sedan', 'suv', 'van', 'bus', 'hatch', 'pickup', 'taxi', 'suv', 'hatch', 'sedan', 'hatch', 'suv', 'bus', 'pickup', 'sedan', 'van', 'hatch'];
+const DIM = { hatch: [1.98, 1.25], tnote: [2.04, 1.3], sedan: [2.3, 1.38], suv: [2.24, 1.34], pickup: [2.62, 1.55], van: [2.65, 1.65], bus: [5.45, 2.95] };          // half length, half wheelbase
+const MIX = ['tnote', 'sedan', 'suv', 'van', 'bus', 'hatch', 'pickup', 'taxi', 'tnote', 'hatch', 'sedan', 'tnote', 'suv', 'bus', 'pickup', 'sedan', 'van', 'tnote'];
 export function makeTraffic(n) {
   while (traffic.length > n) { const t = traffic.pop(); scene.remove(t.g); }
   while (traffic.length < n) { const i = traffic.length, taxi = MIX[i % MIX.length] === 'taxi', k = taxi ? 'sedan' : MIX[i % MIX.length], m = new THREE.Mesh(W.kindGeo[taxi ? 'taxi' : k] || W.kindGeo[k], W.makeCarMat(k)); m.material.color.set(taxi ? '#e8e4da' : k === 'van' ? '#eeeeea' : k === 'bus' ? '#ffffff' : CARC[i * 7 % CARC.length]); m.castShadow = m.receiveShadow = true; m.rotation.order = 'YXZ'; scene.add(m); const L = new THREE.Group(), z = DIM[k][0]; for (const [c, zz] of [[0xfff0d0, -z], [0xff2018, z]]) for (const s of [-.62, .62]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), new THREE.MeshBasicMaterial({ map: W.glowTex, color: c, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })); g.position.set(s, .75, zz); L.add(g); } L.visible = X.night() > .3; m.add(L);
