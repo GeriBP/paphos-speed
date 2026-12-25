@@ -327,7 +327,7 @@ export function buildProps(scene) {
   W.near = []; const V = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
   const cyl = (a, b, h, s = 6) => new THREE.CylinderGeometry(a, b, h, s, 1, true), ico = r => new THREE.IcosahedronGeometry(r, 1);
   const lump = (r, s) => { const g = ico(r), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = .8 + .4 * rnd(Math.round(p.getX(i) * 50) + s, Math.round(p.getY(i) * 50) + Math.round(p.getZ(i) * 50) * 3); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; };
-  { const site = siteMask(), L = W.trees.map(q => [q[0] / 10, q[1] / 10, q[2], q[3]]).filter(q => q[3] || offRoad(q[0], q[1]) > .3 && !(site(q[0], q[1]) & 1)); W.near.push(...plantTrees(scene, W.renderer, [...L, ...gardens(L, site)], { Near, y: groundH, rnd, phone: W.phone })); }
+  { const site = siteMask(), L = W.trees.map(q => [q[0] / 10, q[1] / 10, q[2], q[3]]).filter(q => q[3] || offRoad(q[0], q[1]) > .3 && !(site(q[0], q[1]) & 1)); const T = plantTrees(scene, W.renderer, [...L, ...gardens(L, site)], { Near, y: groundH, rnd, phone: W.phone }); W.near.push(...T); W.farTrees = T.far; }
   // street lamps
   // each one stands on the pavement behind the kerb: spots that fall on another carriageway or a junction move across the street or are left out
   const lamps = [], lampAt = new Map(), cell = (x, z) => Math.floor(x / 12) * 10007 + Math.floor(z / 12), crowded = (x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of lampAt.get(cell(x + i * 12, z + j * 12)) || []) if (Math.hypot(q[0] - x, q[1] - z) < 12) return true; return false; };
