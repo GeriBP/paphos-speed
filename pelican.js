@@ -6,6 +6,7 @@ import { W, uni, groundH, nearNode, nearRoad, route, cut } from './world.js';
 import { newState } from './physics.js';
 import { traffic, spawnTraffic } from './life.js';
 import { makePelican } from './pelicanbike.js';
+import { makeBubble } from './bubble.js';
 
 const HOME = { x: -981.4, z: 1163.4, face: [-966, 1166] }, BIKE = { x: -978.6, z: 1165.6, th: 1.98 }, NEAR = 3.4, NEARCAR = 8;
 // the lap: up into the town behind the seafront, down Melinas Merkouri to the big hotels, and home along the whole seafront to the quay
@@ -16,7 +17,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, wrap =
 const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const HELLO = ['“You’re standing in my sun. Nice car, though. Does it go, or is it just for parking where people can see it?”', '“Back again? The fish is good, the view is good, and I am still faster than you.”'],
   LOST = ['“Oh, it’s you. I had time for a sardine and a nap last time.”', '“You drive like a tourist with a paper map. Another go?”'], WON = ['“Last time there was sand on the road. And wind. And a cat. Again.”', '“You beat a bird. I hope you told your mother. Now give me my rematch.”'];
-const DEAL = 'One lap: up through the town, down to the big hotels, and home along the seafront to this quay. I take the bike, because flying would be cheating.';
+const DEAL = 'One lap: through the town and home along the seafront. I take the bike, because flying would be cheating.';
 const BUMP = ['“Mind the feathers!”', '“That was my good wing!”', '“Hey! This is a rental!”', '“I bite, you know!”'];
 
 export function makeQuests(G) {
@@ -46,8 +47,7 @@ export function makeQuests(G) {
     Q.build(); const m = makePelican(); G.scene.add(m.bike, m.bird, m.board); m.board.position.set(HOME.x - 2.1, groundH(HOME.x - 2.1, HOME.z - .3) + .1, HOME.z - .3); m.board.rotation.y = Math.atan2(HOME.x - 2.1 - HOME.face[0], HOME.z - HOME.face[1]);
     B = { m, s: newState('sti', BIKE.x, BIKE.z, BIKE.th), g: m.bike, kind: 'bike', rival: true, id: 'pelican', mode: 'home', at: 0, o: 0, v: 0, roll: 0, wob: 0, slow: 0, t: 0, home: 0, turn: 0 }; park();
     if (G.places) G.places.push(['The pelican', [HOME.x, HOME.z]]);
-    const p = document.createElement('section'), el = (t, id, x) => { const e = document.createElement(t); if (id) e.id = id; if (x) e.textContent = x; return e; }, d = el('div'); p.id = 'pelP'; p.className = 'panel'; p.hidden = true; d.append(el('h2', '', 'The pelican'), el('p', 'pelSay'), el('p', 'pelDeal'), el('p', 'pelRec'), el('button', 'pelGo', 'Race him'), el('button', 'pelNo', 'Not now')); p.append(d); document.body.append(p); panel = p;
-    p.querySelector('#pelGo').onclick = () => { G.closeP(); if (G.friends?.()) G.raceFriends('pelican'); else start(); }; p.querySelector('#pelNo').onclick = () => G.closeP();
+    panel = makeBubble(G, 'pel', 'The pelican');
   }
   const floor = (x, z) => { const r = nearRoad(x, z, 9); return groundH(x, z) + (W.up(x, z, r && r.e.c <= 7 ? r : null) || .1) + (r && r.k < 0 && r.e.c <= 7 ? 0 : .035); };
   function show(on) { const i = W.rivals.indexOf(B); if (on && i < 0) W.rivals.push(B); if (!on && i >= 0) W.rivals.splice(i, 1); }
@@ -88,10 +88,11 @@ export function makeQuests(G) {
   // ---- talking
   const free = () => B && B.mode === 'home' && !R && !lap;
   function talk() {
-    const first = !rec.n, say = first ? HELLO[talks ? 1 : 0] : (rec.last ? WON : LOST)[talks % 2], fr = G.friends?.(); talks++; track(); B.m.greet(); panel.querySelector('#pelSay').textContent = say; panel.querySelector('#pelDeal').textContent = `“${DEAL}”`;
-    panel.querySelector('#pelRec').textContent = `${((T?.len || 0) / 1000).toFixed(1)} km. ${rec.n ? `You won ${rec.won} of ${rec.n}, your best ${fmt(rec.best)}` : 'You have not raced him yet'}`; panel.querySelector('#pelGo').textContent = fr ? 'Race him with friends' : 'Race him'; G.beep(240, .12); G.openP('pelP'); panel.querySelector('#pelGo').focus({ focusVisible: false });
+    const first = !rec.n, say = first ? HELLO[talks ? 1 : 0] : (rec.last ? WON : LOST)[talks % 2]; talks++; track(); B.m.greet(); G.beep(240, .12);
+    panel.show(`${say.slice(1, -1)} ${DEAL}`, `${((T?.len || 0) / 1000).toFixed(1)} km. ${rec.n ? `You won ${rec.won} of ${rec.n}, your best ${fmt(rec.best)}` : 'You have not raced him yet'}`, { buttons: [['pelGo', G.friends?.() ? 'Race him with friends' : 'Race him', accept]] });
   }
-  function action(p, foot, inside, room) { if (free() && !inside && p && hyp(p.x - HOME.x, p.z - HOME.z) < (foot ? NEAR : NEARCAR) && (foot || (p.speed || 0) < 2)) return ['Talk to the pelican', talk]; return Q.action(p, foot, inside, room); }
+  function accept() { panel.close(); if (G.friends?.()) G.raceFriends('pelican'); else start(); }
+  function action(p, foot, inside, room) { if (free() && !inside && p && hyp(p.x - HOME.x, p.z - HOME.z) < (foot ? NEAR : NEARCAR) && (foot || (p.speed || 0) < 2)) return panel.open ? [G.friends?.() ? 'Race him with friends' : 'Race him', accept] : ['Talk to the pelican', talk]; return Q.action(p, foot, inside, room); }
 
   // ---- the race
   function start() {
@@ -128,6 +129,7 @@ export function makeQuests(G) {
       if (R && R.to) { Object.assign(me.s, newState(me.kind, ...R.to)); R.to = null; }
       if (R && R.cd > 0) { const o = Math.ceil(R.cd - 1); R.cd -= dt; const n = Math.ceil(R.cd - 1); if (n !== o && n < 4) G.beep(n > 0 ? 520 : 1040, n > 0 ? .15 : .45); count(n > 3 || R.cd <= 0 ? '' : n > 0 ? n : 'Go'); } if (R && R.cd <= 1) R.t += dt;
     }
+    if (panel.open) { const u = inside ? null : me ? me.s : foot; if (!free() || !u || hyp(u.x - HOME.x, u.z - HOME.z) > (me ? NEARCAR : NEAR) + 1.5) panel.close(); else panel.update(dt, HOME.x, groundH(HOME.x, HOME.z) + 1.75, HOME.z); }
     const p = me ? me.s : foot || { x: 1e6, z: 1e6 }, far = hyp(p.x - B.s.x, p.z - B.s.z);
     if (B.mode === 'ride' && !lap) { if (!R && far > 250) park(); else if (!R || R.cd <= 1) ride(dt, me); } if (B.mode === 'ride') show(true);
     if (me && far < 9) bump(me); if (R) race(dt, me);
