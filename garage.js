@@ -1,4 +1,5 @@
 // The cars you can choose. Each model is built the first time it is needed, so a phone only pays for the car in use.
+import * as THREE from 'three';
 import { makeSTI } from './sti.js';
 import { makeCayman } from './cayman.js';
 import { makeS2000 } from './s2000.js';
@@ -22,7 +23,20 @@ export const colours = o => { mine = o; };
 export function repaint(kind) { const p = built[kind]?.mats?.paint; if (!p) return; p.userData.own ??= p.color.getHex(); const c = COLOURS[mine[kind]]; c ? p.color.set(c[1]) : p.color.setHex(p.userData.own); }
 const built = {};
 // a new, independent copy of a car with its driver (for other players); ride() gives the one that you drive
-export function build(kind) { const m = RIDES[kind].make(); m.group.traverse(o => { if (o.material?.envMapIntensity === 1) o.material.envMapIntensity = 1.1; }); m.group.rotation.order = 'YXZ'; m.driver = makeDriver(m); return m; }
+export function build(kind) {
+  const m = RIDES[kind].make(), seen = new Set(), glass = []; m.group.traverse(o => {
+    if (!o.material) return; const q = o.material; if (q.envMapIntensity === 1) q.envMapIntensity = 1.1;
+    if (!seen.has(q) && q.isMeshStandardMaterial) { seen.add(q); q.defines.STICK = 1; if (q.clearcoat && q.metalness > .05 && !q.transparent && q.emissive.getHex() === 0) paint(q); }
+    if (q.name === 'mirror') { o.geometry.computeBoundingBox(); glass.push(o); }
+  });
+  m.mirrors = glass; m.group.rotation.order = 'YXZ'; m.driver = makeDriver(m); return m;
+}
+// car paint: a coloured base with fine metal flakes under clear lacquer
+function paint(q) {
+  q.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vFlk;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFlk=position;');
+    s.fragmentShader = 'varying vec3 vFlk;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 c=floor(vFlk*620.),h=fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(c,vec3(269.5,183.3,246.1)),dot(c,vec3(113.5,271.9,124.6))))*43758.5453)-.5; float k=1.-smoothstep(.0006,.0022,length(fwidth(vFlk))); normal=normalize(normal+h*.16*k*metalnessFactor); }`); };
+}
 export const ride = kind => { if (!built[kind]) { built[kind] = build(kind); repaint(kind); } return built[kind]; };
 
 // the picker: one card per car, used on the start screen and in the game

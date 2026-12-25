@@ -52,6 +52,9 @@ gl_FragColor = vec4( min(outgoingLight,vec3(60.)), diffuseColor.a );
 #if defined(LAMBERT) || defined(STANDARD)
 { float dl=dot(reflectedLight.directDiffuse+reflectedLight.directSpecular+totalEmissiveRadiance,vec3(.3333)),al=dot(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular,vec3(.3333)); gDirect=dl/(dl+al+1e-4); }
 #endif
+#ifdef STICK
+gStick=1.;
+#endif
 gPart=vec4(gDirect,gStick,0.,diffuseColor.a);`;
 // ---- one sun with three shadow maps: sharp by the car, wide for the street, very wide for the town
 { const s = C.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )'); if (a < 0 || b < a) throw new Error('gfx: lights');

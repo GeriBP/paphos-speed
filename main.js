@@ -12,6 +12,7 @@ import { SPECS, newState, step, surface } from './physics.js';
 import * as snd from './sound.js';
 import { draft } from './draft.js';
 import { Post } from './post.js';
+import { mirrors } from './mirror.js';
 import { buildHills } from './hills.js';
 import { loadTextures } from './tex.js';
 import { L as PLANTS, loadLeaves } from './trees.js';
@@ -36,8 +37,12 @@ const probe = new THREE.LightProbe(), suns = new Sun(scene); scene.add(probe);
 const sky = dome(); scene.add(sky);
 const pm = new THREE.PMREMGenerator(renderer); let env = null;
 const TIMES = ['day', 'sunset', 'night']; let exposure = 1;
+let streetT = null; const skyline = () => streetT ||= (() => {                // houses, trees and gaps around you, as a blurred band for reflections
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 1024; c.height = 128; const R = i => { const v = Math.sin(i * 91.7) * 4375.85; return v - Math.floor(v); };
+  for (let i = 0, a = 0; a < 1024; i++) { const w = 14 + R(i) * 60, k = R(i + 500), h = 74 + R(i + 900) * (k < .55 ? 40 : 18); if (k < .55) { const l = 150 + R(i + 300) * 100; x.fillStyle = `rgb(${l},${l * .97},${l * .92})`; x.fillRect(a, 128 - h, w, h); x.fillStyle = 'rgba(30,36,44,.75)'; for (let y = 128 - h + 6; y < 82; y += 10) for (let q = a + 4; q < a + w - 6; q += 11) x.fillRect(q, y, 6, 5); } else if (k < .85) { x.fillStyle = `rgb(${34 + R(i) * 20},${50 + R(i) * 22},26)`; for (let j = 0; j < 6; j++) { x.beginPath(); x.ellipse(a + w * (j + .5) / 6, 128 - h * .72, w * .2, h * .3 * (.7 + R(i * 7 + j) * .5), 0, 0, 7); x.fill(); } x.fillRect(a, 128 - h * .7, w, h * .7); } a += w * .9; }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; })();
 function bakeEnv(k) {                                                     // what shiny things mirror: the sky with its clouds over pale ground
-  const s = new THREE.Scene(), old = env, d = sky.clone(), t = skyOf(k); d.material = sky.material.clone(); d.material.uniforms = { ...sky.material.uniforms, disc: { value: 0 } }; d.position.set(0, 0, 0); s.add(d); const gr = new THREE.Mesh(new THREE.CircleGeometry(5000, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ fog: false, color: new THREE.Color(...t.ground.map((q, i) => q * t.tint[i] * .55)) })); gr.position.y = -60; s.add(gr); env = pm.fromScene(s, 0, 1, 7000); scene.environment = env.texture; if (old) old.dispose();
+  const s = new THREE.Scene(), old = env, d = sky.clone(), t = skyOf(k); d.material = sky.material.clone(); d.material.uniforms = { ...sky.material.uniforms, disc: { value: 0 } }; d.position.set(0, 0, 0); s.add(d); const gr = new THREE.Mesh(new THREE.CircleGeometry(5000, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ fog: false, color: new THREE.Color(...t.ground.map((q, i) => q * t.tint[i] * .55)) })); gr.position.y = -60; s.add(gr); const gc = gr.material.color, road = new THREE.Mesh(new THREE.CircleGeometry(230, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ fog: false, color: gc.clone().multiplyScalar(.42) })); road.position.y = -58; s.add(road); s.add(new THREE.Mesh(new THREE.CylinderGeometry(900, 900, 300, 64, 1, true), new THREE.MeshBasicMaterial({ map: skyline(), fog: false, side: THREE.BackSide, transparent: true, color: gc.clone().multiplyScalar(1.7) }))); env = pm.fromScene(s, 0, 1, 7000); scene.environment = env.texture; if (old) old.dispose();
 }
 function setTime(k) {
   if (!TIMES.includes(k)) k = 'day'; useSky.k = save.time = k; const t = { n: skyOf(k).night }; exposure = skyOf(k).ex; renderer.toneMappingExposure = exposure; uni.night.value = t.n;
@@ -355,7 +360,7 @@ function render(dt) {
   camera(dt); const p = bird || (inside ? venue : P()), cx = cam.position.x, cz = cam.position.z; sky.position.copy(cam.position); const g = groundH(p.x, p.z), yaw = foot ? look.yaw : camMode === 0 && me ? camYaw + look.yaw : me?.s.th ?? 0; suns.update(p.x, g, p.z, -Math.sin(yaw), -Math.cos(yaw), bird ? clamp(bird.h * .9, 75, 700) : 0); W.lampMap?.update(renderer, p.x, p.z);
   PLANTS.eye.value.copy(cam.position); PLANTS.time.value = now; PLANTS.lod.value = W.phone ? 38 : W.quality < 1 ? 45 : 72; updateNear(p.x, p.z); W.lod(p.x, p.z); if (!bird) signs.update(p.x, p.z); const F = bird ? Math.max(far, bird.h * 4) : far; scene.fog.near = F * (bird ? .6 : .22); scene.fog.far = F * 1.25; for (const t of W.tiles.values()) t.mesh.visible = save.q === 'high' || Math.hypot(t.x - cx, t.z - cz) < F;
   if (lights && me) { const s = me.s, f = [-Math.sin(s.th), -Math.cos(s.th)]; beamL.intensity = save.time === 'night' ? 34 : 60; beamL.position.set(s.x + f[0] * 1.9, s.y + .85, s.z + f[1] * 1.9); beamL.target.position.set(s.x + f[0] * 24, s.y - .4 + s.pitch * 20, s.z + f[1] * 24); } else beamL.intensity = 0;
-  if (W.beam.visible) W.beam.rotation.y = now * .6; shopMark.position.set(shop.x + shop.nx, groundH(shop.x, shop.z) + 4.7 + Math.sin(now * 2) * .15, shop.z + shop.nz); shopMark.rotation.y = now * 1.5; W.tickBoats(now, p.x, p.z); if (W.quality < 1 || noPost) renderer.render(scene, cam); else (post ||= new Post(renderer)).render(scene, cam, exposure, uni.night.value, save.time === 'sunset' ? 1 : 0, save.rush === false || calm || bird || foot || mode !== 'play' || !me ? 0 : .5 * clamp(me.s.speed / 12 - .4, 0, 1));
+  if (W.beam.visible) W.beam.rotation.y = now * .6; shopMark.position.set(shop.x + shop.nx, groundH(shop.x, shop.z) + 4.7 + Math.sin(now * 2) * .15, shop.z + shop.nz); shopMark.rotation.y = now * 1.5; W.tickBoats(now, p.x, p.z); { const A = me || seat; if (A?.model) mirrors(renderer, scene, cam, A.model, camMode === 1 && !bird && !(foot && !foot.ride) && W.quality >= 1 && !W.phone); } if (W.quality < 1 || noPost) renderer.render(scene, cam); else (post ||= new Post(renderer)).render(scene, cam, exposure, uni.night.value, save.time === 'sunset' ? 1 : 0, save.rush === false || calm || bird || foot || mode !== 'play' || !me ? 0 : .5 * clamp(me.s.speed / 12 - .4, 0, 1));
   speedfx(renderer, camMode === 1, W.phone);
 }
 function frame(t) {
