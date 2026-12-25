@@ -1,12 +1,14 @@
 // Pablo: always at the municipal baths, swimming his rounds off the platform. Walk up to the platform and he climbs out for a chat, in his own Spanish.
+// He is a surprise: no map, list or guide names him.
 // Wraps the quests like pelican.js does, so that the E key, the panel and the menus go on working.
 import * as THREE from 'three';
 import { makeQuests as base } from './pelican.js';
 import { W } from './world.js';
 import { R } from './bay.js';
+import { makeBubble } from './bubble.js';
 import { person, ARM, FORE, THIGH, SHIN, FOOT, HIP, SPINE, HEAD } from './folk.js';
 
-const LOOK = { bare: 1, mane: 1, arm: 1.26, r: { 1: .9, 3: .5, 8: .9, 9: .1, 10: .95, 11: .5, 13: .1, 14: .9, 18: .9, 20: .9, 22: .9, 25: .4, 25.5: .1, 28: .9, 31: .1 }, c: { 2: '#d79a6b', 4: '#d9b063', 5: '#d79a6b', 6: '#e2604c', 7: '#cf9163', 21: '#3f6076' }, stubble: .55 };
+const LOOK = { bare: 1, mane: 1, short: .69, arm: 1.26, r: { 1: .9, 3: .5, 8: .9, 9: .1, 10: .95, 11: .5, 13: .1, 14: .9, 18: .9, 20: .9, 22: .9, 25: .4, 25.5: .9, 28: .9, 31: .1 }, c: { 2: '#d79a6b', 4: '#d9b063', 5: '#d79a6b', 6: '#1f62d6', 7: '#cf9163', 21: '#3f6076' } };
 const SEA = .25, SPOT = [21.2, 16.6], TOP = [22.9, 18.6], LADDER = [25.6, 18.6], EDGE = [22.2, 21], SPLASH = [22.6, 25.2], LOOP = [[28, 24.5], [38, 23.5], [52, 24], [58, 29], [47, 33], [32, 31]];
 const hyp = Math.hypot, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI = Math.PI, DECK = 1.25;
 // what he says, and what he means
@@ -23,21 +25,21 @@ const JOKES = [
   ['¿Qué hacer un pez cuando estar triste? Nada. ¿Y cuando estar feliz? También nada. El pez ser como yo.', 'What does a fish do when he is sad? He swims. And when he is happy? He also swims. The fish is like me.'],
   ['Ayer yo comprar una reloj resistente al agua. Yo preguntar: ¿qué hora ser? El reloj: nada. ¡El reloj también nadar!', 'I bought a waterproof watch. I ask what time it is. The watch says nothing. The watch also swims!'],
 ];
-const BYE = ['“¡Hasta la vista! Yo nadar.”', '“¡Tschüss! Digo… ¡adiós!”', '“¡Tú venir mañana! Agua muy buena, chistes también.”'];
+const BYE = ['¡Hasta la vista! Yo nadar.', '¡Tschüss! Digo… ¡adiós!', '¡Tú venir mañana! Agua muy buena, chistes también.'];
 
 export function makeQuests(G) {
   const Q = base(G), curve = new THREE.CatmullRomCurve3(LOOP.map(q => { const p = R(...q); return new THREE.Vector3(p[0], 0, p[1]); }), true), len = curve.getLength(), stand = R(...SPOT), top = R(...TOP), foot0 = R(...LADDER), edge = R(...EDGE), splash = R(...SPLASH), v = new THREE.Vector3();
-  let A = null, panel = null, said = -1, met = 0;
+  let A = null, talkB = null, said = -1, met = 0, bye = 0;
 
   function build() {
     Q.build(); const g = person(902, LOOK), foam = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: .55, depthWrite: false }); g.rotation.order = 'YXZ'; for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CircleGeometry(1, 12).rotateX(-PI / 2), m); f.renderOrder = 2; foam.add(f); } G.scene.add(g, foam);
-    A = { g, foam, B: g.userData.bones, mode: 'swim', u: 0, x: 0, z: 0, y: SEA, th: 0, pitch: -PI / 2, ph: 0, t: 0, away: 0 }; curve.getPointAt(0, v); A.x = v.x; A.z = v.z; if (G.places) G.places.push(['Pablo, at the baths', stand]);
-    const el = (t, id, x) => { const e = document.createElement(t); if (id) e.id = id; if (x) e.textContent = x; return e; }, p = el('section', 'pabP'), d = el('div'); p.className = 'panel'; p.hidden = true; const say = el('p', 'pabSay'), en = el('p', 'pabEn'); say.lang = 'es'; en.style.opacity = .75; en.style.fontSize = '.85em'; d.append(el('h2', '', 'Pablo'), say, en, el('button', 'pabMore', 'Tell me a joke'), el('button', 'pabBye', 'Adiós')); p.append(d); document.body.append(p); panel = p;
-    p.querySelector('#pabMore').onclick = () => { said = (said + 1) % JOKES.length; line(JOKES[said]); panel.querySelector('#pabMore').textContent = 'Another one'; G.beep(300, .08); }; p.querySelector('#pabBye').onclick = () => { G.closeP(); G.toast(BYE[met % BYE.length], 3); };
+    A = { g, foam, B: g.userData.bones, mode: 'swim', u: 0, x: 0, z: 0, y: SEA, th: 0, pitch: -PI / 2, ph: 0, t: 0, away: 0 }; curve.getPointAt(0, v); A.x = v.x; A.z = v.z;
+    talkB = makeBubble(G, 'pab', 'Pablo');
   }
-  function line([es, en]) { panel.querySelector('#pabSay').textContent = `“${es}”`; panel.querySelector('#pabEn').textContent = en; }
-  function talk() { line(HELLO[Math.min(met++, 1)]); panel.querySelector('#pabMore').textContent = 'Tell me a joke'; G.beep(260, .12); A.pose = 1; A.poseT = 0; G.openP('pabP'); panel.querySelector('#pabMore').focus({ focusVisible: false }); }
-  function action(p, foot, inside, room) { if (A && A.mode === 'stand' && foot && !inside && p && hyp(p.x - A.x, p.z - A.z) < 3) return ['Talk to Pablo', talk]; return Q.action(p, foot, inside, room); }
+  function line([es, en]) { bye = 0; talkB.show(es, en, { lang: 'es' }); }
+  function talk() { line(HELLO[Math.min(met++, 1)]); G.beep(260, .12); A.pose = 1; A.poseT = 0; }
+  function joke() { said = (said + 1) % JOKES.length; line(JOKES[said]); G.beep(300, .08); }
+  function action(p, foot, inside, room) { if (A && A.mode === 'stand' && foot && !inside && p && hyp(p.x - A.x, p.z - A.z) < 3) return talkB.open && !bye ? ['Another joke', joke] : ['Talk to Pablo', talk]; return Q.action(p, foot, inside, room); }
 
   // ---- how he moves
   const r = i => A.B[i].rotation, clear = () => { for (const b of A.B) b.rotation.set(0, 0, 0); };
@@ -54,7 +56,7 @@ export function makeQuests(G) {
     else { const k = Math.sin(G.now() * 2.2) * .12; on(ARM + 1, 2.5 + k, 0, .35); on(FORE + 1, 1.75, 0, -.35); on(HEAD, -.16, .28 + k, -.12); on(ARM, 0, .25, -.78); on(FORE, .25, 0, 1.5); }                                       // a hand through the hair
   }
   function update(dt, me, foot, inside) {
-    Q.update(dt, me, foot, inside); if (!A) return; const c = G.cam.position, near = !inside && hyp(c.x - stand[0], c.z - stand[1]) < 240; A.g.visible = near; if (!near) { A.foam.visible = false; return; }
+    Q.update(dt, me, foot, inside); if (!A) return; if (talkB.open) { const q = foot && !inside ? hyp(foot.x - A.x, foot.z - A.z) : 1e9; if (A.mode !== 'stand' || q > 25) talkB.close(); else { if (q > 4.5 && !bye) { bye = 1; talkB.show(BYE[met % BYE.length], '', { lang: 'es', time: 3 }); } talkB.update(dt, A.x, A.y + 1.95, A.z); } } const c = G.cam.position, near = !inside && hyp(c.x - stand[0], c.z - stand[1]) < 240; A.g.visible = near; if (!near) { A.foam.visible = false; return; }
     const p = foot && !inside ? foot : null, d = p ? hyp(p.x - stand[0], p.z - stand[1]) : 1e9, want = d < 26; A.t += dt; let wet = false, sp = 0;
     if (A.mode === 'swim') {
       if (want) A.mode = 'come'; else { sp = 1.5; A.u = (A.u + sp * dt / len) % 1; curve.getPointAt(A.u, v); const far = hyp(v.x - A.x, v.z - A.z); if (far > .6) { A.u = (A.u - sp * dt / len + 1) % 1; go([v.x, v.z], 2.2, dt); } else go([v.x, v.z], 3, dt); crawl(dt, sp); wet = true; } }
@@ -67,5 +69,5 @@ export function makeQuests(G) {
     A.burst = Math.max(0, (A.burst || 0) - dt * .9); A.foam.visible = wet || A.burst > 0; if (A.foam.visible) A.foam.children.forEach((q, i) => { const k = i < 2 ? Math.max(0, -Math.sin(A.ph + i * PI + .6)) : .6 + .4 * Math.sin(A.ph * 3 + i * 2), s = i < 2 ? (i ? 1 : -1) * .3 : (i === 2 ? .12 : -.12), o = i < 2 ? .62 : -.98 - .3 * (i - 2), e = 1 + A.burst * 4; q.position.set(A.x + f[0] * o - f[1] * s, SEA + .06 + i * .004, A.z + f[1] * o + f[0] * s); q.scale.set((.05 + k * .16) * e, 1, (.05 + k * .2) * e); });
   }
   function near1() { let b = 0, bd = 1e9; for (let i = 0; i < 40; i++) { curve.getPointAt(i / 40, v); const d = hyp(v.x - A.x, v.z - A.z); if (d < bd) { bd = d; b = i / 40; } } A.u = b; }   // back into the round at its nearest point
-  return Object.create(Q, Object.getOwnPropertyDescriptors({ build, update, action, get pablo() { return { A, stand, JOKES }; } }));
+  return Object.create(Q, Object.getOwnPropertyDescriptors({ build, update, action, get pablo() { return { A, stand, JOKES, talkB }; } }));
 }
