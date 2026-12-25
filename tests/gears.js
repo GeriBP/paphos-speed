@@ -1,0 +1,9 @@
+// Q and E in the real game, E as the action key, phone buttons, and a power slide on a real road. node tests/gears.js
+(async()=>{const{b,g}=await require('./lib')({viewport:{width:1280,height:720}});await g.evaluate(()=>document.getElementById('start').click());
+const run=(n,k={})=>g.evaluate(([n,k])=>{for(const q of['KeyW','KeyA','KeyD','KeyS','Space'])game.keys[q]=!!k[q];for(let i=0;i<n;i++)game.tick(1/60);game.hud(1);const s=game.me.s;return `${document.getElementById('gear').textContent}${document.getElementById('gear').className?' manual':' auto'} ${(s.speed*3.6)|0}km/h ${s.rpm|0}rpm pw${s.pw.toFixed(1)}`},[n,k]);
+for(const c of['mx5']){await g.evaluate(c=>{game.setRide(c);game.setTraf;for(const t of game.traffic)t.g.position.y=-99;game.jump(3000,-1600)},c);const o=[];o.push(await run(90,{KeyW:1}));await g.keyboard.press('e');o.push('E '+await run(30,{KeyW:1}));await g.keyboard.press('e');o.push('E '+await run(60,{KeyW:1}));await g.keyboard.press('q');o.push('Q '+await run(30,{KeyW:1}));await run(200,{KeyW:0});o.push('coast '+await run(260,{KeyW:0}));console.log(c,o.join(' | '))}
+// E still does the action when there is one
+console.log(await g.evaluate(()=>{const G=game,s=G.me.s;const P=G.quest;let hit='none';for(const[x,z]of[[s.x,s.z]]){};G.jump(-1000,1250);const q=G.useAction();return 'action near: '+(q?.[0]||'none')}));
+// power slide on the harbour road and a picture
+for(const c of['s2000','cayman','mx5']){await g.evaluate(c=>{game.setRide(c);game.jump(2446,-2512)},c);const L=[];await run(80,{KeyW:1});for(let i=0;i<4;i++)L.push(await run(18,{KeyW:1,KeyA:1}));await g.evaluate(()=>{for(let i=0;i<4;i++)game.render(.016)});await g.screenshot({path:`/tmp/work/drift_${c}.jpg`,type:'jpeg'});L.push('straight '+await run(90,{KeyW:1}));console.log(c,L.join(' | '))}
+await b.close()})()

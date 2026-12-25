@@ -8,8 +8,8 @@ import { SPECS, newState, step, surface } from './physics.js';
 import { traffic, spawnTraffic } from './life.js';
 import { RIDES, build } from './garage.js';
 
-const VIA = [[2560, -1830, 3], [3400, -1395, 3], [3512, -1295, 5], [3541.7, -2124.4, 7], [3544.6, -2158.4, 7]];   // A6, exit, Kinyra, Demitraki Savva, the church, the car park
-const GRID = 118, STEP = 3, TITLE = 'Dinner in Konia', LAST = 'last one pays for dinner';
+const VIA = [[2449, -1938, 3], [3400, -1395, 3], [3512, -1295, 5], [3541.7, -2124.4, 7], [3544.6, -2158.4, 7]];   // A6, exit, Kinyra, Demitraki Savva, the church, the car park
+const GRID = 48, STEP = 3, TITLE = 'Dinner in Konia', LAST = 'last one pays for dinner';
 const FIELD = [{ pace: .93 }, { pace: .97 }, { pace: 1 }];                   // how close to the limit each rival drives
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`, nth = n => ['1st', '2nd', '3rd', '4th'][n - 1];
@@ -60,7 +60,7 @@ export function makeQuests(G) {
   }
   function field(me) {                                                      // the grid is filled once it is known which car the player drives
     R.kind = me.kind; const own = Object.keys(RIDES).filter(k => k !== me.kind), kinds = [own[0], 'sedan', own[1]];
-    kinds.forEach((kind, i) => { const [x, z, th] = place(GRID, i), b = body(kind), k = SPECS[kind] ? kind : 'sedan', g = b.mesh || b.group, c = { s: newState(k, x, z, th), kind: k, g, model: b.mesh ? null : b, rival: true, inp: { gas: 0, brake: 0, steer: 0, hand: 0 }, at: GRID, o: i % 2 ? -2.3 : 2.3, wheel: 0, pace: FIELD[i].pace, slow: 0, home: 0, t: 0, bay: i }; g.visible = true; G.scene.add(g); surface(c.s); all.push(c); W.rivals.push(c); pose(c); });
+    kinds.forEach((kind, i) => { const [x, z, th] = place(GRID, i), b = body(kind), k = SPECS[kind] ? kind : 'sedan', g = b.mesh || b.group, c = { s: newState(k, x, z, th), kind: k, g, model: b.mesh ? null : b, rival: true, inp: { gas: 0, brake: 0, steer: 0, hand: 0, calm: 1 }, at: GRID, o: i % 2 ? -2.3 : 2.3, wheel: 0, pace: FIELD[i].pace, slow: 0, home: 0, t: 0, bay: i }; g.visible = true; G.scene.add(g); surface(c.s); all.push(c); W.rivals.push(c); pose(c); });
     const [x, z, th] = place(GRID, 3); Object.assign(me.s, newState(me.kind, x, z, th)); surface(me.s);
   }
   function aim() { const g = T.gates[R.gate], last = !g; G.setGuide(last ? 'the car park behind the church' : 'Konia', last ? PARKING.x : g.x, last ? PARKING.z : g.z, 7, T.pts); if (last) G.mark(PARKING.x, PARKING.z, PARKING.r, 16); else G.mark(g.x, g.z, 6, 16); }

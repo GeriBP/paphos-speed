@@ -6,7 +6,9 @@ import { makeS2000 } from './s2000.js';
 import { makeMX5 } from './mx5.js';
 import { makeColt } from './colt.js';
 import { makePrado } from './prado.js';
+import { makeNote } from './note.js';
 import { makeDriver } from './driver.js';
+import { isHex } from './mixer.js';
 
 export const RIDES = {
   sti: { make: makeSTI, name: 'Subaru Impreza WRX STI', short: '2002 WRX STI', year: 2002, facts: ['265 hp, 2.0 turbo flat four', 'Four-wheel drive, 1,470 kg'], accel: 5.5, top: 244, feel: 'Steady, and the gas pulls it through bends' },
@@ -15,12 +17,15 @@ export const RIDES = {
   mx5: { make: makeMX5, name: 'Mazda MX-5', short: 'Mazda MX-5', year: 1990, facts: ['115 hp, 1.6 four', 'Rear-wheel drive, 955 kg, pop-up headlights'], accel: 8.7, top: 185, feel: 'Light and playful, leans into every bend' },
   colt: { make: makeColt, name: 'Mitsubishi Colt 1.3', short: 'Mitsubishi Colt', year: 2005, facts: ['95 hp, 1.3 four', 'Front-wheel drive, 970 kg'], accel: 11.1, top: 180, feel: 'Small and easy, pulls wide if you floor it' },
   prado: { make: makePrado, name: 'Toyota Land Cruiser Prado', short: 'Land Cruiser Prado', year: 2007, facts: ['173 hp, 3.0 turbo diesel', 'Four-wheel drive, 2,100 kg'], accel: 11.2, top: 175, feel: 'Heavy and rolls in bends, hardly slows off the road' },
+  note: { make: makeNote, name: 'Nissan Note 1.2', short: 'Nissan Note', year: 2013, facts: ['80 hp, 1.2 three', 'Front-wheel drive, 1,040 kg'], accel: 13.7, top: 170, feel: 'Gentle and easy, the everyday car of Paphos' },
 };
 // colours to choose from; the first eight are those of the friends' games, in the same order
 export const COLOURS = [['Blue', '#1c4590'], ['Red', '#9e1219'], ['Yellow', '#d39a0c'], ['Green', '#0f5f38'], ['Orange', '#e06c00'], ['Purple', '#43207a'], ['White', '#d9dde0'], ['Black', '#0b0c0f'], ['Silver', '#b0b5b9'], ['Grey', '#4c5257'], ['Light blue', '#4f86ad'], ['Sand', '#a08c66']];
+export const paintOf = v => isHex(v) ? v : COLOURS[v]?.[1];                // a colour is a place in the list, or a hex code of your own
+export const preview = (kind, c) => built[kind]?.mats?.paint?.color.set(c);
 let mine = {};                                                            // chosen colour of each car, kept with the saved game
 export const colours = o => { mine = o; };
-export function repaint(kind) { const p = built[kind]?.mats?.paint; if (!p) return; p.userData.own ??= p.color.getHex(); const c = COLOURS[mine[kind]]; c ? p.color.set(c[1]) : p.color.setHex(p.userData.own); }
+export function repaint(kind) { const p = built[kind]?.mats?.paint; if (!p) return; p.userData.own ??= p.color.getHex(); const c = paintOf(mine[kind]); c ? p.color.set(c) : p.color.setHex(p.userData.own); }
 const built = {};
 // a new, independent copy of a car with its driver (for other players); ride() gives the one that you drive
 export function build(kind) {
@@ -44,5 +49,5 @@ export function cards(box, current, choose, tint) {
   box.textContent = ''; for (const [k, r] of Object.entries(RIDES)) { const b = document.createElement('button'), add = (t, x, c) => { const e = document.createElement(t); e.textContent = x; if (c) e.className = c; b.append(e); }; b.type = 'button'; b.className = 'ride'; b.dataset.car = k; b.setAttribute('aria-pressed', k === current);
     add('b', r.name); add('span', `0 to 100 in ${r.accel} s, ${r.top} km/h`, 'num'); for (const f of [...r.facts, r.feel]) add('span', f, 'more'); b.onclick = () => choose(k); box.append(b); }
   const T = document.createElement('div'); T.className = 'tints'; T.setAttribute('role', 'group'); T.setAttribute('aria-label', 'Car colour'); const now = mine[current] ?? -1, dot = (n, c, i) => { const b = document.createElement('button'); b.type = 'button'; b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', i === now); if (c) b.style.setProperty('--c', c); else { b.className = 'own'; b.textContent = n; } b.onclick = () => tint(i); T.append(b); };
-  dot('Original', '', -1); COLOURS.forEach(([n, c], i) => dot(n, c, i)); box.append(T);
+  dot('Original', '', -1); COLOURS.forEach(([n, c], i) => dot(n, c, i)); const m = document.createElement('button'), own = isHex(now); m.type = 'button'; m.className = 'own mix'; m.textContent = 'Custom'; m.setAttribute('aria-pressed', own); if (own) m.style.setProperty('--c', now); m.onclick = () => tint('mix'); T.append(m); box.append(T);
 }

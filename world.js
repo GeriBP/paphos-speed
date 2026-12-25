@@ -299,7 +299,7 @@ export class Near {
   }
 }
 export const CARC = ['#f1f1ee', '#e9e9e6', '#c9ccd0', '#8d9299', '#3b3e44', '#a3232a', '#27466f', '#d8d3c4', '#5c6b52', '#f4f4f2'];
-export const KINDN = ['hatch', 'suv', 'pickup', 'sedan', 'van'];
+export const KINDN = ['hatch', 'suv', 'pickup', 'sedan', 'van', 'tnote'];
 // what stands where, seen from above, 2 or 4 m to the pixel. red: inside a building, green: something paved or a wall close by, blue: near homes
 function siteMask() {
   const m = W.phone ? 4 : 2.5, x0 = W.gx0, z0 = W.gz0, w = Math.ceil((W.nx - 1) * W.G / m), h = Math.ceil((W.nz - 1) * W.G / m), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: true }), path = p => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); }, B = W.buildings.map(b => ring(b.slice(3)));
@@ -349,7 +349,8 @@ W.lamps = lamps;
   // parked cars
   W.makeCarMat = paint;
   W.kindGeo = { bus: vehicle('bus'), taxi: vehicle('taxi') }; W.parkedNear = [];
-  KINDN.forEach((k, i) => { W.kindGeo[k] = vehicle(k); const cm = paint(k); const L = W.parked.map((q, j) => Object.assign([q[0] / 10, q[1] / 10, -q[2] / 100 - Math.PI / 2 + (j % 2) * Math.PI, [0, 0, 0, 3, 1, 1, 2, rnd(j, 5) < .5 ? 4 : 3][q[3] % 8]], { id: j, color: CARC[Math.floor(rnd(j, 6) * CARC.length)] })).filter(q => q[3] === i).map(q => { if (k === 'van') q.color = '#ecebe6'; return q; }), pl = (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + .05, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); };
+  const nt = j => rnd(j, 7) < .55 ? 5 : 0;                              // more than half of the small cars are Notes
+  KINDN.forEach((k, i) => { W.kindGeo[k] = vehicle(k); const cm = paint(k); const L = W.parked.map((q, j) => Object.assign([q[0] / 10, q[1] / 10, -q[2] / 100 - Math.PI / 2 + (j % 2) * Math.PI, [nt(j), nt(j), nt(j), 3, 1, 1, 2, rnd(j, 5) < .5 ? 4 : 3][q[3] % 8]], { id: j, color: CARC[Math.floor(rnd(j, 6) * CARC.length)] })).filter(q => q[3] === i).map(q => { if (k === 'van') q.color = '#ecebe6'; return q; }), pl = (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + .05, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); };
     const n = new Near(scene, W.kindGeo[k], cm, L, 34, 60, pl, q => q.color), f = new Near(scene, vehicle(k, true), cm, L, 230, 400, pl, q => q.color, true, 34); W.near.push(n, f); W.parkedNear.push(n, f); });
 }
 export function updateNear(x, z, force) { for (const n of W.near) n.update(x, z, force); }
