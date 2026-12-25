@@ -16,7 +16,7 @@ U.gPeak = { value: same(new THREE.Vector4(1, 1, 1, 1)) }; U.gGrid = { value: sam
 const slot = () => same(new THREE.Texture()); 
 export const cloudTex = slot(); cloudTex.wrapS = THREE.RepeatWrapping; cloudTex.minFilter = THREE.LinearFilter; cloudTex.generateMipmaps = false; cloudTex.flipY = false;
 U.gCloud = { value: cloudTex };
-export const lampRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, depthBuffer: false }); lampRT.texture.isRenderTargetTexture = false; same(lampRT.texture); U.gLamp = { value: lampRT.texture };
+export const lampRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, depthBuffer: false }); lampRT.texture.isRenderTargetTexture = false; lampRT.texture.version = 0; same(lampRT.texture); U.gLamp = { value: lampRT.texture };
 const groundTex = same(new THREE.DataTexture(new Float32Array(1), 1, 1, THREE.RedFormat, THREE.FloatType)); U.gGround = { value: groundTex }; groundTex.needsUpdate = true;
 
 export const SKYF = `
