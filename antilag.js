@@ -3,7 +3,7 @@
 // The fire: every bang is a jet out of the pipe, a fireball that rolls away and turns to smoke, sparks that bounce on the road and a flash that lights the road up. All of it is one draw call.
 import * as THREE from 'three';
 import { W } from './world.js';
-export const PIPE = { evo: [-.47, .315, 2.25] };                          // where the exhaust ends, in the car's own measurements
+export const PIPE = { evo: [-.47, .315, 2.25], gc8: [-.375, .262, 2.23] };                          // where the exhaust ends, in the car's own measurements
 const HOLD = 2.4, cars = new Map(), rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), JET = 0, BALL = 1, SPARK = 2, GLOW = 3, ROAD = 4;
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches ? .3 : 1;   // softer flashes for whoever asks the device for less motion
 let scene, bang, bits = [], at = 0, geo, mesh, hit = 0, count = 0; const A = {};

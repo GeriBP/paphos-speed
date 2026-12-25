@@ -9,6 +9,8 @@ const KIND = {
   six: { n: 6, late: 0, weak: .8, dull: 0, peaks: [[130, 1.6, 4], [265, 2, 6], [520, 1.8, 5], [1050, 1.4, 4]], pipe: .0098, refl: -.36, head: .0034, back: .28, low: 2100, open: 3300, rough: .35 },
   // the Evo's turbo four through a wide-open pipe
   evo: { late: 0, weak: .92, dull: 0, peaks: [[82, 1.6, 6], [165, 1.8, 7], [335, 1.8, 6], [720, 1.4, 4], [1700, 1.2, 3]], pipe: .0135, refl: -.4, head: .0038, back: .32, low: 2300, open: 3900, rough: .9 },
+  // the 22B: the same uneven beat as the STI, deeper, through an open rally pipe
+  gc8: { late: .0027, weak: .5, dull: 1, peaks: [[54, 1.6, 6], [104, 2, 8], [196, 2.2, 6], [390, 1.7, 4], [980, 1.1, 4], [1900, 1.2, 2]], pipe: .0162, refl: -.44, head: .0052, back: .36, low: 2600, open: 3900, rough: 1.1 },
   vtec: { late: 0, weak: .97, dull: 0, peaks: [[115, 1.6, 2], [290, 2, 5], [640, 1.8, 5], [1500, 1.3, 5]], pipe: .0086, refl: -.34, head: .0026, back: .3, low: 2300, open: 4300, rough: .4 },
   four: { late: 0, weak: 1, dull: 0, peaks: [[95, 1.5, 3], [190, 1.8, 4], [380, 1.6, 2]], pipe: .012, refl: -.25, head: .003, back: .15, low: 1500, open: 2100, rough: .5 },
 };
