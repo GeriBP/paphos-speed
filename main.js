@@ -6,7 +6,7 @@ import { buildStreets, buildFurniture } from './district.js';
 import { person, HERO } from './folk.js';
 import { traffic, people, buildLife, makeTraffic, spawnTraffic, updTraffic, makePeople, spawnPerson, updPeople, lifeStats } from './life.js';
 import { buildHarbour } from './harbour.js';
-import { RIDES, ride, cards } from './garage.js';
+import { RIDES, ride, cards, colours, repaint } from './garage.js';
 import { SPECS, newState, step, surface } from './physics.js';
 import * as snd from './sound.js';
 import { draft } from './draft.js';
@@ -77,7 +77,8 @@ function setRide(kind) {
   const c = cars.find(q => q.own); save.car = kind; store(); if (!c || c.kind === kind) return; if (chal) endChal('Challenge cancelled: you changed cars');
   scene.remove(c.g); const { x, z, th } = c.s; c.kind = kind; c.model = ride(kind); c.g = c.model.group; c.wheel = 0; Object.assign(c.s, newState(kind, x, z, th), { kind }); scene.add(c.g); poseCar(c); snd.prepare(kind); if (mode === 'play') toast(RIDES[kind].name); showCars();
 }
-function showCars() { for (const id of ['carsL', 'carsT']) cards($(id), save.car, k => { setRide(k); if (openP === 'carsP') closeP(); }); }
+function showCars() { for (const id of ['carsL', 'carsT']) cards($(id), save.car, k => { setRide(k); if (openP === 'carsP') closeP(); }, setColour); }
+function setColour(i) { if (multi?.on) return toast('While you play with friends, choose your colour under Friends'); if (i < 0) delete save.paint[save.car]; else save.paint[save.car] = i; if (i >= 0 && i < 8) save.tint = i; store(); repaint(save.car); showCars(); }
 function poseCar(c) {
   const s = c.s; c.g.position.set(s.x, s.y, s.z); if (c.model) { const m = c.model; m.driver.group.visible = c === me; c.g.rotation.set(s.pitch, s.th, s.roll); m.body.rotation.set(s.bp, 0, -s.br); m.pose(s, { wheel: c.wheel, brake: c === me && (inp.brake > .1 && s.vx > .5 || inp.hand), hand: c === me && inp.hand, lights: lights && c === me, gear: s.vx < -.5 ? 0 : s.gear + 1, inside: c === me && camMode === 1 && !bird && mode === 'play' }); }
   else { c.g.rotation.set(s.pitch + s.bp, s.th, s.roll - s.br); const u = c.g.material.userData.u; u.spin.value = s.spin % 6.28319; u.steer.value = s.steer; u.lamp.value.set(lights && c === me ? 1 : 0, c === me && (inp.brake > .1 && s.vx > .5 || inp.hand) ? 1 : 0, 0, 0); }
@@ -344,7 +345,7 @@ function tick(dt) {
   else if (!foot.ride) { updFoot(dt); snd.engine(800, 0, 0, 0, 0, false); }
   if (multi.on && openP) for (const k in keys) keys[k] = false; multi.update(dt); if (foot?.ride) updRide(); updTraffic(dt); updPeople(dt); ball.update(dt); if (job) job.left -= dt; quest.update(dt, me, foot, inside); if (inside) venue.room.live?.update(now); if (guide && !chal && !quest.on) { const l = Math.hypot(P().x - guide.x, P().z - guide.z); if (!job && l < 14) { toast(`You have arrived: ${guide.name}`); clearGuide(); snd.beep(990, .25); } } updSmoke(dt);
 }
-let blobs = null; const BM = new THREE.Matrix4(), BS = new THREE.Vector3(), BW = { sti: [1, 1], cayman: [1.03, .98], s2000: [1, .94], hatch: [1, .8], sedan: [1, .92], suv: [1.06, .9], pickup: [1.06, 1.04], van: [1.1, 1.05], bus: [1.4, 2.15] };
+let blobs = null; const BM = new THREE.Matrix4(), BS = new THREE.Vector3(), BW = { sti: [1, 1], cayman: [1.03, .98], s2000: [1, .94], mx5: [.97, .9], hatch: [1, .8], sedan: [1, .92], suv: [1.06, .9], pickup: [1.06, 1.04], van: [1.1, 1.05], bus: [1.4, 2.15] };
 function underCars() {
   if (!blobs) { blobs = new THREE.InstancedMesh(W.blobGeo, W.blobMat, 56); blobs.frustumCulled = false; blobs.renderOrder = 6; scene.add(blobs); } let n = 0;
   const put = (o, k) => { if (n < 56 && o.visible) blobs.setMatrixAt(n++, BM.compose(o.position, o.quaternion, BS.set((BW[k] || BW.sti)[0], 1, (BW[k] || BW.sti)[1]))); };
@@ -367,7 +368,7 @@ const tickUI = () => new Promise(r => setTimeout(r, 16));
 async function boot() {
   const bar = $('load').firstElementChild, st = (p, t) => { bar.style.width = p + '%'; $('start').textContent = t; return tickUI(); };
   await loadData(f => { bar.style.width = f * 50 + '%'; }); await st(52, 'Raising the hills'); buildGround(scene); await st(62, 'Paving the streets'); buildRoads(scene); await st(72, 'Building 13,000 houses'); buildBuildings(scene); buildStreets(scene); await st(84, 'Planting the palms'); buildProps(scene); buildFurniture(scene); buildLandmarks(scene); buildHarbour(scene); signs = new Signs(scene); await st(92, 'Warming up the engine');
-  if (!RIDES[save.car]) save.car = 'sti'; hero = person(901, HERO); hero.visible = false; scene.add(hero);
+  if (!RIDES[save.car]) save.car = 'sti'; colours(save.paint ||= {}); hero = person(901, HERO); hero.visible = false; scene.add(hero);
   buildShop(); quest = makeQuests({ friends: () => !!(multi?.friends ?? multi?.on), scene, save, store, toast, beep: snd.beep, setGuide: (n, x, z, cls, pts) => setGuide(n[0].toUpperCase() + n.slice(1), x, z, pts, cls), clearGuide, mark, enter, desk: k => { const R = ROOMS[k]; return [R.x + R.desk[0], R.y + R.desk[1], R.z + R.desk[2]]; }, atCounter: p => venue.room.atCounter(p), hero: () => hero, dimMark: p => { pillar.material.uniforms.k.value = p ? .75 * clamp((Math.hypot(p.x - pillar.position.x, p.z - pillar.position.z) - 4) / 14, 0, 1) : .75; }, now: () => now, touch: () => document.body.classList.contains('touch'), placeCar: questCar, stopOthers: () => { if (chal) endChal(); job = null; if (bird) toggleBird(); }, result: showResult }); quest.build(); mapPaths(); bakeMini(); const kept = window.claude?.hot?.data, a = kept?.x !== undefined ? kept : placeOnRoad(-690, 1080, -400, 1100); me = addCar(save.car, a.x, a.z, a.th); showCars(); poseCar(me); W.quality = W.phone ? .7 : 1;
   multi = makeMulti({ scene, cam, save, store, toast, fmt, CH, chRoute, inp, beep: snd.beep, owns: k => Object.hasOwn(RIDES, k), model: k => Object.hasOwn(RIDES, k) ? ride(k) : null, me: () => me, foot: () => foot, inside: () => inside, cars: () => cars, pos: () => inside ? venue : P(), lights: () => lights, night: () => uni.night.value, chal: () => chal, endChal, openP: () => openP, openPanel, closeP, startRace: startChal, ball: () => ball?.pack() || null, horn: () => !!keys.KeyH, sounds: snd.others, prepare: snd.prepare, inCab: () => camMode === 1 && !bird && mode === 'play', back: d => { const s = me.s, p = placeOnRoad(s.x + Math.sin(s.th) * d, s.z + Math.cos(s.th) * d, s.x, s.z); Object.assign(s, newState(s.kind, p.x, p.z, p.th)); camSnap = true; }, flow });
   ball = makeBall({ scene, me: () => me, foot: () => foot, cars: () => cars, multi: () => multi, inside: () => inside, pos: P, night: () => uni.night.value, toast, beep: snd.beep, bonk: snd.bonk });

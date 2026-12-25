@@ -1,4 +1,4 @@
-// Shared bodywork for the cars traced from blueprints (cayman.js, s2000.js). Metres, front points to -Z, driver on the right.
+// Shared bodywork for the cars traced from blueprints (cayman.js, s2000.js, mx5.js, colt.js, prado.js). Metres, front points to -Z, driver on the right.
 // The skin is one surface: a plan outline (nose, flank, tail) with rounded shoulders that run into a height map of bonnet, wings and boot.
 // Wheel arches, lamps, intakes and windows are then cut out of it with the same tools as on the STI.
 import * as THREE from 'three';
@@ -9,6 +9,12 @@ export const V3 = THREE.Vector3, lerp = (a, b, t) => a + (b - a) * t, clamp = (v
 // rounds the corners of an outline (points of any dimension) and keeps it convex
 export const soft = (P, n = 2, k = .24) => { for (; n--;) P = P.flatMap((p, i) => { const q = P[(i + 1) % P.length]; return [p.map((v, c) => lerp(v, q[c], k)), p.map((v, c) => lerp(v, q[c], 1 - k))]; }); return P; };
 export const lathe = (P, n = 36) => { const g = new THREE.LatheGeometry(P.map(q => new THREE.Vector2(...q)), n); g.deleteAttribute('uv'); return g; };
+
+// the outline of a car seen from above, [x, z] from nose to tail: depth of the nose and tail at x, and points laid on them
+export const ends = PLAN => {
+  const fz = x => { x = Math.abs(x); let i = 1; while (PLAN[i][0] < x) i++; return lerp(PLAN[i - 1][1], PLAN[i][1], (x - PLAN[i - 1][0]) / (PLAN[i][0] - PLAN[i - 1][0])); }, rz = x => { x = Math.abs(x); let i = PLAN.length - 2; while (PLAN[i][0] < x) i--; return lerp(PLAN[i + 1][1], PLAN[i][1], (x - PLAN[i + 1][0]) / (PLAN[i][0] - PLAN[i + 1][0])); };
+  return { fz, rz, F3: (P, s = 1) => P.map(([x, y]) => [s * x, y, fz(x)]), R3: (P, s = 1) => P.map(([x, y]) => [s * x, y, rz(x)]) };
+};
 
 export function materials(paint, extra = {}) {
   const S = THREE.DoubleSide, phys = o => new THREE.MeshPhysicalMaterial(o), std = o => new THREE.MeshStandardMaterial(o);
@@ -119,11 +125,11 @@ export function workshop(M, AX, WR) {
 
   // everything that never moves is merged into one mesh per material, to keep drawing cheap
   function finish(c, o) {
-    const live = new Set(); for (const g of [c.wheelS, c.lever, c.hb, glassG]) g.traverse(q => live.add(q)); body.updateMatrixWorld(true); const inv = body.matrixWorld.clone().invert(), by = new Map(), inCab = q => { for (; q; q = q.parent) if (q === cab) return true; return false; };
+    const live = new Set(); for (const g of [c.wheelS, c.lever, c.hb, glassG, ...o.live || []]) g.traverse(q => live.add(q)); body.updateMatrixWorld(true); const inv = body.matrixWorld.clone().invert(), by = new Map(), inCab = q => { for (; q; q = q.parent) if (q === cab) return true; return false; };
     body.traverse(q => { if (!q.isMesh || live.has(q) || q.material.map || q.material.transparent) return; const k = q.material.uuid + inCab(q); (by.get(k) || by.set(k, { m: q.material, c: inCab(q), l: [], o: [] }).get(k)).l.push([q.geometry, inv.clone().multiply(q.matrixWorld)]); by.get(k).o.push(q); });
     for (const q of by.values()) { const m = new THREE.Mesh(join(q.l), q.m); m.castShadow = !q.c; m.receiveShadow = q.c; for (const x of q.o) x.removeFromParent(); (q.c ? cab : body).add(m); }
     c.gauges(0, 0, 0);
-    const pose = (s, a) => { wheels.forEach(w => { w.spin.rotation.x = -s.spin * w.dir; if (w.front) w.steer.rotation.y = s.steer; }); c.wheelS.rotation.z = a.wheel ?? s.steer * 6; M.tail.emissiveIntensity = a.brake ? 2.6 : a.lights ? .8 : .12; M.bulb.emissiveIntensity = a.lights ? 3 : .05; const G = [[0, 0], [-1, -1], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 1]][a.gear] || [0, 0]; c.lever.rotation.set(G[1] * .16, 0, -G[0] * .16); c.hb.rotation.x = a.hand ? .42 : 0; glassG.visible = !a.inside; if (a.inside) c.gauges(s.rpm, s.speed * 3.6); };
+    const pose = (s, a) => { wheels.forEach(w => { w.spin.rotation.x = -s.spin * w.dir; if (w.front) w.steer.rotation.y = s.steer; }); c.wheelS.rotation.z = a.wheel ?? s.steer * 6; M.tail.emissiveIntensity = a.brake ? 2.6 : a.lights ? .8 : .12; M.bulb.emissiveIntensity = a.lights ? 3 : .05; const G = [[0, 0], [-1, -1], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 1]][a.gear] || [0, 0]; c.lever.rotation.set(G[1] * .16, 0, -G[0] * .16); c.hb.rotation.x = a.hand ? .42 : 0; glassG.visible = !a.inside; if (a.inside) c.gauges(s.rpm, s.speed * 3.6); o.move?.(s, a); };
     return { group: car, body, cab, glassG, wheels, pose, mats: { paint: M.paint, tail: M.tail, bulb: M.bulb }, column: c.col, ...o };
   }
   return { car, body, cab, glassG, add, inside, sides, opening, recess, edge, decal, seam, put, curvePts, skin, canopy, arches, wheelSet, plates, headlamp, grille, mirrorsAt, cabin, finish };
