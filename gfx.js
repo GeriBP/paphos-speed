@@ -1,0 +1,154 @@
+// The light of the whole game in one place: sun, sky light, air, long shadows and street lamps, put into every material at once.
+// Three.js builds its shaders from named text blocks (ShaderChunk). They are changed here once, before the first material is compiled.
+import * as THREE from 'three';
+
+// a value that all materials share: three.js clones uniforms per material, so the clone is the same object
+const same = o => { o.clone = () => o; return o; };
+const LUT = 128, skyData = new Uint16Array(LUT * LUT * 4), skyTex = same(new THREE.DataTexture(skyData, LUT, LUT, THREE.RGBAFormat, THREE.HalfFloatType));
+skyTex.minFilter = skyTex.magFilter = THREE.LinearFilter; skyTex.needsUpdate = true;
+export const U = {
+  gSky: { value: skyTex }, gSun: { value: same(new THREE.Vector3(0, 1, 0)) }, gSunC: { value: same(new THREE.Vector3(1, 1, 1)) },
+  gAir: { value: same(new THREE.Vector4(1, 0, 0, 1)) },                    // x: how thick the air is, y: night 0..1, z: seconds, w: share of clouds
+  gLampR: { value: same(new THREE.Vector4(0, 0, 1 / 360, 0)) },            // corner and scale of the lamp picture, w: strength
+};
+U.gPeak = { value: same(new THREE.Vector4(1, 1, 1, 1)) }; U.gGrid = { value: same(new THREE.Vector4(0, 0, 1, 1)) };
+// textures that get exchanged are held by a small stand-in whose source is swapped in place
+const slot = () => same(new THREE.Texture()); 
+export const cloudTex = slot(); cloudTex.wrapS = THREE.RepeatWrapping; cloudTex.minFilter = THREE.LinearFilter; cloudTex.generateMipmaps = false; cloudTex.flipY = false;
+U.gCloud = { value: cloudTex };
+export const lampRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, depthBuffer: false }); lampRT.texture.isRenderTargetTexture = false; same(lampRT.texture); U.gLamp = { value: lampRT.texture };
+const groundTex = same(new THREE.DataTexture(new Float32Array(1), 1, 1, THREE.RedFormat, THREE.FloatType)); U.gGround = { value: groundTex }; groundTex.needsUpdate = true;
+
+export const SKYF = `
+uniform sampler2D gSky,gCloud; uniform vec3 gSun,gSunC; uniform vec4 gAir,gPeak;
+vec3 skyL(vec3 d){ float el=asin(clamp(d.y,0.,1.)),az=acos(clamp(dot(normalize(d.xz+1e-5),normalize(gSun.xz)),-1.,1.)); return texture2D(gSky,vec2(sqrt(az*.3183099),sqrt(el*.6366198))*.9921875+.00390625).rgb; }
+vec4 cloudL(vec3 d){ if(d.y<=.0004)return vec4(0.); vec2 u=vec2(atan(d.x,d.z)*.1591549+.5,sqrt(d.y)); vec2 fx=vec2(dFdx(u.x),dFdy(u.x)); fx-=floor(fx+.5); vec2 gx=vec2(fx.x,dFdx(u.y)),gy=vec2(fx.y,dFdy(u.y)); float v=u.y*.5*.998+.0005; vec3 c=textureGrad(gCloud,vec2(u.x,v),gx,gy).rgb; float a=textureGrad(gCloud,vec2(u.x,v+.5),gx,gy).r; return vec4(c*c*gPeak.rgb,a)*vec4(vec3(gAir.w),gAir.w); }
+vec3 skyAll(vec3 d){ vec4 c=cloudL(d); return skyL(d)*(1.-c.a)+c.rgb; }
+`;
+const C = THREE.ShaderChunk, sub = (n, a, b) => { if (!C[n].includes(a)) throw new Error('gfx: ' + n); C[n] = C[n].replace(a, b); };
+// ---- air: light scattered in from the sky in the direction you look, more of it the further away and the lower down
+C.fog_pars_vertex = 'varying vec3 vAir;\n#ifdef USE_FOG\nvarying float vFogDepth;\n#endif';
+C.fog_vertex = 'vAir=mvPosition.xyz*mat3(viewMatrix);\n#ifdef USE_FOG\nvFogDepth=-mvPosition.z;\n#endif';
+C.fog_pars_fragment = `varying vec3 vAir;
+layout(location = 1) out vec4 gPart; float gDirect=1.,gStick=0.;
+uniform sampler2D gLamp,gGround; uniform vec4 gLampR,gGrid;` + SKYF + `
+#ifdef USE_FOG
+uniform vec3 fogColor; varying float vFogDepth; uniform float fogNear,fogFar;
+#endif
+vec3 airOver(vec3 c,vec3 p){ float d=length(p); vec3 v=p/max(d,.001); float y0=max(cameraPosition.y,0.),dy=p.y,H=900.; float k=abs(dy)>1.?H*(1.-exp(-max(dy,-y0)/H))/dy:1.; float m=d*exp(-y0/H)*k*gAir.x; vec3 T=exp(-m*vec3(2.3e-5,3.1e-5,4.9e-5)); vec3 s=skyL(vec3(v.x,.012,v.z)); return c*T+s*(1.-T); }
+// light of the street lamps, from a picture of the ground around the player
+vec3 lampLight(vec3 w,vec3 n){ if(gAir.y<.2)return vec3(0.); vec2 u=(w.xz-gLampR.xy)*gLampR.z; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec3(0.); vec4 q=texture2D(gLamp,vec2(u.x,1.-u.y)); float h=w.y-texture2D(gGround,(w.xz-gGrid.xy)*gGrid.zw).r; vec3 e=vec3(0.); if(q.r>.0001){ vec3 L=normalize(vec3(q.g/q.r,max(.08,(7.-h)/9.),q.b/q.r)); e+=vec3(1.,.82,.6)*q.r*(max(dot(n,L),0.)*1.25+.12)*(1.-smoothstep(4.5,9.,h)); } e+=vec3(1.,.72,.42)*q.a*(.35+.35*max(n.y,0.)+.3)*(1.-smoothstep(1.5,5.,h)); return e*gLampR.w; }`;
+C.fog_fragment = '';
+C.opaque_fragment = `#ifdef OPAQUE
+diffuseColor.a = 1.0;
+#endif
+#ifdef USE_TRANSMISSION
+diffuseColor.a *= material.transmissionAlpha;
+#endif
+#ifdef USE_FOG
+outgoingLight=airOver(outgoingLight,vAir);
+#endif
+gl_FragColor = vec4( min(outgoingLight,vec3(60.)), diffuseColor.a );
+#if defined(LAMBERT) || defined(STANDARD)
+{ float dl=dot(reflectedLight.directDiffuse+reflectedLight.directSpecular+totalEmissiveRadiance,vec3(.3333)),al=dot(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular,vec3(.3333)); gDirect=dl/(dl+al+1e-4); }
+#endif
+gPart=vec4(gDirect,gStick,0.,diffuseColor.a);`;
+// ---- one sun with three shadow maps: sharp by the car, wide for the street, very wide for the town
+{ const s = C.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )'); if (a < 0 || b < a) throw new Error('gfx: lights');
+  C.lights_fragment_begin = s.slice(0, a) + `#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
+  { getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  if(receiveShadow&&dot(geometryNormal,directLight.direction)>-.4)directLight.color*=sunShadow();
+  #endif
+  RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
+  { vec3 gW=cameraPosition+vAir,gN=inverseTransformDirection(geometryNormal,viewMatrix); reflectedLight.directDiffuse+=lampLight(gW,gN)*BRDF_Lambert(material.diffuseColor); }
+#endif
+` + s.slice(b); }
+C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(/#endif\s*$/, `
+#if NUM_DIR_LIGHT_SHADOWS > 0
+#define CAS(i) getShadow(directionalShadowMap[i],directionalLightShadows[i].shadowMapSize,1.,directionalLightShadows[i].shadowBias,1.,vDirectionalShadowCoord[i])
+#define EDGE(i) max(abs(vDirectionalShadowCoord[i].x-.5),abs(vDirectionalShadowCoord[i].y-.5))
+float sunShadow(){
+ float e=EDGE(0); if(e<.44)return CAS(0);
+ #if NUM_DIR_LIGHT_SHADOWS > 1
+ float a=e<.49?CAS(0):1.; float k=smoothstep(.44,.485,e); float f=EDGE(1); if(f<.45)return mix(a,CAS(1),k);
+ #if NUM_DIR_LIGHT_SHADOWS > 2
+ float b=f<.49?CAS(1):1.; float g=EDGE(2); float c=g<.49?CAS(2):1.; c=mix(c,1.,smoothstep(.4,.49,g)); return mix(b,c,smoothstep(.45,.485,f));
+ #endif
+ return f<.49?CAS(1):1.;
+ #endif
+ return e<.49?CAS(0):1.;
+}
+#endif
+#endif`);
+C.lights_fragment_maps = C.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '');   // the sky light already comes from the light probe
+// ---- from light to picture: the same curve with and without the post effects
+export const FILM = `vec3 filmic(vec3 x){ x=max(x,0.); float l=dot(x,vec3(.2126,.7152,.0722)); x=mix(vec3(l),x,1.08); x=max(x,0.); vec3 c=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14); float m=max(c.r,max(c.g,c.b)); return clamp(mix(c,vec3(dot(c,vec3(.3,.6,.1))),smoothstep(.82,1.05,m)*.25),0.,1.); }`;
+sub('tonemapping_pars_fragment', 'vec3 CustomToneMapping( vec3 color ) { return color; }', FILM + 'vec3 CustomToneMapping( vec3 color ) { return filmic(color*toneMappingExposure); }');
+for (const k in THREE.ShaderLib) if (THREE.ShaderLib[k].fragmentShader.includes('fog_pars_fragment')) Object.assign(THREE.ShaderLib[k].uniforms, U);
+
+// ---------- the three skies (made by art/sky.c)
+let SK = null; const imgs = {};
+export async function loadSky(phone) {
+  SK = await (await fetch('./sky.json')).json(); for (const k in SK) { const b = atob(SK[k].lut), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); SK[k].data = new Uint16Array(u.buffer); }
+  SK.phone = phone;
+}
+const cloudImage = k => imgs[k] ||= new Promise(r => { const i = new Image(); i.onload = () => { if (!SK.phone) return r(i); const c = document.createElement('canvas'); c.width = 2048; c.height = i.height * 2048 / i.width; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); r(c); }; i.onerror = () => r(null); i.src = `./clouds_${k}.webp`; });
+// time of day k: fills every shared value; resolves when the clouds are in
+export function useSky(k, probe) {
+  const s = SK[k], t = s.tint; for (let i = 0; i < LUT * LUT; i++) for (let c = 0; c < 3; c++) skyData[i * 4 + c] = THREE.DataUtils.toHalfFloat(THREE.DataUtils.fromHalfFloat(s.data[i * 3 + c]) * t[c] + s.add[c] * Math.exp(-Math.floor(i / LUT) / 34)); skyTex.needsUpdate = true;
+  U.gSun.value.set(...s.dir); U.gSunC.value.set(s.sun[0] * t[0], s.sun[1] * t[1], s.sun[2] * t[2]); U.gAir.value.x = s.air; U.gAir.value.y = s.night; U.gAir.value.w = 0; U.gPeak.value.set(s.peak * t[0], s.peak * t[1], s.peak * t[2], 1); U.gLampR.value.w = s.lamps;
+  probe.sh.coefficients.forEach((v, i) => v.set(...s.sh[i].map((q, c) => q * t[c] * s.fill)));
+  return cloudImage(k).then(i => { if (!i || useSky.k !== k) return false; cloudTex.image = i; cloudTex.needsUpdate = true; U.gAir.value.w = 1; return true; });
+}
+export const sky = k => SK[k];
+export function groundMap(W) { groundTex.image = { data: W.H, width: W.nx, height: W.nz }; groundTex.format = THREE.RedFormat; groundTex.type = THREE.FloatType; groundTex.minFilter = groundTex.magFilter = THREE.NearestFilter; groundTex.needsUpdate = true; U.gGrid.value.set(W.gx0 - W.G / 2, W.gz0 - W.G / 2, 1 / (W.nx * W.G), 1 / (W.nz * W.G)); }
+
+// ---------- sun shadows
+const UP = new THREE.Vector3(0, 1, 0), R = new THREE.Vector3(), Q = new THREE.Vector3();
+export class Sun {
+  constructor(scene) {
+    this.l = [0, 1, 2].map(i => { const l = new THREE.DirectionalLight(0xffffff, 1); l.castShadow = true; Object.assign(l.shadow.camera, { near: 5, far: 1400 }); l.shadow.autoUpdate = false; scene.add(l, l.target); return l; }); this.frame = 0; this.at = new THREE.Vector3(1e9, 0, 0);
+  }
+  // sizes in pixels per map, half widths in metres
+  set(on, px, half) { this.half = half; this.l.forEach((l, i) => { l.visible = i === 0 || on && !!half[i]; l.castShadow = on && !!half[i]; const s = l.shadow; if (half[i]) { Object.assign(s.camera, { left: -half[i], right: half[i], top: half[i], bottom: -half[i] }); s.camera.updateProjectionMatrix(); s.bias = -[.00012, .0002, .0005][i]; s.normalBias = [.018, .05, .22][i] * (half[i] / [24, 85, 330][i]) * 2048 / px[i] * 1; } if (px[i] && s.mapSize.x !== px[i]) { s.mapSize.set(px[i], px[i]); s.map?.dispose(); s.map = null; } }); this.at.x = 1e9; }
+  color(dir, c) { this.dir = dir; this.l.forEach(l => { l.color.setRGB(c.x, c.y, c.z); }); this.at.x = 1e9; }
+  // x, y, z: where the player is; fx, fz: where they look; wide: metres to cover (bird's eye)
+  update(x, y, z, fx, fz, wide = 0) {
+    this.frame++; R.crossVectors(UP, this.dir).normalize(); Q.crossVectors(this.dir, R); const far = Math.hypot(x - this.at.x, z - this.at.z) > 24 || this.frame % 40 === 0;
+    this.l.forEach((l, i) => { if (!l.castShadow && i) return; if (i === 2 && !far && !wide) return; let h = this.half[i] || 60; if (wide) { h = [wide * .5, wide, wide * 1.7][i]; } const c = l.shadow.camera; if (Math.abs(c.right - h) > .01) { Object.assign(c, { left: -h, right: h, top: h, bottom: -h }); c.updateProjectionMatrix(); }
+      const o = wide ? 0 : h * .62, X = x + fx * o, Z = z + fz * o, px = l.shadow.mapSize.x, t = 2 * h / px, a = Math.round((X * R.x + y * R.y + Z * R.z) / t) * t, b = Math.round((X * Q.x + y * Q.y + Z * Q.z) / t) * t, d = X * this.dir.x + y * this.dir.y + Z * this.dir.z;
+      l.target.position.set(0, 0, 0).addScaledVector(R, a).addScaledVector(Q, b).addScaledVector(this.dir, d); l.position.copy(l.target.position).addScaledVector(this.dir, 700); l.shadow.needsUpdate = l.castShadow; });
+    if (far) this.at.set(x, y, z);
+  }
+}
+
+// ---------- the sky itself
+export function dome() {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(6000, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...U, disc: { value: 1 } }, vertexShader: 'varying vec3 d;void main(){d=(modelMatrix*vec4(position,0.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.9999999;}',
+    fragmentShader: 'varying vec3 d;layout(location = 1) out vec4 gPart;uniform float disc;' + SKYF + `float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+    void main(){ vec3 v=normalize(d); vec3 c=skyL(vec3(v.x,max(v.y,.003),v.z)); vec4 q=cloudL(v); float s=dot(v,gSun);
+     if(disc>.5){ float a=acos(clamp(s,-1.,1.)); if(gAir.y<.5){ c+=gSunC*smoothstep(.0062,.0048,a)*26.; c+=gSunC*(.055*exp(-a*26.)+.012*exp(-a*7.)); } else { float r=a/.0105; if(r<1.2){ vec3 R=normalize(cross(vec3(0.,1.,0.),gSun)),Q=cross(gSun,R); vec2 p=vec2(dot(v,R),dot(v,Q))*170.; float m=.78+.22*sin(p.x*3.1+1.)*sin(p.y*2.7+.4)+.12*sin(p.x*7.+p.y*5.); c=mix(c,vec3(1.,.96,.86)*2.2*m,smoothstep(1.02,.96,r)); } c+=vec3(.5,.6,.8)*(.10*exp(-a*30.)+.02*exp(-a*6.));
+       vec3 g3=v*190.; vec3 id=floor(g3); float r1=h(id.xy+id.z*17.),r2=h(id.yz+id.x*31.); if(r1>.985){ vec3 o=fract(g3)-.5-(vec3(r2,fract(r2*17.),fract(r2*91.))-.5)*.6; float b=pow(r2,6.)*1.6+.06; c+=mix(vec3(.8,.88,1.),vec3(1.,.85,.7),fract(r1*977.))*b*smoothstep(.16,.0,length(o))*smoothstep(.02,.25,v.y); } } }
+     c=c*(1.-q.a)+q.rgb; if(v.y<0.)c=mix(c,skyL(vec3(v.x,.003,v.z)),1.); gl_FragColor=vec4(c,1.); gPart=vec4(1.,0.,0.,1.);
+     #include <tonemapping_fragment>
+     #include <colorspace_fragment>
+    }` }));
+  m.renderOrder = 3; m.frustumCulled = false; return m;
+}
+
+// ---------- street lamps: every lamp near the player is drawn as a soft spot into one picture seen from above
+export class Lamps {
+  constructor(list, shops) {
+    const n = Math.min(900, list.length), q = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), V = 'varying vec2 p;void main(){p=position.xz;gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);}';
+    const mat = f => new THREE.ShaderMaterial({ vertexShader: V, fragmentShader: f, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
+    this.list = list; this.shops = shops; this.a = new THREE.InstancedMesh(q, mat('varying vec2 p;void main(){float r=length(p)*26.,w=1.-smoothstep(12.,26.,r);float e=w*340./pow(r*r+49.,1.5)*7.*.115;vec2 d=-p*26./sqrt(r*r+49.);gl_FragColor=vec4(e,e*d,0.);}'), 900); this.b = new THREE.InstancedMesh(q, mat('varying vec2 p;void main(){vec2 k=1.-abs(p);float e=smoothstep(0.,.5,k.x)*smoothstep(0.,.9,k.y);gl_FragColor=vec4(0.,0.,0.,e*e*.9);}'), 900);
+    this.s = new THREE.Scene(); this.s.add(this.a, this.b); this.a.frustumCulled = this.b.frustumCulled = false; this.c = new THREE.OrthographicCamera(-180, 180, 180, -180, 1, 100); this.c.up.set(0, 0, -1); this.x = 1e9; this.z = 0; void n;
+  }
+  update(r, x, z) {
+    if (U.gAir.value.y < .2 || Math.hypot(x - this.x, z - this.z) < 18) return; this.x = x; this.z = z; const M = new THREE.Matrix4(), e = new THREE.Euler(), k = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(); let n = 0;
+    for (const l of this.list) if (n < 900 && Math.abs(l[0] - x) < 206 && Math.abs(l[1] - z) < 206) this.a.setMatrixAt(n++, M.compose(p.set(l[0] - Math.sin(l[2]) * 1.95, 0, l[1] - Math.cos(l[2]) * 1.95), k.identity(), s.set(26, 1, 26))); this.a.count = n; this.a.instanceMatrix.needsUpdate = true; n = 0;
+    for (const [a, b] of this.shops) { const X = (a[0] + b[0]) / 2, Z = (a[1] + b[1]) / 2; if (n > 899 || Math.abs(X - x) > 190 || Math.abs(Z - z) > 190) continue; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); this.b.setMatrixAt(n++, M.compose(p.set(X, 0, Z), k.setFromEuler(e.set(0, -Math.atan2(b[1] - a[1], b[0] - a[0]), 0)), s.set(l / 2 + 1, 1, 6))); } this.b.count = n; this.b.instanceMatrix.needsUpdate = true;
+    this.c.position.set(x, 50, z); this.c.lookAt(x, 0, z); this.c.updateMatrixWorld(); const t = r.getRenderTarget(), cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(), sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; r.setRenderTarget(lampRT); r.setClearColor(0, 0); r.clear(); r.render(this.s, this.c); r.setRenderTarget(t); r.setClearColor(cc, ca); r.shadowMap.autoUpdate = sh; U.gLampR.value.x = x - 180; U.gLampR.value.y = z - 180; U.gLampR.value.z = 1 / 360;
+  }
+}

@@ -318,7 +318,8 @@ export function buildProps(scene) {
     let s = 1, q = stand(a[0], a[1], nx, nz, e.w, pad); if (!q) { s = -1; q = stand(a[0], a[1], -nx, -nz, e.w, pad); } if (!q || crowded(...q)) continue;
     lamps.push([q[0], q[1], Math.atan2(nx * s, nz * s)]); const k = cell(...q); (lampAt.get(k) || lampAt.set(k, []).get(k)).push(q);
   }
-const dk = '#3c4146'; const lg = merge([[cyl(.055, .085, 7, 10), dk, at(0, 3.5, 0)], [cyl(.11, .13, 1, 10), dk, at(0, .5, 0)], [cyl(.035, .045, 1.9, 8), dk, at(0, 7.1, -.85, Math.PI / 2 - .12)], [new THREE.BoxGeometry(.3, .07, .72), '#54595e', at(0, 7.2, -1.95, -.05)], [new THREE.BoxGeometry(.22, .02, .56), '#f4f0df', at(0, 7.155, -1.95, -.05)]]);
+W.lamps = lamps;
+  const dk = '#3c4146'; const lg = merge([[cyl(.055, .085, 7, 10), dk, at(0, 3.5, 0)], [cyl(.11, .13, 1, 10), dk, at(0, .5, 0)], [cyl(.035, .045, 1.9, 8), dk, at(0, 7.1, -.85, Math.PI / 2 - .12)], [new THREE.BoxGeometry(.3, .07, .72), '#54595e', at(0, 7.2, -1.95, -.05)], [new THREE.BoxGeometry(.22, .02, .56), '#f4f0df', at(0, 7.155, -1.95, -.05)]]);
   const lp = (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + (W.up(q[0], q[1]) > .25 ? .28 : 0), q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); };
   W.near.push(new Near(scene, lg, V(), lamps, 380, 900, lp));
   const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gx = gc.getContext('2d'), gr = gx.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(.35, 'rgba(255,190,110,.4)'); gr.addColorStop(1, 'rgba(255,170,90,0)'); gx.fillStyle = gr; gx.fillRect(0, 0, 128, 128);

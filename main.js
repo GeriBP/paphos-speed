@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { U as GU, dome, Sun, Lamps, loadSky, useSky, sky as skyOf, groundMap } from './gfx.js';
 import { W, uni, rnd, loadData, groundH, floorH, isLand, nearRoad, nearNode, route, buildGround, buildRoads, buildProps, buildLandmarks, updateNear, Signs, hitWalls, ribbon, cut, Buf, CARC, KINDN, SPEED, AREA, LAND } from './world.js';
 import { merge, at } from './cars.js';
 import { buildBuildings, sky as facSky } from './facade.js';
@@ -11,6 +12,7 @@ import { SPECS, newState, step, surface } from './physics.js';
 import * as snd from './sound.js';
 import { draft } from './draft.js';
 import { Post } from './post.js';
+import { buildHills } from './hills.js';
 import { makeQuests } from './race.js';
 import { makeMulti } from './multi.js';
 import { buildBakery, ROOM as BAKERY, atCounter, atExit } from './bakery.js';
@@ -23,34 +25,24 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } c
 
 // ---------- renderer, sky, light
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.CustomToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .4, 6500); scene.fog = new THREE.Fog(0xbfd6e4, 500, 3600);
-const hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a5c, 1), sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 10, far: 420 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; scene.add(hemi, sun, sun.target);
-const skyU = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sd: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() }, night: uni.night, time: uni.time };
-const sky = new THREE.Mesh(new THREE.SphereGeometry(6000, 32, 20), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, uniforms: skyU, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `varying vec3 d;uniform vec3 top,hor,sd,sc;uniform float night,time;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-  void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,top,pow(y,.48));float s=max(dot(v,sd),0.);c+=sc*(pow(s,900.)*7.+pow(s,24.)*.28+pow(s,5.)*.16);
-  if(v.y>.03){vec2 q=v.xz/(v.y+.14)*1.5+time*.004;q*=.62;float w1=n(q*1.7+3.)*.5;q+=w1;float k=n(q)*.5+n(q*2.3)*.25+n(q*5.1)*.14+n(q*11.)*.08+n(q*23.)*.04;float cv=smoothstep(.46,.72,k);float dn=smoothstep(.5,.85,n(q+vec2(.12,.08))*.55+n(q*2.3+.2)*.3+n(q*5.)*.15);vec3 cc=mix(mix(hor*1.05,vec3(1.)*(1.-night*.8),.55)+sc*.14,top*.55+hor*.32,dn*.75);c=mix(c,cc,cv*.86*smoothstep(.02,.22,v.y)*(1.-night*.75));vec2 g=floor(v.xz/(v.y+.3)*170.);c+=step(.9965,h(g))*night*.75;}
-  gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` }));
-sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+const probe = new THREE.LightProbe(), suns = new Sun(scene); scene.add(probe);
+const sky = dome(); scene.add(sky);
 const pm = new THREE.PMREMGenerator(renderer); let env = null;
-const TIMES = {
-  day: { top: '#5b7599', hor: '#a3b2c3', fog: '#a3b0be', sun: '#ffddb8', si: 3, hi: 1.75, g: '#8b8078', dir: [-.7, .44, .42], sc: '#8f7a62', n: 0, ex: .78 },
-  sunset: { top: '#3c5488', hor: '#f2a66a', fog: '#dda783', sun: '#ffb072', si: 2.7, hi: .95, g: '#7d604c', dir: [-.86, .2, .42], sc: '#ff9548', n: .35, ex: .95 },
-  night: { top: '#050c1f', hor: '#1c2c4a', fog: '#121d33', sun: '#8fa9e0', si: .75, hi: .95, g: '#3a3d4c', dir: [.4, .7, -.35], sc: '#0c1730', n: 1, ex: 1.1 },
-};
-const sunDir = new THREE.Vector3();
+const TIMES = ['day', 'sunset', 'night']; let exposure = 1;
+function bakeEnv(k) {                                                     // what shiny things mirror: the sky with its clouds over pale ground
+  const s = new THREE.Scene(), old = env, d = sky.clone(), t = skyOf(k); d.material = sky.material.clone(); d.material.uniforms = { ...sky.material.uniforms, disc: { value: 0 } }; d.position.set(0, 0, 0); s.add(d); const gr = new THREE.Mesh(new THREE.CircleGeometry(5000, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ fog: false, color: new THREE.Color(...t.ground.map((q, i) => q * t.tint[i] * .55)) })); gr.position.y = -60; s.add(gr); env = pm.fromScene(s, 0, 1, 7000); scene.environment = env.texture; if (old) old.dispose();
+}
 function setTime(k) {
-  const t = TIMES[k] || TIMES.day; save.time = k in TIMES ? k : 'day'; skyU.top.value.set(t.top); skyU.hor.value.set(t.hor); skyU.sc.value.set(t.sc); sunDir.set(...t.dir).normalize(); skyU.sd.value.copy(sunDir); facSky.hor.value.set(t.hor); facSky.top.value.set(t.top); facSky.sun.value.copy(sunDir); uni.night.value = t.n;
-  scene.fog.color.set(t.fog); sun.color.set(t.sun); sun.intensity = t.si; hemi.intensity = t.hi; hemi.color.set(t.hor).lerp(new THREE.Color('#fff'), .4); hemi.groundColor.set(t.g); renderer.toneMappingExposure = t.ex;
-  const s = new THREE.Scene(), old = env; s.add(sky.clone()); const gr = new THREE.Mesh(new THREE.CircleGeometry(5000, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(t.g).multiplyScalar(k === 'night' ? .3 : .8) })); gr.position.y = -60; s.add(gr); const f = scene.fog; env = pm.fromScene(s, 0, 1, 7000); scene.environment = env.texture; scene.environmentIntensity = k === 'night' ? .8 : .85; scene.fog = f; if (old) old.dispose();
-  const on = t.n > .3; if (W.glow) { W.glow.opacity = t.n * .5; W.glowN.forEach(n => n.m.visible = on); W.beam.visible = on; signs.pool.forEach(m => m.material.emissiveIntensity = t.n * .75); W.txMat.emissiveIntensity = t.n * .85; traffic.forEach(q => q.lights.visible = on); } lights = on; store();
+  if (!TIMES.includes(k)) k = 'day'; useSky.k = save.time = k; const t = { n: skyOf(k).night }; exposure = skyOf(k).ex; renderer.toneMappingExposure = exposure; uni.night.value = t.n;
+  const ready = useSky(k, probe); suns.color(GU.gSun.value, GU.gSunC.value); facSky.sun.value.copy(GU.gSun.value); bakeEnv(k); ready.then(ok => ok && bakeEnv(k)); if (W.lampMap) W.lampMap.x = 1e9;
+  const on = t.n > .3; if (W.glow) { W.glow.opacity = t.n * .5; W.glowN.forEach(n => n.m.visible = on); W.beam.visible = on; signs.pool.forEach(m => m.material.emissiveIntensity = t.n * .75); W.txMat.emissiveIntensity = t.n * .85; traffic.forEach(q => q.lights.visible = on); } lights = on; store(); return ready;
 }
 let far = 2600, auto = 1, post = null, noPost = false;
 function setQuality() {
   const q = save.q, low = q === 'low' || (q === 'auto' && auto === 0), mid = q === 'auto' && auto === .5, hi = q === 'high'; W.quality = low ? .5 : W.phone && !hi ? .7 : 1; far = low ? 1100 : hi ? 3400 : mid ? 1500 : 2000; if (W.phone) far = Math.min(far, hi ? 1800 : 1300);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, low || mid ? (W.phone ? 1.2 : 1) : hi ? 2 : 1.5)); renderer.shadowMap.enabled = !low; sun.castShadow = !low; const s = W.phone ? 1024 : hi ? 4096 : 2048; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } resize();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, low || mid ? (W.phone ? 1.2 : 1) : hi ? 2 : 1.5)); renderer.shadowMap.enabled = !low; suns.set(!low, W.phone ? [1024, 1024] : hi ? [4096, 2048, 2048] : [2048, 2048, 2048], W.phone ? [20, 85] : [24, 85, 330]); resize();
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (!$('mapP').hidden) drawBig(); }
 addEventListener('resize', resize);
@@ -169,7 +161,7 @@ function showResult(r) {
 }
 
 // ---------- guide and world markers
-const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 28, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: .75 }, c: { value: new THREE.Color('#ff3d8b') } }, vertexShader: 'varying float y;void main(){y=position.y+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float y;uniform vec3 c;uniform float k;void main(){gl_FragColor=vec4(c,(1.-y)*(1.-y)*k);}' })); pillar.visible = false; scene.add(pillar);
+const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 28, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: .75 }, c: { value: new THREE.Color('#ff3d8b') } }, vertexShader: 'varying float y;void main(){y=position.y+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float y;uniform vec3 c;uniform float k;layout(location=1) out vec4 gPart;void main(){gl_FragColor=vec4(c,(1.-y)*(1.-y)*k);gPart=vec4(1.,0.,0.,gl_FragColor.a);}' })); pillar.visible = false; scene.add(pillar);
 const shopMark = new THREE.Mesh(new THREE.OctahedronGeometry(.45), new THREE.MeshBasicMaterial({ color: 0xffb52e })); scene.add(shopMark);
 const rMat = new THREE.MeshBasicMaterial({ color: 0x1f8bff, transparent: true, opacity: .62, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -48, depthWrite: false });
 function mark(x, z, r = 7, h = 16) { pillar.visible = true; pillar.scale.set(r, h, r); pillar.position.set(x, groundH(x, z) + h / 2, z); }
@@ -324,7 +316,7 @@ function camera(dt) {
 }
 // smoke and dust
 const SM = 90, smG = new THREE.BufferGeometry(), smP = new Float32Array(SM * 3), smA = new Float32Array(SM * 2), smV = []; for (let i = 0; i < SM; i++) smV.push({ l: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, d: 0 }); smG.setAttribute('position', new THREE.BufferAttribute(smP, 3)); smG.setAttribute('a', new THREE.BufferAttribute(smA, 2));
-const smoke = new THREE.Points(smG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 800 }, night: uni.night }, vertexShader: 'attribute vec2 a;varying vec2 v;uniform float h;void main(){v=a;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(220.,(1.+(1.-a.x)*3.)*h*.55/-p.z);}', fragmentShader: 'varying vec2 v;uniform float night;void main(){float d=length(gl_PointCoord-.5);float k=smoothstep(.5,.0,d)*v.x*.34;if(k<.01)discard;gl_FragColor=vec4(mix(vec3(.86),vec3(.74,.62,.44),v.y)*(1.-night*.75),k);}' })); smoke.frustumCulled = false; scene.add(smoke); let smI = 0, smT = 0;
+const smoke = new THREE.Points(smG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 800 }, night: uni.night }, vertexShader: 'attribute vec2 a;varying vec2 v;uniform float h;void main(){v=a;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(220.,(1.+(1.-a.x)*3.)*h*.55/-p.z);}', fragmentShader: 'varying vec2 v;layout(location=1) out vec4 gPart;uniform float night;void main(){float d=length(gl_PointCoord-.5);float k=smoothstep(.5,.0,d)*v.x*.34;if(k<.01)discard;gl_FragColor=vec4(mix(vec3(.86),vec3(.74,.62,.44),v.y)*(1.-night*.75),k);gPart=vec4(1.,0.,0.,k);}' })); smoke.frustumCulled = false; scene.add(smoke); let smI = 0, smT = 0;
 function updSmoke(dt) { if (me) { const s = me.s, dust = !s.onRoad && s.speed > 5; smT += dt; if ((s.skid > .3 || dust) && smT > .025) { smT = 0; for (const k of [-.7, .7]) { const p = smV[smI++ % SM], c = Math.cos(s.th), n = Math.sin(s.th); Object.assign(p, { l: 1, x: s.x + n * 1.3 + c * k, z: s.z + c * 1.3 - n * k, y: s.y + .25, vx: s.wx * .25, vz: s.wz * .25, d: s.onRoad ? 0 : 1 }); } } } smV.forEach((p, i) => { if (p.l > 0) { p.l -= dt * 1.1; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * .9; } smP[i * 3] = p.x; smP[i * 3 + 1] = p.y; smP[i * 3 + 2] = p.z; smA[i * 2] = Math.max(0, p.l); smA[i * 2 + 1] = p.d; }); smG.attributes.position.needsUpdate = smG.attributes.a.needsUpdate = true; smoke.material.uniforms.h.value = view.height; }
 const beamL = new THREE.SpotLight(0xfff0d2, 0, 75, .62, .55, 1.1); scene.add(beamL, beamL.target);
 
@@ -345,10 +337,10 @@ function underCars() {
 }
 function render(dt) {
   underCars();
-  camera(dt); const p = bird || (inside ? venue : P()), cx = cam.position.x, cz = cam.position.z; sky.position.copy(cam.position); const g = groundH(p.x, p.z), ext = bird ? clamp(bird.h * .9, 75, 700) : 75; if (sun.shadow.camera.right !== ext) { Object.assign(sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, far: 420 + ext * 3 }); sun.shadow.camera.updateProjectionMatrix(); } const sn = ext / 1024, tx = Math.round((p.x - Math.sin(facing()) * (bird ? 0 : 32)) / sn / 8) * sn * 8, tz = Math.round((p.z - Math.cos(facing()) * (bird ? 0 : 32)) / sn / 8) * sn * 8; sun.target.position.set(tx, g, tz); sun.position.copy(sunDir).multiplyScalar(200 + ext).add(sun.target.position);
-  updateNear(p.x, p.z); W.lod(p.x, p.z); if (!bird) signs.update(p.x, p.z); const F = bird ? Math.max(far, bird.h * 4) : far; scene.fog.near = F * (bird ? .6 : .22); scene.fog.far = F * 1.25; for (const t of W.tiles.values()) t.mesh.visible = Math.hypot(t.x - cx, t.z - cz) < F;
+  camera(dt); const p = bird || (inside ? venue : P()), cx = cam.position.x, cz = cam.position.z; sky.position.copy(cam.position); const g = groundH(p.x, p.z), yaw = foot ? look.yaw : camMode === 0 && me ? camYaw + look.yaw : me?.s.th ?? 0; suns.update(p.x, g, p.z, -Math.sin(yaw), -Math.cos(yaw), bird ? clamp(bird.h * .9, 75, 700) : 0); W.lampMap?.update(renderer, p.x, p.z);
+  updateNear(p.x, p.z); W.lod(p.x, p.z); if (!bird) signs.update(p.x, p.z); const F = bird ? Math.max(far, bird.h * 4) : far; scene.fog.near = F * (bird ? .6 : .22); scene.fog.far = F * 1.25; for (const t of W.tiles.values()) t.mesh.visible = save.q === 'high' || Math.hypot(t.x - cx, t.z - cz) < F;
   if (lights && me) { const s = me.s, f = [-Math.sin(s.th), -Math.cos(s.th)]; beamL.intensity = save.time === 'night' ? 300 : 90; beamL.position.set(s.x + f[0] * 1.9, s.y + .85, s.z + f[1] * 1.9); beamL.target.position.set(s.x + f[0] * 24, s.y - .4 + s.pitch * 20, s.z + f[1] * 24); } else beamL.intensity = 0;
-  if (W.beam.visible) W.beam.rotation.y = now * .6; shopMark.position.set(shop.x + shop.nx, groundH(shop.x, shop.z) + 4.7 + Math.sin(now * 2) * .15, shop.z + shop.nz); shopMark.rotation.y = now * 1.5; W.tickBoats(now, p.x, p.z); if (W.quality < 1 || noPost) renderer.render(scene, cam); else (post ||= new Post(renderer)).render(scene, cam, renderer.toneMappingExposure * 1.12, uni.night.value, save.time === 'sunset' ? 1 : 0);
+  if (W.beam.visible) W.beam.rotation.y = now * .6; shopMark.position.set(shop.x + shop.nx, groundH(shop.x, shop.z) + 4.7 + Math.sin(now * 2) * .15, shop.z + shop.nz); shopMark.rotation.y = now * 1.5; W.tickBoats(now, p.x, p.z); if (W.quality < 1 || noPost) renderer.render(scene, cam); else (post ||= new Post(renderer)).render(scene, cam, exposure, uni.night.value, save.time === 'sunset' ? 1 : 0, calm || bird || foot || mode !== 'play' ? 0 : .5);
 }
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0), raw = t - last; last = t; if (openP === 'mapP' && !multi.on || document.hidden) return; if (mode === 'play' && !paused) { tick(dt); drawRoute(); hud(dt); } else now += dt * .5, uni.time.value = now; if (openP !== 'mapP') render(dt);
@@ -359,7 +351,7 @@ function frame(t) {
 const tickUI = () => new Promise(r => setTimeout(r, 16));
 async function boot() {
   const bar = $('load').firstElementChild, st = (p, t) => { bar.style.width = p + '%'; $('start').textContent = t; return tickUI(); };
-  await loadData(f => { bar.style.width = f * 50 + '%'; }); await st(52, 'Raising the hills'); buildGround(scene); await st(62, 'Paving the streets'); buildRoads(scene); await st(72, 'Building 13,000 houses'); buildBuildings(scene); buildStreets(scene); await st(84, 'Planting the palms'); buildProps(scene); buildFurniture(scene); buildLandmarks(scene); buildHarbour(scene); signs = new Signs(scene); await st(92, 'Warming up the engine');
+  await loadData(f => { bar.style.width = f * 50 + '%'; }); await st(52, 'Raising the hills'); await loadSky(W.phone); groundMap(W); buildGround(scene); await buildHills(scene, W); await st(62, 'Paving the streets'); buildRoads(scene); await st(72, 'Building 13,000 houses'); buildBuildings(scene); buildStreets(scene); await st(84, 'Planting the palms'); buildProps(scene); buildFurniture(scene); buildLandmarks(scene); buildHarbour(scene); signs = new Signs(scene); W.lampMap = new Lamps(W.lamps, W.shopWalls); await st(92, 'Warming up the engine');
   if (!RIDES[save.car]) save.car = 'sti'; hero = person(901, HERO); hero.visible = false; scene.add(hero);
   buildShop(); quest = makeQuests({ friends: () => !!(multi?.friends ?? multi?.on), scene, save, store, toast, beep: snd.beep, setGuide: (n, x, z, cls, pts) => setGuide(n[0].toUpperCase() + n.slice(1), x, z, pts, cls), clearGuide, mark, enter, desk: k => { const R = ROOMS[k]; return [R.x + R.desk[0], R.y + R.desk[1], R.z + R.desk[2]]; }, atCounter: p => venue.room.atCounter(p), hero: () => hero, dimMark: p => { pillar.material.uniforms.k.value = p ? .75 * clamp((Math.hypot(p.x - pillar.position.x, p.z - pillar.position.z) - 4) / 14, 0, 1) : .75; }, now: () => now, touch: () => document.body.classList.contains('touch'), placeCar: questCar, stopOthers: () => { if (chal) endChal(); job = null; if (bird) toggleBird(); }, result: showResult }); quest.build(); mapPaths(); bakeMini(); const kept = window.claude?.hot?.data, a = kept?.x !== undefined ? kept : placeOnRoad(-690, 1080, -400, 1100); me = addCar(save.car, a.x, a.z, a.th); showCars(); poseCar(me); W.quality = W.phone ? .7 : 1;
   multi = makeMulti({ scene, cam, save, store, toast, fmt, CH, chRoute, inp, beep: snd.beep, owns: k => Object.hasOwn(RIDES, k), model: k => Object.hasOwn(RIDES, k) ? ride(k) : null, me: () => me, foot: () => foot, inside: () => inside, cars: () => cars, pos: () => inside ? venue : P(), lights: () => lights, night: () => uni.night.value, chal: () => chal, endChal, openP: () => openP, openPanel, closeP, startRace: startChal, horn: () => !!keys.KeyH, sounds: snd.others, prepare: snd.prepare, inCab: () => camMode === 1 && !bird && mode === 'play', back: d => { const s = me.s, p = placeOnRoad(s.x + Math.sin(s.th) * d, s.z + Math.cos(s.th) * d, s.x, s.z); Object.assign(s, newState(s.kind, p.x, p.z, p.th)); camSnap = true; }, flow });
