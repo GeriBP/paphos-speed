@@ -1,7 +1,7 @@
 // All sound is synthesised: engines (engine.js), turbo, tyres, wind, horn.
 import { RATE, LEVELS, loop, starter, pop } from './engine.js';
 let ac, out, o = {}, clips = null; export let ready = false;
-const SETS = {}, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), setOf = kind => ({ sti: 'sti', cayman: 'six', s2000: 'vtec' })[kind] || 'four';
+const SETS = {}, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), setOf = kind => ({ sti: 'sti', cayman: 'six', s2000: 'vtec', bike: 'vtec' })[kind] || 'four';
 // the loops of one engine, a few at a time so that the game never stops for them
 function build(set, now) { const S = SETS[set] ||= { L: [], done: false, i: 0 }; const step = () => { if (S.done) return; const i = S.i++, q = loop(set, LEVELS[i >> 1], !(i & 1)); S.L.push({ ...q, on: !(i & 1), k: i >> 1 }); if (S.i >= LEVELS.length * 2) S.done = true; else if (!now) setTimeout(step, 8); }; if (now) while (!S.done) step(); else setTimeout(step, 8); return S; }
 export const prepare = (kind = 'sti') => { build(setOf(kind)); setTimeout(() => build('four'), 1500); };

@@ -1,0 +1,147 @@
+// The pelican at the harbour: he stands outside the Pelican restaurant with his motorbike. Talk to him and he races you once round Kato Paphos and home to the quay.
+// Like race.js it wraps the quests, so the menu, the goal panel, cancelling and the result card work as they do for a quest.
+import * as THREE from 'three';
+import { makeQuests as base } from './race.js';
+import { W, uni, groundH, nearNode, nearRoad, route, cut } from './world.js';
+import { newState } from './physics.js';
+import { traffic, spawnTraffic } from './life.js';
+import { makePelican } from './pelicanbike.js';
+
+const HOME = { x: -981.4, z: 1163.4, face: [-966, 1166] }, BIKE = { x: -978.6, z: 1165.6, th: 1.98 }, NEAR = 3.4, NEARCAR = 8;
+// the lap: up into the town behind the seafront, down Melinas Merkouri to the big hotels, and home along the whole seafront to the quay
+export const VIA = [[-841, 1118, 4], [-371, 1022], [-369, 957, 4], [-201, 817, 4], [32, 932, 4], [270, 937, 4], [136, 1437], [-260, 1085], [-870, 1117, 4], [-957, 1127, 7]];
+const QUAY = [[-951.5, 1132], [-947, 1138], [-944.4, 1146], [-946.5, 1151.6], [-956, 1156.6], [-967, 1161], [BIKE.x, BIKE.z]], FINISH = { x: -962.5, z: 1159.2, r: 6 };
+const STEP = 2, GRID = 14, TITLE = 'Race the pelican', PACE = 1;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+const HELLO = ['“You’re standing in my sun. Nice car, though. Does it go, or is it just for parking where people can see it?”', '“Back again? The fish is good, the view is good, and I am still faster than you.”'],
+  LOST = ['“Oh, it’s you. I had time for a sardine and a nap last time.”', '“You drive like a tourist with a paper map. Another go?”'], WON = ['“Last time there was sand on the road. And wind. And a cat. Again.”', '“You beat a bird. I hope you told your mother. Now give me my rematch.”'];
+const DEAL = 'One lap: up through the town, down to the big hotels, and home along the seafront to this quay. I take the bike, because flying would be cheating.';
+const BUMP = ['“Mind the feathers!”', '“That was my good wing!”', '“Hey! This is a rental!”', '“I bite, you know!”'];
+
+export function makeQuests(G) {
+  let R = null, T = null, B = null, talks = 0, squawk = 0, panel = null, lap = null;
+  const Q = base({ ...G, stopOthers() { stop(); G.stopOthers(); } }), rec = G.save.pelican ||= { n: 0, won: 0, best: 0, last: 0 };
+
+  // ---- the track: the route made smooth, a sample every two metres with direction, bend, width and the speed he rides there
+  function track() {
+    if (T) return T; const n = VIA.map(v => nearNode(v[0], v[1], v[2] || 3)), pts = []; for (let i = 1; i < n.length; i++) { const r = route(n[i - 1], n[i]); if (!r) return null; pts.push(...(pts.length ? r.slice(1) : r)); } pts.push(...QUAY);
+    const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const total = cum[cum.length - 1], raw = []; for (let s = 0; s <= total; s += STEP) raw.push(cut(pts, cum, s, s)[0]);
+    const S = raw.map((p, i) => { let x = 0, z = 0, k = 0; const m = Math.min(5, i, raw.length - 1 - i); for (let j = -m; j <= m; j++) { const w = Math.exp(-j * j / 9); x += raw[i + j][0] * w; z += raw[i + j][1] * w; k += w; } return { x: x / k, z: z / k }; });
+    S.forEach((q, i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], l = hyp(b.x - a.x, b.z - a.z) || 1; q.tx = (b.x - a.x) / l; q.tz = (b.z - a.z) / l; const e = nearRoad(q.x, q.z, 7), on = e && e.d < 5; q.w = on ? e.e.w : 7; q.ow = on && e.e.ow; q.top = on ? e.e.w < 5 ? 11.5 : 27 : 9; });
+    S.forEach((q, i) => { const a = S[Math.max(0, i - 2)], b = S[Math.min(S.length - 1, i + 2)]; q.k = Math.abs(wrap(Math.atan2(b.tx, b.tz) - Math.atan2(a.tx, a.tz))) / (4 * STEP); });
+    let end = 0, bd = 1e9; S.forEach((q, i) => { const d = hyp(q.x - FINISH.x, q.z - FINISH.z); if (i > S.length / 2 && d < bd) { bd = d; end = i * STEP; } });
+    const gates = [.17, .34, .5, .66, .82].map(f => { const i = Math.round(f * end / STEP); return { s: i * STEP, x: S[i].x, z: S[i].z }; });
+    return T = { S, end, tail: (S.length - 1) * STEP, len: end - GRID, gates, pts: S.map(q => [q.x, q.z]) };
+  }
+  const smp = s => T.S[clamp(Math.round(s / STEP), 0, T.S.length - 1)];
+  const spot = (s, o) => { const i = clamp(Math.floor(s / STEP), 0, T.S.length - 2), f = clamp(s / STEP - i, 0, 1), a = T.S[i], b = T.S[i + 1]; return [a.x + (b.x - a.x) * f + a.tz * o, a.z + (b.z - a.z) * f - a.tx * o]; };   // o: metres to the left
+  function locate(x, z, from, to) { let b = 0, bd = 1e9; for (let i = clamp(Math.floor(from / STEP), 0, T.S.length - 1), e = clamp(Math.ceil(to / STEP), 0, T.S.length - 1); i <= e; i++) { const q = T.S[i], d = (x - q.x) ** 2 + (z - q.z) ** 2; if (d < bd) { bd = d; b = i; } } const q = T.S[b]; return { s: b * STEP + (x - q.x) * q.tx + (z - q.z) * q.tz, o: (x - q.x) * q.tz - (z - q.z) * q.tx, d: Math.sqrt(bd) }; }
+  const limit = (q, k) => Math.min(q.top * Math.min(1.08, k), Math.sqrt(8.2 * k * k / Math.max(q.k, 2e-3)));
+  // his lap when nobody is in the way, as a time for every sample: used in a race with friends, so that everybody sees him in the same place
+  function clock() { if (T.at) return T.at; const v = T.S.map(q => limit(q, .97)); for (let i = v.length - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * 6.5 * STEP)); let u = 0, t = 0; return T.at = T.S.map((q, i) => { if (i * STEP <= GRID + 8) return 0; u = Math.min(v[i], Math.sqrt(u * u + 2 * 5.5 * STEP)); t += STEP / Math.max(u, 1); return t; }); }
+
+  // ---- the pelican and his bike
+  function build() {
+    Q.build(); const m = makePelican(); G.scene.add(m.bike, m.bird, m.board); m.board.position.set(HOME.x - 2.1, groundH(HOME.x - 2.1, HOME.z - .3) + .1, HOME.z - .3); m.board.rotation.y = Math.atan2(HOME.x - 2.1 - HOME.face[0], HOME.z - HOME.face[1]);
+    B = { m, s: newState('sti', BIKE.x, BIKE.z, BIKE.th), g: m.bike, kind: 'bike', rival: true, id: 'pelican', mode: 'home', at: 0, o: 0, v: 0, roll: 0, wob: 0, slow: 0, t: 0, home: 0, turn: 0 }; park();
+    if (G.places) G.places.push(['The pelican', [HOME.x, HOME.z]]);
+    const p = document.createElement('section'), el = (t, id, x) => { const e = document.createElement(t); if (id) e.id = id; if (x) e.textContent = x; return e; }, d = el('div'); p.id = 'pelP'; p.className = 'panel'; p.hidden = true; d.append(el('h2', '', 'The pelican'), el('p', 'pelSay'), el('p', 'pelDeal'), el('p', 'pelRec'), el('button', 'pelGo', 'Race him'), el('button', 'pelNo', 'Not now')); p.append(d); document.body.append(p); panel = p;
+    p.querySelector('#pelGo').onclick = () => { G.closeP(); if (G.friends?.()) G.raceFriends('pelican'); else start(); }; p.querySelector('#pelNo').onclick = () => G.closeP();
+  }
+  const floor = (x, z) => { const r = nearRoad(x, z, 9); return groundH(x, z) + (W.up(x, z, r && r.e.c <= 7 ? r : null) || .1) + (r && r.k < 0 && r.e.c <= 7 ? 0 : .035); };
+  function show(on) { const i = W.rivals.indexOf(B); if (on && i < 0) W.rivals.push(B); if (!on && i >= 0) W.rivals.splice(i, 1); }
+  function park() { B.mode = 'home'; show(false); Object.assign(B.s, { x: BIKE.x, z: BIKE.z, y: floor(BIKE.x, BIKE.z), th: BIKE.th, wx: 0, wz: 0, vx: 0, speed: 0, rpm: 0, load: 0 }); B.v = B.roll = B.wob = 0; B.m.ride(false); B.m.bird.position.set(HOME.x, floor(HOME.x, HOME.z), HOME.z); B.turn = Math.atan2(HOME.x - HOME.face[0], HOME.z - HOME.face[1]); B.m.bird.rotation.y = B.turn; pose(0); }
+  function mount(s, o) { B.mode = 'ride'; B.at = s; B.o = o; B.v = B.roll = B.wob = B.slow = 0; B.home = 0; B.m.ride(true); const q = smp(s); B.s.th = Math.atan2(-q.tx, -q.tz); put(0); show(true); }
+  function put(dt) {                                                       // from the place on the track to the place in the world
+    const s = B.s, [x, z] = spot(B.at, B.o), px = s.x, pz = s.z, q = smp(B.at + 1.5), side = dt ? clamp(((B.o - (B.po ?? B.o)) / dt) / Math.max(4, B.v), -.5, .5) : 0; B.po = B.o; const want = Math.atan2(-q.tx, -q.tz) + side, dth = wrap(want - s.th) * (dt ? Math.min(1, dt * 9) : 1); s.th = wrap(s.th + dth);
+    s.x = x; s.z = z; s.y = dt ? s.y + (floor(x, z) - s.y) * Math.min(1, dt * 18) : floor(x, z); s.speed = s.vx = B.v; s.wx = -Math.sin(s.th) * B.v; s.wz = -Math.cos(s.th) * B.v; if (dt) { const lean = clamp(Math.atan(B.v * dth / dt / 9.81), -.8, .8); B.roll += (lean - B.roll) * Math.min(1, dt * 6); s.steer = clamp(dth / dt / Math.max(3, B.v) * 1.5, -.5, .5); s.spin += B.v / .31 * dt; const f = floor(x - Math.sin(s.th) * .7, z - Math.cos(s.th) * .7), b = floor(x + Math.sin(s.th) * .7, z + Math.cos(s.th) * .7); s.pitch += (Math.atan2(f - b, 1.4) - s.pitch) * Math.min(1, dt * 12); if (hyp(px - x, pz - z) > 6) s.y = floor(x, z); }
+  }
+  function pose(dt) { const s = B.s, riding = B.mode !== 'home'; B.t += dt; B.wob = Math.max(0, B.wob - dt); s.bp += (clamp(-(B.acc || 0) * .006, -.05, .06) - s.bp) * Math.min(1, dt * 6); B.g.position.set(s.x, s.y, s.z); B.g.rotation.set(riding ? s.pitch - s.bp : 0, s.th, riding ? B.roll + Math.sin(B.t * 17) * B.wob * .16 : .13); B.m.pose(dt, { spin: s.spin, steer: riding ? s.steer : .35, night: uni.night.value > .45 && riding, brake: (B.acc || 0) < -2, wob: B.wob, v: B.v, roll: B.roll }); }
+
+  // ---- how he rides: as fast as the next bends allow, round everything that is in the way
+  function ride(dt, me) {
+    const s = B.s, racing = !!R, pull = racing ? clamp((R.s - B.at) / (R.s < B.at ? 500 : 220), -.22, .09) : 0, k = racing ? PACE + pull : .5; let lim = 60;
+    for (let u = 0; u < 16 + B.v * 2.6; u += STEP * 2) lim = Math.min(lim, Math.sqrt(limit(smp(B.at + u), k) ** 2 + 2 * 6.5 * Math.max(0, u - 3)));
+    if (!racing || B.at > T.end) lim = Math.min(lim, Math.sqrt(2 * 3 * Math.max(0, T.tail - B.at - .4)) + .25, B.at > T.end - 10 ? 5 : 60); B.o += clamp(lane(dt, me, l => lim = Math.min(lim, l)) - B.o, -dt * 3, dt * 3);
+    if (me) { const c = locate(me.s.x, me.s.z, B.at - 6, B.at + 8), g = c.s - B.at, o = B.o - c.o; if (c.d < 6 && Math.abs(g) < 4 && Math.abs(o) < 2.1) { const h = Math.max(.6, smp(B.at).w / 2 - .4); B.o = clamp(B.o + (o >= 0 ? 1 : -1) * dt * 5, -h, h); if (g > .3 && Math.abs(o) < 1.7) lim = Math.min(lim, Math.max(2, me.s.speed - 1.5)); } }   // side by side with the player: he gives room, and lets go if he is the one behind
+    if (B.wob > 0) lim = Math.min(lim, B.v * .985 + .5); const a = clamp((lim - B.v) * 5, -8.5, B.v < 12 ? 6.2 : 4.4), v = Math.max(0, B.v + a * dt); B.acc = (v - B.v) / Math.max(dt, .001); B.v = v; B.at += B.v * dt; put(dt);
+    B.slow = B.v < .8 && B.at < T.end ? B.slow + dt : 0; if (B.slow > 4) { B.slow = 0; const p = spot(B.at + 9, 0); if (!traffic.some(t => t.e && hyp(t.x - p[0], t.z - p[1]) < 5)) B.at += 9; }   // stuck behind something: he hops past it
+    if (B.at >= T.tail - .8) park();
+  }
+  function lane(dt, me, cap) {
+    const q = smp(B.at + B.v * .4), s = B.s, near = [], home = B.at > T.end - 70 ? 0 : clamp(q.w / 4, .6, 1.9); if (B.at > T.end - 6) return 0;
+    const see = (x, z, vx, vz, half, wide) => { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz > 8100) return; const c = locate(x, z, B.at - 10, B.at + 95); if (c.d > 9) return; const w = smp(c.s); near.push({ g: c.s - B.at - half - 1.1, o: c.o, v: vx * w.tx + vz * w.tz, w: wide }); };
+    for (const t of traffic) if (t.e) see(t.x, t.z, -Math.sin(t.th) * t.v, -Math.cos(t.th) * t.v, t.k === 'bus' ? 5.6 : 2.2, t.k === 'bus' ? 1.95 : 1.65); if (me) see(me.s.x, me.s.z, me.s.wx, me.s.wz, 2.2, 1.7); for (const r of W.rivals) if (r !== B) see(r.s.x, r.s.z, r.s.wx, r.s.wz, 2.2, 1.7);
+    for (const n of near) if (n.w < 1.7 || n.w > 1.9) { const o = B.o - n.o, long = n.w > 1.9 ? 8.5 : 4; if (n.g > -2 * long + 2 && n.g < .6 && Math.abs(o) < n.w + .15) B.o = clamp(B.o + (o >= 0 ? 1 : -1) * dt * 5, -q.w / 2 - .8, q.w / 2 + .8); }   // beside a car: keep clear of its doors
+    let best = home, cost = 1e9, stop = 60; const E = Math.max(1, q.w / 2 - .5);
+    for (const o of [home, .1, -home, E, -E]) { let c = o === home ? 0 : 1 + Math.abs(o - home) * .4 + (o < 0 && !q.ow ? 2 : 0), m = 60; for (const n of near) { if (Math.abs(n.o - o) > n.w || n.g < -5.4) continue; if (n.g < 0) { c += Math.abs(B.o - n.o) < n.w ? 0 : 40; continue; } const close = B.v - n.v; if (close > .4 && n.g < 5 + close * 2.5) { c += 8 + 20 / (1 + n.g * .15); m = Math.min(m, Math.max(0, n.v) + Math.max(0, n.g - 2) * (n.v < 0 ? .4 : .5)); } } if (Math.abs(o - B.o) > .8) c += .6; if (c < cost) { cost = c; best = o; stop = m; } }
+    cap(stop); return best;
+  }
+  // the player's car against the bike: he wobbles, loses time and complains
+  function bump(me) {
+    const a = me.s, s = B.s; if (Math.abs(a.x - s.x) > 5 || Math.abs(a.z - s.z) > 5 || Math.abs(a.y - s.y) > 2) return; const f = [-Math.sin(a.th), -Math.cos(a.th)], g = [-Math.sin(s.th), -Math.cos(s.th)];
+    for (const u of [-1.2, 0, 1.2]) for (const w of [-.65, 0, .65]) { const dx = a.x + f[0] * u - s.x - g[0] * w, dz = a.z + f[1] * u - s.z - g[1] * w, d = hyp(dx, dz) || .01; if (d >= 1.2) continue; const nx = dx / d, nz = dz / d, p = 1.2 - d; a.x += nx * p * .7; a.z += nz * p * .7; const v = (a.wx - s.wx) * nx + (a.wz - s.wz) * nz;
+      if (v < 0) { a.wx -= nx * v * .5; a.wz -= nz * v * .5; if (v < -1.5) a.hit = Math.max(a.hit, -v / 10); if (B.mode === 'ride') { const q = smp(B.at), along = nx * q.tx + nz * q.tz; B.v = Math.max(0, B.v + clamp(v * along * .5, -6, 4)); B.o = clamp(B.o - (nx * q.tz - nz * q.tx) * Math.min(.8, -v * .12), -q.w / 2, q.w / 2); if (v < -2) { B.wob = Math.max(B.wob, Math.min(1.6, -v * .22)); if (G.now() - squawk > 5) { squawk = G.now(); G.toast(BUMP[talks++ % BUMP.length], 2); G.beep(210, .18); } } } } return; }
+  }
+
+  // ---- talking
+  const free = () => B && B.mode === 'home' && !R && !lap;
+  function talk() {
+    const first = !rec.n, say = first ? HELLO[talks ? 1 : 0] : (rec.last ? WON : LOST)[talks % 2], fr = G.friends?.(); talks++; track(); B.m.greet(); panel.querySelector('#pelSay').textContent = say; panel.querySelector('#pelDeal').textContent = `“${DEAL}”`;
+    panel.querySelector('#pelRec').textContent = `${((T?.len || 0) / 1000).toFixed(1)} km. ${rec.n ? `You won ${rec.won} of ${rec.n}, your best ${fmt(rec.best)}` : 'You have not raced him yet'}`; panel.querySelector('#pelGo').textContent = fr ? 'Race him with friends' : 'Race him'; G.beep(240, .12); G.openP('pelP'); panel.querySelector('#pelGo').focus({ focusVisible: false });
+  }
+  function action(p, foot, inside, room) { if (free() && !inside && p && hyp(p.x - HOME.x, p.z - HOME.z) < (foot ? NEAR : NEARCAR) && (foot || (p.speed || 0) < 2)) return ['Talk to the pelican', talk]; return Q.action(p, foot, inside, room); }
+
+  // ---- the race
+  function start() {
+    if (G.friends?.()) return G.raceFriends('pelican'); if (!track()) return G.toast('No road leads round the harbour'); Q.end(); stop(); G.stopOthers();
+    const S = T.S, i = GRID / STEP; G.placeCar(S[i].x, S[i].z, S[i + 6].x, S[i + 6].z); for (const t of traffic) if (t.e && hyp(t.x - S[i].x, t.z - S[i].z) < 90) spawnTraffic(t, false);
+    R = { cd: 4, t: 0, s: GRID, gate: 0, kind: null, birdT: 0 }; mount(GRID + 1, -1.5); aim(); G.toast('Follow the blue line', 3);
+  }
+  function aim() { const g = T.gates[R.gate], a = Math.max(0, ((R.gate ? T.gates[R.gate - 1].s : 0) - 20) / STEP | 0), b = Math.min(T.end, (g ? g.s : T.end) + 260) / STEP | 0; G.setGuide(g ? 'the next gate' : 'the pelican’s quay', g ? g.x : FINISH.x, g ? g.z : FINISH.z, 7, T.pts.slice(a, b + 1)); if (g) G.mark(g.x, g.z, 6, 16); else G.mark(FINISH.x, FINISH.z, FINISH.r, 16); }
+  function race(dt, me) {
+    const p = me.s, g = T.gates[R.gate], L = locate(p.x, p.z, R.s - 40, Math.min(R.s + 70, (g ? g.s : T.end) + 40)); if (L.d < 25) R.s = L.s;
+    if (g && hyp(p.x - g.x, p.z - g.z) < 17) { R.gate++; R.s = Math.max(R.s, g.s); G.beep(880, .12); aim(); }
+    if (!R.birdT && B.at >= T.end) { R.birdT = R.t; G.toast('The pelican is home. He is ordering already', 3); } if (R.gate >= T.gates.length && hyp(p.x - FINISH.x, p.z - FINISH.z) < FINISH.r + 1) finish();
+  }
+  function finish() {
+    const t = R.t, won = !R.birdT, gap = won ? 0 : t - R.birdT, behind = Math.round(T.end - B.at), first = !rec.best, best = first || t < rec.best, old = rec.best; rec.n++; if (won) rec.won++; rec.last = won ? 1 : 0; if (best) rec.best = t; G.store(); R = null; G.clearGuide(); count(''); G.beep(won ? 1320 : 880, .5);
+    const say = won ? rec.won === 1 ? '“Beaten by something without wings. Fine. The first sardine is yours, the second one is mine.”' : '“Again? I’m getting a bigger bike. Or a smaller fish crate.”' : gap < 4 ? '“That was close. I could hear your engine, and I didn’t like it.”' : '“You took your time. I ate your half of the fish.”';
+    G.result({ title: won ? 'You beat the pelican' : 'The pelican wins', say, rows: [['Time', fmt(t) + (best ? first ? ', your first' : ', a new best' : `, best ${fmt(old)}`)], won ? ['He was behind by', `${behind} m`] : ['Behind the pelican', `${gap.toFixed(1)} s`], ['Won so far', `${rec.won} of ${rec.n}`]], stars: [['Made it round', 1], ['Within 4 seconds of him', won || gap < 4 ? 1 : 0], ['Beat the pelican', won ? 1 : 0]], again: start });
+  }
+  const count = x => { const e = document.getElementById('count'); if (e) e.textContent = x; };
+  function stop(msg) { if (!R) return; R = null; count(''); G.clearGuide(); park(); if (msg) G.toast(msg, 4); }
+  function reset() { if (!R) return Q.reset(); if (R.cd > 1) return true; const w = smp(R.s), [x, z] = spot(R.s, clamp(w.w / 4, .6, 1.9)); R.to = [x, z, Math.atan2(-w.tx, -w.tz)]; return true; }
+
+  // in a race with friends he rides by the clock of the race
+  function withFriends(dt, h) {
+    if (!lap) { if (!track()) return; lap = { h, off: 0, done: false }; clock(); const g = Object.values(h.c.grids || {}); mount(Math.max(GRID, ...g) + 8, 0); lap.s0 = B.at; } const A = T.at, t = h.cd > 0 ? 0 : h.t; let a = 0, b = A.length - 1; while (b - a > 1) { const m = a + b >> 1; if (A[m] <= t) a = m; else b = m; }
+    const s = Math.max(lap.s0, (a + clamp((t - A[a]) / Math.max(.001, A[b] - A[a]), 0, 1)) * STEP), v = dt ? (s - B.at) / dt : 0; B.acc = (v - B.v) / Math.max(dt, .001); B.v += (clamp(v, 0, 40) - B.v) * Math.min(1, dt * 12); B.at = s; if (t > 0) B.o += clamp(lane(dt, null, () => { }) - B.o, -dt * 3, dt * 3); put(dt); if (!lap.done && s >= T.end) { lap.done = true; G.toast(`The pelican is home in ${fmt(t)}`, 3); }
+  }
+
+  function update(dt, me, foot, inside) {
+    Q.update(dt, me, foot, inside); if (!B) return;
+    const h = G.chal?.(); if (h?.c.id === 'pelican') { if (R) stop(); if (!lap || lap.h !== h) { lap = null; withFriends(dt, h); } else withFriends(dt, h); } else if (lap) { lap = null; if (B.at < T.end) park(); }
+    if (R) {
+      if (!me) stop('Race cancelled: you left the car'); else if (!R.kind) { R.kind = me.kind; const [x, z] = spot(GRID, 1.5), q = smp(GRID); Object.assign(me.s, newState(me.kind, x, z, Math.atan2(-q.tx, -q.tz))); } else if (R.kind !== me.kind) stop('Race cancelled: you changed cars');
+      if (R && R.to) { Object.assign(me.s, newState(me.kind, ...R.to)); R.to = null; }
+      if (R && R.cd > 0) { const o = Math.ceil(R.cd - 1); R.cd -= dt; const n = Math.ceil(R.cd - 1); if (n !== o && n < 4) G.beep(n > 0 ? 520 : 1040, n > 0 ? .15 : .45); count(n > 3 || R.cd <= 0 ? '' : n > 0 ? n : 'Go'); } if (R && R.cd <= 1) R.t += dt;
+    }
+    const p = me ? me.s : foot || { x: 1e6, z: 1e6 }, far = hyp(p.x - B.s.x, p.z - B.s.z);
+    if (B.mode === 'ride' && !lap) { if (!R && far > 250) park(); else if (!R || R.cd <= 1) ride(dt, me); } if (B.mode === 'ride') show(true);
+    if (me && far < 9) bump(me); if (R) race(dt, me);
+    const c = G.cam.position, d = hyp(c.x - B.s.x, c.z - B.s.z), seen = d < 420 && !inside; B.g.visible = seen; B.m.board.visible = !inside && hyp(c.x - HOME.x, c.z - HOME.z) < 300; B.m.bird.visible = seen || B.mode === 'home' && B.m.board.visible;
+    B.s.rpm = B.mode === 'home' ? 0 : R?.cd > 1 || h && h.cd > 1 && lap ? 1500 + 2200 * Math.max(0, Math.sin(B.t * 5)) : 2400 + (B.v * 420) % 5200; B.s.load = (B.acc || 0) > .5 ? 1 : .15; if (seen) {
+      if (B.mode === 'home') { const near = hyp(p.x - HOME.x, p.z - HOME.z) < 14, a = near ? wrap(Math.atan2(HOME.x - p.x, HOME.z - p.z) - B.turn) : 0; B.m.look(clamp(a, -1.5, 1.5), near); const body = Math.abs(a) > 1.2 ? Math.sign(a) * dt * .8 : 0; B.turn = wrap(B.turn + body); B.m.bird.rotation.y = B.turn; } pose(dt); }
+    G.hear?.();
+  }
+  // what the sound needs to know about his engine
+  function heard() { if (!B || B.mode === 'home' || G.paused?.()) return []; const c = G.cam.position, e = G.cam.matrixWorld.elements, dx = B.s.x - c.x, dz = B.s.z - c.z, d = hyp(dx, dz) || 1; if (d > 110) return []; return [{ id: 'pelican', kind: 'bike', d, rpm: B.s.rpm, load: B.s.load, pan: (dx * e[0] + dz * e[2]) / d, away: (B.s.wx * dx + B.s.wz * dz) / d, skid: 0, horn: false }]; }
+  function hud(left) {
+    if (!R) return Q.hud(left); if (R.cd > 1) return ['Get ready', 'First one back to the restaurant wins']; const m = Math.max(0, T.end - R.s), gap = Math.round(R.s - B.at), who = R.birdT ? 'He is home already' : Math.abs(gap) < 6 ? 'Side by side' : gap > 0 ? `You lead by ${gap} m` : `He leads by ${-gap} m`;
+    return [fmt(R.t), `${who}, ${m > 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`} to go`];
+  }
+  const row = () => { track(); return [TITLE, 'The pelican at the harbour takes his motorbike, you take your car. One lap through the town and home along the seafront to his restaurant.', `${((T?.len || 0) / 1000).toFixed(1)} km. ${rec.n ? `Your best ${fmt(rec.best)}, won ${rec.won} of ${rec.n}` : 'Not finished yet'}`, start]; };
+  return Object.create(Q, Object.getOwnPropertyDescriptors({ build, update, hud, reset, action, heard, talk, rows: () => G.friends?.() ? Q.rows() : [...Q.rows(), row()], end(msg) { if (R) stop(msg === 'Quest cancelled' ? 'Race cancelled' : msg); else Q.end(msg); }, start(d, place) { return d === 'pelican' ? start() : Q.start(d, place); }, get on() { return R || Q.on; }, get hold() { return !!R && R.cd > 1 || Q.hold; }, get pelican() { return { B, T: track(), R, lap, spot, smp, locate, HOME, FINISH }; } }));
+}
