@@ -56,6 +56,8 @@ gl_FragColor = vec4( min(outgoingLight,vec3(60.)), diffuseColor.a );
 gStick=1.;
 #endif
 gPart=vec4(gDirect,gStick,0.,diffuseColor.a);`;
+// other shaders that draw into the picture have to fill the second output too
+THREE.ShaderMaterial.prototype.onBeforeCompile = s => { if (s.fragmentShader.includes('gPart')) return; const i = s.fragmentShader.lastIndexOf('}'); s.fragmentShader = 'layout(location = 1) out vec4 gPart;\n' + s.fragmentShader.slice(0, i).replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){gPart=vec4(1.,0.,0.,1.);') + '\ngPart=vec4(1.,0.,0.,gl_FragColor.a);' + s.fragmentShader.slice(i); };
 // ---- one sun with three shadow maps: sharp by the car, wide for the street, very wide for the town
 { const s = C.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )'); if (a < 0 || b < a) throw new Error('gfx: lights');
   C.lights_fragment_begin = s.slice(0, a) + `#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )

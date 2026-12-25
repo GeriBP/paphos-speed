@@ -14,13 +14,14 @@ import { mix } from './mixer.js';
 import { SPECS, newState, shiftGear, step, surface } from './physics.js';
 import * as snd from './sound.js';
 import { draft } from './draft.js';
+import * as drift from './drift.js';
 import { Post } from './post.js';
 import { mirrors } from './mirror.js';
 import { buildHills } from './hills.js';
 import { loadTextures } from './tex.js';
 import { L as PLANTS, loadLeaves } from './trees.js';
 import { speedAmount, speedfx } from './speedfx.js';
-import { makeQuests } from './pelican.js';
+import { makeQuests } from './pablo.js';
 import { VIA } from './pelican.js';
 import { makeMulti } from './multi.js';
 import { makeBall } from './ball.js';
@@ -36,7 +37,7 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } c
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.CustomToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .4, 6500); scene.fog = new THREE.Fog(0xbfd6e4, 500, 3600);
-const probe = new THREE.LightProbe(), suns = new Sun(scene); scene.add(probe);
+const probe = new THREE.LightProbe(), suns = new Sun(scene); scene.add(probe); const skyLight = { color: new THREE.Color(), intensity: Math.PI };
 const sky = dome(); scene.add(sky);
 const pm = new THREE.PMREMGenerator(renderer); let env = null;
 const TIMES = ['day', 'sunset', 'night']; let exposure = 1;
@@ -49,7 +50,7 @@ function bakeEnv(k) {                                                     // wha
 }
 function setTime(k) {
   if (!TIMES.includes(k)) k = 'day'; useSky.k = save.time = k; const t = { n: skyOf(k).night }; exposure = skyOf(k).ex; renderer.toneMappingExposure = exposure; uni.night.value = t.n;
-  const ready = useSky(k, probe); suns.color(GU.gSun.value, GU.gSunC.value); facSky.sun.value.copy(GU.gSun.value); bakeEnv(k); ready.then(ok => ok && bakeEnv(k)); if (W.lampMap) W.lampMap.x = 1e9;
+  const ready = useSky(k, probe); { const q = probe.sh.coefficients[0]; skyLight.color.setRGB(q.x * .282, q.y * .282, q.z * .282, THREE.LinearSRGBColorSpace); } suns.color(GU.gSun.value, GU.gSunC.value); facSky.sun.value.copy(GU.gSun.value); bakeEnv(k); ready.then(ok => ok && bakeEnv(k)); if (W.lampMap) W.lampMap.x = 1e9;
   const on = t.n > .3; if (W.glow) { W.glow.opacity = t.n * .5; W.glowN.forEach(n => n.m.visible = on); W.beam.visible = on; signs.pool.forEach(m => m.material.emissiveIntensity = t.n * .75); W.txMat.emissiveIntensity = t.n * .85; traffic.forEach(q => q.lights.visible = on); } lights = on; store(); return ready;
 }
 let far = 2600, auto = 1, post = null, noPost = false;
@@ -337,10 +338,14 @@ function camera(dt) {
   if (me && !bird && mode === 'play' && !calm) fov += (me.s.tow || 0) * 5;
   const walk = foot && !(foot.ride && seat), near = !bird && !walk && mode === 'play' && camMode ? .06 : bird ? 3 : walk ? .15 : .4; if (Math.abs(cam.fov - fov) > .05 || cam.near !== near) { cam.fov = lerp(cam.fov, fov, bird || walk || mode === 'title' ? 1 : .2); cam.near = near; cam.updateProjectionMatrix(); }
 }
-// smoke and dust
-const SM = 90, smG = new THREE.BufferGeometry(), smP = new Float32Array(SM * 3), smA = new Float32Array(SM * 2), smV = []; for (let i = 0; i < SM; i++) smV.push({ l: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, d: 0 }); smG.setAttribute('position', new THREE.BufferAttribute(smP, 3)); smG.setAttribute('a', new THREE.BufferAttribute(smA, 2));
-const smoke = new THREE.Points(smG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { h: { value: 800 }, night: uni.night }, vertexShader: 'attribute vec2 a;varying vec2 v;uniform float h;void main(){v=a;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(220.,(1.+(1.-a.x)*3.)*h*.55/-p.z);}', fragmentShader: 'varying vec2 v;layout(location=1) out vec4 gPart;uniform float night;void main(){float d=length(gl_PointCoord-.5);float k=smoothstep(.5,.0,d)*v.x*.34;if(k<.01)discard;gl_FragColor=vec4(mix(vec3(.86),vec3(.74,.62,.44),v.y)*(1.-night*.75),k);gPart=vec4(1.,0.,0.,k);}' })); smoke.frustumCulled = false; scene.add(smoke); let smI = 0, smT = 0;
-function updSmoke(dt) { if (me) { const s = me.s, dust = !s.onRoad && s.speed > 5; smT += dt; if ((s.skid > .3 || dust) && smT > .025) { smT = 0; for (const k of [-.7, .7]) { const p = smV[smI++ % SM], c = Math.cos(s.th), n = Math.sin(s.th); Object.assign(p, { l: 1, x: s.x + n * 1.3 + c * k, z: s.z + c * 1.3 - n * k, y: s.y + .25, vx: s.wx * .25, vz: s.wz * .25, d: s.onRoad ? 0 : 1 }); } } } smV.forEach((p, i) => { if (p.l > 0) { p.l -= dt * 1.1; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * .9; } smP[i * 3] = p.x; smP[i * 3 + 1] = p.y; smP[i * 3 + 2] = p.z; smA[i * 2] = Math.max(0, p.l); smA[i * 2 + 1] = p.d; }); smG.attributes.position.needsUpdate = smG.attributes.a.needsUpdate = true; smoke.material.uniforms.h.value = view.height; }
+// what flies off the tyres (drift.js): your car, friends and race rivals
+drift.init(scene, suns.l[0], skyLight, W.phone);
+function updSmoke(dt) {
+  const L = W.rivals.filter(c => c.s).map((c, i) => ({ id: 'r' + i, kind: c.kind, s: c.s, skid: c.s.skid || 0, colour: c.color }));
+  if (me) L.push({ id: 'me', kind: me.kind, s: me.s, skid: me.s.skid, load: me.s.load, colour: me.model ? ride(me.kind).mats?.paint?.color.getHex() : null });
+  if (multi?.on) for (const [id, p] of multi.remotes) { const o = p.st, v = o && !p.foot && !p.ride && multi.awake(id) && p.cars.get(o.i); if (v) L.push({ id, kind: o.kind, s: v.s, skid: o.skid, load: o.load, colour: v.near?.paint?.color.getHex() ?? o.color }); }
+  drift.update(dt, L, cam, W.quality);
+}
 antilag.init(scene, v => snd.bang(v)); let farCars = [];
 // one beam per headlamp: how far each lamp sits from the middle of the car, and its height
 const LAMP = { sti: [.59, .63], cayman: [.59, .67], s2000: [.58, .57], mx5: [.52, .7], colt: [.53, .68], prado: [.59, .93], note: [.52, .76], evo: [.45, .61] };
@@ -351,7 +356,7 @@ let last = 0, fT = 0, fN = 0; const H = 1 / 120;
 function tick(dt) {
   now += dt; uni.time.value = now; save.secs += dt; readPad();
   draft(dt, me, scene, calm, traffic, W.rivals, multi.cars());
-  if (me) { const s = me.s; readInput(dt); surface(s); { const n = Math.max(1, Math.ceil(dt / H)); for (let i = 0; i < n; i++) step(s, inp, dt / n); } collideCars(); if (s.wet) { snd.thump(1); if (s.speed > 2) toast('Into the sea. Back to the road you go'); respawn(); } if (s.edge) { s.edge = false; toast('This is the edge of the map'); } if (s.hit > .25 && !s.hw) { snd.thump(s.hit); s.hw = 1; } if (s.hit < .1) s.hw = 0; if (s.bov) { if (!antilag.PIPE[s.kind]) snd.bov(s.bov); s.bov = 0; } save.km += s.speed * dt / 1000; save.top = Math.max(save.top, s.speed * 3.6); snd.engine(s.rpm, s.load, SPECS[s.kind].turbo * s.boost, s.skid, s.speed, true, { kind: s.kind, red: SPECS[s.kind].red, inside: camMode === 1 && !bird, tow: s.tow }); if (me.model) { const w = me.wheel || 0; me.wheel = w + clamp(s.steer * 6 - w, -dt * 12, dt * 12); me.model.driver.update(dt, me.wheel, s, camMode === 1 && !bird && mode === 'play'); } poseCar(me); if (chal) updChal(dt); }
+  if (me) { const s = me.s; readInput(dt); surface(s); { const n = Math.max(1, Math.ceil(dt / H)); for (let i = 0; i < n; i++) step(s, inp, dt / n); } collideCars(); if (s.wet) { snd.thump(1); if (s.speed > 2) toast('Into the sea. Back to the road you go'); respawn(); } if (s.edge) { s.edge = false; toast('This is the edge of the map'); } if (s.hit > .25 && !s.hw) { snd.thump(s.hit); s.hw = 1; } if (s.hit < .1) s.hw = 0; if (s.bov) { if (!antilag.PIPE[s.kind]) snd.bov(s.bov); s.bov = 0; } if (s.pops) { snd.limiter(); s.pops = 0; } save.km += s.speed * dt / 1000; save.top = Math.max(save.top, s.speed * 3.6); snd.engine(s.rpm, s.load, SPECS[s.kind].turbo * s.boost, s.skid, s.speed, true, { kind: s.kind, red: SPECS[s.kind].red, inside: camMode === 1 && !bird, tow: s.tow, lim: s.lim }); if (me.model) { const w = me.wheel || 0; me.wheel = w + clamp(s.steer * 6 - w, -dt * 12, dt * 12); me.model.driver.update(dt, me.wheel, s, camMode === 1 && !bird && mode === 'play'); } poseCar(me); if (chal) updChal(dt); }
   if (antilag.update(dt, [...(me ? [{ id: 'me', kind: me.kind, s: me.s, rpm: me.s.rpm, load: me.s.load, red: SPECS[me.kind].red, shift: me.s.shift > 0, d: 0 }] : []), ...(multi?.on ? farCars : [])]) && me) me.s.boost = Math.max(me.s.boost, .95);
   if (me); else if (!foot.ride) { updFoot(dt); snd.engine(800, 0, 0, 0, 0, false); }
   if (multi.on && openP) for (const k in keys) keys[k] = false; multi.update(dt); if (foot?.ride) updRide(); updTraffic(dt); updPeople(dt); ball.update(dt); if (job) job.left -= dt; quest.update(dt, me, foot, inside); if (inside) venue.room.live?.update(now); if (guide && !chal && !quest.on) { const l = Math.hypot(P().x - guide.x, P().z - guide.z); if (!job && l < 14) { toast(`You have arrived: ${guide.name}`); clearGuide(); snd.beep(990, .25); } } updSmoke(dt);
@@ -383,11 +388,11 @@ async function boot() {
   if (!RIDES[save.car]) save.car = 'sti'; colours(save.paint ||= {}); hero = person(901, HERO); hero.visible = false; scene.add(hero);
   buildShop(); quest = makeQuests({ friends: () => !!(multi?.friends ?? multi?.on), cam, places: PLACES, chal: () => chal, paused: () => paused, openP: openPanel, closeP, raceFriends: id => multi.startRace(CH.findIndex(c => c.id === id)), hear: () => { if (!multi?.on) snd.others(quest.heard(), 1); }, scene, save, store, toast, beep: snd.beep, setGuide: (n, x, z, cls, pts) => setGuide(n[0].toUpperCase() + n.slice(1), x, z, pts, cls), clearGuide, mark, enter, desk: k => { const R = ROOMS[k]; return [R.x + R.desk[0], R.y + R.desk[1], R.z + R.desk[2]]; }, atCounter: p => venue.room.atCounter(p), hero: () => hero, dimMark: p => { pillar.material.uniforms.k.value = p ? .75 * clamp((Math.hypot(p.x - pillar.position.x, p.z - pillar.position.z) - 4) / 14, 0, 1) : .75; }, now: () => now, touch: () => document.body.classList.contains('touch'), placeCar: questCar, stopOthers: () => { if (chal) endChal(); job = null; if (bird) toggleBird(); }, result: showResult }); quest.build(); mapPaths(); bakeMini(); const kept = window.claude?.hot?.data, a = kept?.x !== undefined ? kept : placeOnRoad(-690, 1080, -400, 1100); me = addCar(save.car, a.x, a.z, a.th); showCars(); poseCar(me); W.quality = W.phone ? .7 : 1;
   multi = makeMulti({ colour: () => paintHex(save.car), scene, cam, save, store, toast, fmt, CH, chRoute, inp, beep: snd.beep, owns: k => Object.hasOwn(RIDES, k), model: k => Object.hasOwn(RIDES, k) ? ride(k) : null, me: () => me, foot: () => foot, inside: () => inside, cars: () => cars, pos: () => inside ? venue : P(), lights: () => lights, night: () => uni.night.value, chal: () => chal, endChal, openP: () => openP, openPanel, closeP, startRace: startChal, ball: () => ball?.pack() || null, horn: () => !!keys.KeyH, sounds: (L, n = 3) => { farCars = L.filter(q => q.s && SPECS[q.kind]).map(q => ({ ...q, red: SPECS[q.kind].red })); snd.others([...L, ...quest.heard()], n + 1); }, prepare: snd.prepare, inCab: () => camMode === 1 && !bird && mode === 'play', back: d => { const s = me.s, p = placeOnRoad(s.x + Math.sin(s.th) * d, s.z + Math.cos(s.th) * d, s.x, s.z); Object.assign(s, newState(s.kind, p.x, p.z, p.th)); camSnap = true; }, flow });
-  ball = makeBall({ scene, me: () => me, foot: () => foot, cars: () => cars, multi: () => multi, inside: () => inside, pos: P, night: () => uni.night.value, toast, beep: snd.beep, bonk: snd.bonk });
+  ball = makeBall({ scene, me: () => me, foot: () => foot, cars: () => cars, multi: () => multi, inside: () => inside, pos: P, night: () => uni.night.value, beep: snd.beep, bonk: snd.bonk });
   buildLife(scene, { multi: () => multi.on ? multi : null, pos: P, me: () => me, foot: () => foot?.ride ? null : foot, inside: () => inside, cars: () => multi.on ? [...cars, ...multi.cars()] : cars, night: () => uni.night.value, cam: () => { const d = cam.getWorldDirection(v3); return { x: cam.position.x, z: cam.position.z, fx: d.x, fz: d.z }; } }); makeTraffic(flow()); makePeople(crowd()); for (const t of traffic) spawnTraffic(t, true); for (const p of people) spawnPerson(p, true); setTime(save.time); setQuality(); updateNear(me.s.x, me.s.z, true); resize(); window.claude?.hot?.snapshot?.(() => ({ x: (me || cars[0]).s.x, z: (me || cars[0]).s.z, th: (me || cars[0]).s.th }));
   bar.style.width = '100%'; $('load').hidden = true; $('start').disabled = false; $('start').textContent = 'Drive'; $('start').focus({ focusVisible: false }); requestAnimationFrame(frame); setTimeout(() => snd.prepare(save.car), 300);
 }
 $('start').onclick = () => { if (mode !== 'title') return; mode = 'play'; $('title').hidden = true; $('hud').hidden = false; if (isTouch) document.body.classList.add('touch'); syncTouch(); snd.startAudio(save.vol); camSnap = true; $('start').blur(); setTimeout(() => $('keys').style.opacity = 0, 14000); setInterval(store, 15000); };
 boot().catch(e => { console.error(e); $('start').textContent = 'The game could not load'; $('loadMsg').textContent = /WebGL/i.test(e.message) ? 'This browser has 3D graphics (WebGL) turned off.' : `Reload the page to try again. (${e.message})`; });
-export const game = { gridPlace, W, scene, cam, renderer, cars, traffic, people, look, keys, inp, tick, render, hud, jump, press, startChal, CH, chRoute, setTime, setGuide, clearGuide, useAction, camera, save, lifeStats, get signs() { return signs; }, get me() { return me; }, get foot() { return foot; }, get chal() { return chal; }, get job() { return job; }, get shop() { return shop; }, get quest() { return quest; }, get openP() { return openP; }, get camMode() { return camMode; }, get driver() { return cars.find(c => c.own)?.model.driver; }, setRide, closeP, get guide() { return guide; }, get multi() { return multi; }, get ball() { return ball; }, get inside() { return inside; }, get seat() { return foot?.ride ? seat : null; }, snd, stop() { window.requestAnimationFrame = () => 0; } };
+export const game = { gridPlace, W, scene, cam, renderer, cars, traffic, people, look, keys, inp, tick, render, hud, jump, press, startChal, CH, chRoute, setTime, setGuide, clearGuide, useAction, camera, save, lifeStats, get signs() { return signs; }, get me() { return me; }, get foot() { return foot; }, get chal() { return chal; }, get job() { return job; }, get shop() { return shop; }, get quest() { return quest; }, get openP() { return openP; }, get camMode() { return camMode; }, get driver() { return cars.find(c => c.own)?.model.driver; }, setRide, closeP, get guide() { return guide; }, get multi() { return multi; }, get ball() { return ball; }, drift, get inside() { return inside; }, get seat() { return foot?.ride ? seat : null; }, snd, stop() { window.requestAnimationFrame = () => 0; } };
 if (location.hostname === 'localhost') window.game = game;
