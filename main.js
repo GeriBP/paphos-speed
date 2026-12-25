@@ -124,7 +124,7 @@ function updFoot(dt) {
   const ox = f.x, oz = f.z, d = f.dir ?? f.th; f.x -= Math.sin(d) * f.v * dt; f.z -= Math.cos(d) * f.v * dt;
   if (inside) { const R = venue.room; f.x = clamp(f.x, R.x + R.x0, R.x + R.x1); f.z = clamp(f.z, R.z + R.z0, R.z + R.z1); f.y = R.y; for (const [a, b, c, d] of R.blocks) { const x = f.x - R.x, z = f.z - R.z, q = [x - a + .3, c + .3 - x, z - b + .3, d + .3 - z], m = Math.min(...q); if (m > 0) { const i = q.indexOf(m); if (i < 2) f.x += i ? m : -m; else f.z += i === 3 ? m : -m; } } }
   else { for (let i = 0; i < 2; i++) { const h = hitWalls(f.x, f.z, .38, f.y); if (h) { f.x += h.nx * h.push; f.z += h.nz * h.push; } } if (!isLand(f.x, f.z) || !W.inMap(f.x, f.z)) { f.x = ox; f.z = oz; } const g = floorH(f.x, f.z, f.y) + W.up(f.x, f.z); f.vy -= 14 * dt; f.y += f.vy * dt; if (f.y <= g || (f.vy <= 0 && f.y < g + .3)) { f.y = g; f.vy = 0; if (keys.Space) f.vy = 4.6; } }
-  f.ph += f.v * dt * 3.1; hero.position.set(f.x, f.y, f.z); hero.rotation.y = f.th; hero.userData.walk(f.ph, clamp(f.v * .22, 0, 1)); hero.visible = save.foot !== '1' || !!bird;
+  hero.position.set(f.x, f.y, f.z); hero.rotation.y = f.th; if (f.v < .08 && !f.vy) hero.userData.idle(now); else hero.userData.move(dt, f.v, f.y > floorH(f.x, f.z, f.y) + W.up(f.x, f.z) + .08 && !inside); hero.visible = save.foot !== '1' || !!bird;
 }
 
 // ---------- the harbour bakery: a real door, an interior and deliveries

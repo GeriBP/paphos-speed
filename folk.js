@@ -161,8 +161,38 @@ export function person(seed, L0) {                                            //
     const run = Math.max(0, a - .55); for (const k of [0, 1]) { const f = p + k * Math.PI, s = Math.sin(f), sw = Math.max(0, Math.cos(f + .45)), th = s * a * .82 + run * .25, kn = -(a * .16 + sw ** 1.4 * a * 1.75); R(THIGH + k).x = th; R(SHIN + k).x = kn; R(FOOT + k).x = Math.max(-.5, Math.min(.5, -(th + kn) * .75 - Math.max(0, -s) * a * .3)); R(ARM + k).x = -s * a * .72; R(ARM + k).z = (k ? 1 : -1) * (.03 + run * .12); R(FORE + k).x = a * .42 + run * 2.4 + Math.max(0, -s) * a * .3; }
     B[0].position.y = y0 - Math.sin(p) ** 2 * a * .055; R(HIP).y = Math.sin(p) * a * .13; R(HIP).x = -run * .22; R(SPINE).y = -Math.sin(p) * a * .24; R(SPINE).z = 0; R(HEAD).y = Math.sin(p) * a * .11; R(HEAD).x = 0;
   };
-  g.userData.idle = (t, look = 0) => { for (const k of [0, 1]) { const s = k ? 1 : -1; R(THIGH + k).x = 0; R(THIGH + k).z = 0; R(SHIN + k).x = -.04; R(FOOT + k).x = .04; R(ARM + k).x = .03 * Math.sin(t * .9 + k); R(ARM + k).z = s * .05; R(FORE + k).x = .18; } B[0].position.y = y0; R(HIP).set(0, 0, .015 * Math.sin(t * .5)); R(SPINE).set(.012 * Math.sin(t * 1.4), 0, -.02 * Math.sin(t * .5)); R(HEAD).set(.02 * Math.sin(t * .7), look, 0); };
+  const go = gait(R, B, J); let from = null, t0 = 0;                       // from: the pose at the moment of stopping, which melts into standing
+  g.userData.move = (dt, v, air) => { go(dt, v, air); from = 1; };
+  g.userData.idle = (t, look = 0) => { if (from === 1) { go(0, 0); from = B.map(b => [b.rotation.x, b.rotation.y, b.rotation.z, b.position.y]); t0 = t; } stand(t, look); if (from) { const w = 1 - step(0, .25, t - t0); if (w > 0 && t >= t0) B.forEach((b, i) => { const q = from[i], o = b.rotation; o.set(mix(o.x, q[0], w), mix(o.y, q[1], w), mix(o.z, q[2], w)); if (!i) b.position.y = mix(b.position.y, q[3], w); }); else from = null; } };
+  const stand = (t, look) => { for (const k of [0, 1]) { const s = k ? 1 : -1; R(THIGH + k).set(0, 0, 0); R(SHIN + k).x = -.04; R(FOOT + k).x = .04; R(ARM + k).x = .03 * Math.sin(t * .9 + k); R(ARM + k).z = s * .05; R(FORE + k).set(.18, 0, 0); R(ARM + k).y = 0; } B[0].position.y = y0; R(HIP).set(0, 0, .015 * Math.sin(t * .5)); R(SPINE).set(.012 * Math.sin(t * 1.4), 0, -.02 * Math.sin(t * .5)); R(HEAD).set(.02 * Math.sin(t * .7), look, 0); };
   g.userData.idle(0); g.userData.bones = B; g.userData.joints = J; return g;
+}
+// The player's walk and run: every foot follows a path (planted and carried back under the body, then swung forward) and the leg is bent to reach it,
+// so the feet stay put on the ground. move(dt, speed, air) keeps its own phase; walking turns into running between 2.6 and 4.8 m/s.
+const spline = (K, w) => { let i = 0; while (i < K.length - 2 && w > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], h = b[0] - a[0], t = (w - a[0]) / h, m = (j, c) => { const q = K[j], p = K[Math.max(0, j - 1)], n = K[Math.min(K.length - 1, j + 1)]; return q.m?.[c - 1] ?? (n[c] - p[c]) / (n[0] - p[0]); }, t2 = t * t, t3 = t2 * t; return [1, 2, 3].map(c => (2 * t3 - 3 * t2 + 1) * a[c] + (t3 - 2 * t2 + t) * h * m(i, c) + (3 * t2 - 2 * t3) * b[c] + (t3 - t2) * h * m(i + 1, c)); };
+function gait(R, B, J) {
+  const TH = Math.hypot(J[THIGH][1] - J[SHIN][1], J[THIGH][2] - J[SHIN][2]), SH = Math.hypot(J[SHIN][1] - J[FOOT][1], J[SHIN][2] - J[FOOT][2]), Y = J[FOOT][1], hipY = J[THIGH][1], y0 = J[0][1]; let u0 = 0, flight = 0, kS = 0, rS = 0;
+  const lay = p => p < 0 ? [-.12 * Math.cos(p) - Y * Math.sin(p) + .12, Y * Math.cos(p) - .12 * Math.sin(p)] : [.05 * Math.cos(p) - Y * Math.sin(p) - .05, Y * Math.cos(p) + .05 * Math.sin(p)];      // where the ankle is when the foot rolls over its ball or its heel
+  return (dt, v, air = false) => {                                        // v 0 or less: standing, so the next step starts small
+    if (v <= 0) { kS = rS = 0; return; }
+    const r = rS += (step(2.6, 4.8, v) - rS) * Math.min(1, dt * 10), k = kS += (Math.min(1, v / 1.1) - kS) * Math.min(1, dt * 9), stride = (1.2 + .05 * v + .048 * v * v) * Math.max(.35, k), D = Math.min(.66, .82 * k / stride + (k < 1 ? .3 * (1 - k) : 0)), Ls = stride * D, front = mix(.4, .34, r) * k, on = mix(.26, .1, r) * k, off = -mix(.75, .95, r) * k;
+    flight += ((air ? 1 : 0) - flight) * Math.min(1, dt * 10); u0 = (u0 + v * dt / stride * (1 - flight * .8)) % 1; const lean = -.1 * r, bob = mix(.018, -.042, r) * k, turn = mix(.1, .2, r) * k, sink = mix(.022, .062, r) * k;
+    const mid = Math.cos((u0 - D / 2) * 4 * Math.PI), y = -sink + bob * mid - flight * .02; B[0].position.y = y0 + y;
+    const c0 = Math.cos((u0 - mix(.98, .92, r)) * 2 * Math.PI); R(HIP).set(lean, -c0 * turn * -1, Math.sin((u0 - D / 2 + .25) * 2 * Math.PI) * .035 * k); R(SPINE).set(-.13 * r - .02 * k, -c0 * turn * 2, -R(HIP).z * 1.3); R(HEAD).set(.17 * r, c0 * turn, R(HIP).z * .3);
+    for (const q of [0, 1]) {
+      const u = (u0 + q * .5) % 1, s = q ? 1 : -1; let f, h, p;
+      if (u < D) { const t = u / D; p = on * (1 - step(0, .2, t)) + off * step(mix(.5, .42, r), 1.02, t) ** 1.3; const a = lay(p); f = front - Ls * t + a[0]; h = a[1]; }
+      else {
+        const w = (u - D) / (1 - D), a = lay(off * step(mix(.5, .42, r), 1.02, 1) ** 1.3), b = lay(on), back = -Ls * (1 - D) / D, A = [0, front - Ls + a[0], a[1], off], Z = [1, front + b[0], b[1], on]; A.m = [back * .55, mix(.35, 1.3, r) * k, -1.2 * k]; Z.m = [back * .3, -.3 * k, 0];
+        [f, h, p] = spline([A, [.28, mix(-.3, -.52, r) * k, Y + mix(.12, .36, r) * k, mix(-.75, -1.45, r) * k], [.55, mix(.06, .02, r) * k, Y + mix(.07, .33, r) * k, mix(-.2, -.75, r) * k], [.8, mix(.38, .42, r) * k, Y + mix(.045, .17, r) * k, mix(.2, .05, r) * k], Z], w);
+      }
+      if (flight > .01) { f = mix(f, s * .22, flight * .7); h = mix(h, Y + (q ? .2 : .1), flight * .7); p = mix(p, -.5, flight * .7); }
+      const dy = hipY + y - h, e = Math.max(.2, Math.hypot(f, dy)) / (TH + SH), d = (TH + SH) * (e < .95 ? e : .95 + .045 * (1 - Math.exp((.95 - e) / .045))), kn = Math.PI - Math.acos((TH * TH + SH * SH - d * d) / (2 * TH * SH)), th = Math.atan2(f, dy) + Math.acos(Math.min(1, (TH * TH + d * d - SH * SH) / (2 * TH * d)));
+      R(THIGH + q).set(th - lean, 0, -R(HIP).z); R(SHIN + q).x = -kn; R(FOOT + q).x = Math.max(-1.1, Math.min(.6, p - th + kn));
+      const g = -Math.cos((u - mix(.98, .92, r)) * 2 * Math.PI);                    // the arm goes against its own leg
+      R(ARM + q).set(g * mix(.42, .78, r) * k - .22 * r - flight * .2, 0, s * (.05 + .1 * r + flight * .5)); R(FORE + q).set(mix(.3 + g * .16 * k, 1.62 + g * .3, r) * Math.max(.6, k), 0, -s * .28 * r);
+    }
+  };
 }
 // someone sitting (or standing) still, as plain geometry that can be merged with other things
 export function statue(seed, pose = 'sit') {
