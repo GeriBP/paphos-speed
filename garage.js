@@ -24,6 +24,8 @@ export const RIDES = {
 export const COLOURS = [['Blue', '#1c4590'], ['Red', '#9e1219'], ['Yellow', '#d39a0c'], ['Green', '#0f5f38'], ['Orange', '#e06c00'], ['Purple', '#43207a'], ['White', '#d9dde0'], ['Black', '#0b0c0f'], ['Silver', '#b0b5b9'], ['Grey', '#4c5257'], ['Light blue', '#4f86ad'], ['Sand', '#a08c66']];
 export const paintOf = v => isHex(v) ? v : COLOURS[v]?.[1];                // a colour is a place in the list, or a hex code of your own
 export const preview = (kind, c) => built[kind]?.mats?.paint?.color.set(c);
+export const paintHex = kind => paintOf(mine[kind]) || '#' + (ride(kind).mats.paint.userData.own ?? 0x1c4590).toString(16).padStart(6, '0');   // what this car wears now
+export const paintName = kind => isHex(mine[kind]) ? `Custom ${mine[kind].toUpperCase()}` : COLOURS[mine[kind]]?.[0] || 'Original';
 let mine = {};                                                            // chosen colour of each car, kept with the saved game
 export const colours = o => { mine = o; };
 export function repaint(kind) { const p = built[kind]?.mats?.paint; if (!p) return; p.userData.own ??= p.color.getHex(); const c = paintOf(mine[kind]); c ? p.color.set(c) : p.color.setHex(p.userData.own); }
@@ -36,6 +38,10 @@ export const ride = kind => { if (!built[kind]) { built[kind] = build(kind); rep
 export function cards(box, current, choose, tint) {
   box.textContent = ''; for (const [k, r] of Object.entries(RIDES)) { const b = document.createElement('button'), add = (t, x, c) => { const e = document.createElement(t); e.textContent = x; if (c) e.className = c; b.append(e); }; b.type = 'button'; b.className = 'ride'; b.dataset.car = k; b.setAttribute('aria-pressed', k === current);
     add('b', r.name); add('span', `0 to 100 in ${r.accel} s, ${r.top} km/h`, 'num'); for (const f of [...r.facts, r.feel]) add('span', f, 'more'); b.onclick = () => choose(k); box.append(b); }
-  const T = document.createElement('div'); T.className = 'tints'; T.setAttribute('role', 'group'); T.setAttribute('aria-label', 'Car colour'); const now = mine[current] ?? -1, dot = (n, c, i) => { const b = document.createElement('button'); b.type = 'button'; b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', i === now); if (c) b.style.setProperty('--c', c); else { b.className = 'own'; b.textContent = n; } b.onclick = () => tint(i); T.append(b); };
-  dot('Original', '', -1); COLOURS.forEach(([n, c], i) => dot(n, c, i)); const m = document.createElement('button'), own = isHex(now); m.type = 'button'; m.className = 'own mix'; m.textContent = 'Custom'; m.setAttribute('aria-pressed', own); if (own) m.style.setProperty('--c', now); m.onclick = () => tint('mix'); T.append(m); box.append(T);
+  tints(box.appendChild(document.createElement('div')), current, tint);
+}
+// the row of colours for one car, also in the Friends panel
+export function tints(T, current, tint) {
+  T.textContent = ''; T.className = 'tints'; T.setAttribute('role', 'group'); T.setAttribute('aria-label', 'Car colour'); const now = mine[current] ?? -1, dot = (n, c, i) => { const b = document.createElement('button'); b.type = 'button'; b.title = n; b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', i === now); if (c) b.style.setProperty('--c', c); else { b.className = 'own'; b.textContent = n; } b.onclick = () => tint(i); T.append(b); };
+  dot('Original', '', -1); COLOURS.forEach(([n, c], i) => dot(n, c, i)); const m = document.createElement('button'), own = isHex(now); m.type = 'button'; m.className = 'own mix'; m.textContent = 'Custom'; m.setAttribute('aria-pressed', own); if (own) m.style.setProperty('--c', now); m.onclick = () => tint('mix'); T.append(m);
 }
