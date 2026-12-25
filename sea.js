@@ -53,7 +53,7 @@ export function buildSea(scene, W, groundH, isLand) {
    float foam=clamp((brk*1.25+trail*lace*lace*.7+rim*(.35+lace))*(.55+.8*smoothstep(.35,.62,fine)),0.,1.)*(1.-calm*.93);
    diffuseColor.rgb=mix(body,vec3(.80,.84,.86),foam*.92);
    // mirrored sky; far away the many small slopes lift the mirrored spot up the sky
-   float rough=1.-k2; float F=.02+.98*pow(1.-max(nv,.02),5.)*(1.-.45*rough); vec3 R=reflect(-E,N); R.y=abs(R.y)+.16*rough; R=normalize(R); vec3 mir=skyL(R)*(1.-.18*rough); { vec4 cq=cloudL(normalize(R+vec3(0.,.02,0.))); mir=mix(mir,cq.rgb+mir*(1.-cq.a),.8*(1.-.8*rough)); }
+   float rough=1.-k2; float F=.02+.98*pow(1.-max(nv,.02),5.)*(1.-.45*rough); vec3 R=reflect(-E,N); R.y=abs(R.y)+.16*rough; R=normalize(R); vec3 mir=skyL(R)*(1.-.18*rough); { vec4 cq=cloudL(normalize(R+vec3(0.,.02,0.))); mir=mix(mir,min(cq.rgb,vec3(1.6))+mir*(1.-cq.a),.6*(1.-.8*rough)); }
    vec3 H=normalize(E+gSun); float nh=max(dot(N,H),0.),pw=mix(1500.,140.,rough); float gl=pow(nh,pw)*(pw+8.)*.0398*(.02+.98*pow(1.-max(dot(E,H),0.),5.)); vec3 wsea=(mir*F+gSunC*min(gl,14.)*max(gSun.y,.05))*(1.-foam*.85);`, '', 'uniform sampler2D uShore;', 'totalEmissiveRadiance+=wsea;');
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), mat); sea.receiveShadow = true; sea.position.set((W.x0 + W.x1) / 2, .25, (W.z0 + W.z1) / 2); scene.add(sea); return sea;
 }
