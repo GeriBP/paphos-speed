@@ -1,7 +1,7 @@
 // The connection between the players: a named room on the claude.ai page, a shared clock and compact number packing.
 // Everything travels as "presence": each player keeps one small object up to date and everybody else always sees the latest one.
 // Whatever arrives was written by another player's page, so it is checked here and in multi.js before it is used.
-export const MAX = 4;
+export const MAX = 8;
 const now = () => performance.now() / 1000, ABC = 'abcdefghjkmnpqrstuvwxyz';                 // no i, l, o: easy to read out loud
 export const newCode = () => Array.from({ length: 4 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
 export const cleanCode = s => String(s).toLowerCase().replace(/[^a-z]/g, '').slice(0, 4);

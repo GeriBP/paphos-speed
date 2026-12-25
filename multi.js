@@ -1,4 +1,4 @@
-// Multiplayer for up to four: the other players' cars, traffic run by the host, races with one start and one result, and the lobby.
+// Multiplayer for up to eight: the other players' cars, traffic run by the host, races with one start and one result, and the lobby.
 // The host is the player who opened the game. If the host leaves or falls asleep, the next player takes over.
 import * as THREE from 'three';
 import { W, groundH, floorH, levelOf } from './world.js';
@@ -9,8 +9,8 @@ import { Net, MAX, available, cleanCode, cleanName, num, enc, dec } from './net.
 
 const $ = i => document.getElementById(i), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const angd = (a, b) => { let d = (b - a) % 6.28319; return d > 3.14159 ? d - 6.28319 : d < -3.14159 ? d + 6.28319 : d; };
-const TINT = [{ n: 'Blue', paint: '#1c4590', ui: '#4b9bff' }, { n: 'Red', paint: '#9e1219', ui: '#ff5a52' }, { n: 'Yellow', paint: '#d39a0c', ui: '#ffd23e' }, { n: 'Green', paint: '#0f5f38', ui: '#3ddc84' }];
-const RATE = 1 / 15, STALE = 3.5, FOOT = 1, BRAKE = 2, LIGHTS = 4, NOCAR = 65535;
+const TINT = [{ n: 'Blue', paint: '#1c4590', ui: '#4b9bff' }, { n: 'Red', paint: '#9e1219', ui: '#ff5a52' }, { n: 'Yellow', paint: '#d39a0c', ui: '#ffd23e' }, { n: 'Green', paint: '#0f5f38', ui: '#3ddc84' }, { n: 'Orange', paint: '#e06c00', ui: '#ff8f2e' }, { n: 'Purple', paint: '#43207a', ui: '#b98aff' }, { n: 'White', paint: '#d9dde0', ui: '#ffffff' }, { n: 'Black', paint: '#0b0c0f', ui: '#7d8794' }];   // one colour per place, so nobody shares one
+const RATE = 1 / 15, STALE = 3.5, FOOT = 1, BRAKE = 2, LIGHTS = 4, HORN = 8, RIDE = 16, NOCAR = 65535;
 const el = (t, x, c) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; if (c) e.className = c; return e; };
 
 // where something is now, from the last thing heard about it: it keeps its speed and its turn for a moment
@@ -21,7 +21,7 @@ function heard(o, p) { if (o.X === undefined || Math.hypot(o.X - p[0], o.Z - p[1
 
 export function makeMulti(G) {
   let net = null, host = false, busy = '', note = '', off = null, seq = 0, sendT = 0, uiT = 0, slot = 0, takeT = 0, hostId = null, lastT = null, race = null, mine = null, hits = [], hitSeq = 0, seen = new Map(), started = 0, goneKey = '', lastRes = null, fresh = false, ask = null, reply = null, tried = new Map();
-  const R = new Map(), bodies = [], walkers = [], M = { get on() { return !!net; }, get friends() { return !!net && R.size > 0; }, get puppet() { return !!net && !host; }, cars: () => bodies, walkers: () => walkers, get remotes() { return R; }, get host() { return host; }, get race() { return race; }, get net() { return net; } };
+  const R = new Map(), bodies = [], walkers = [], riders = new Map(), M = { get on() { return !!net; }, get friends() { return !!net && R.size > 0; }, get puppet() { return !!net && !host; }, cars: () => bodies, walkers: () => walkers, get remotes() { return R; }, get host() { return host; }, get race() { return race; }, get net() { return net; } };
 
   // ---------- the other players' cars and people
   const cap = document.createElement('canvas').getContext('2d');
@@ -30,15 +30,15 @@ export function makeMulti(G) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, depthWrite: false, depthTest: false, fog: false, toneMapped: false, transparent: true })); s.scale.set(.042 * w / 64, .042, 1); s.center.set(.5, 0); s.renderOrder = 50; return s;
   }
   function detailed(kind, tint) {                                         // a copy of the player's own model: same shapes, own paint, wheels and lights
-    const src = G.model(kind); if (!src?.wheels || !src.group) return null; const D = src.driver?.group, home = D?.parent; if (home) home.remove(D); const g = src.group.clone(true), a = [], b = []; src.group.traverse(o => a.push(o)); g.traverse(o => b.push(o)); if (home) home.add(D);
+    const src = G.model(kind); if (!src?.wheels || !src.group) return null; const D = src.driver?.group, home = D?.parent, away = home ? home.children.filter(o => o === D || o.userData.rider) : []; for (const o of away) home.remove(o); const g = src.group.clone(true), a = [], b = []; src.group.traverse(o => a.push(o)); g.traverse(o => b.push(o)); for (const o of away) home.add(o);
     const to = o => b[a.indexOf(o)], own = new Map(); for (const k of ['paint', 'tail', 'bulb']) if (src.mats?.[k]) { const m = src.mats[k].clone(); m.onBeforeCompile = src.mats[k].onBeforeCompile; m.customProgramCacheKey = src.mats[k].customProgramCacheKey; own.set(src.mats[k], m); } b.forEach(o => { if (own.has(o.material)) o.material = own.get(o.material); });
-    const v = { g, own: [...own.values()], paint: own.get(src.mats?.paint), tail: own.get(src.mats?.tail), bulb: own.get(src.mats?.bulb), body: to(src.body), wheels: src.wheels.map(w => ({ ...w, steer: to(w.steer), spin: to(w.spin) })) }; if (src.glassG) to(src.glassG).visible = true; v.paint?.color.set(tint); v.body.rotation.set(0, 0, 0); g.visible = true;
-    if (src.cab && src.column && src.eye && !W.phone) { const cab = to(src.cab), col = to(src.column); v.driver = makeDriver({ ...src, cab, column: col }); v.rim = col.children.find(o => o.isGroup); } return v;
+    const v = { g, own: [...own.values()], paint: own.get(src.mats?.paint), tail: own.get(src.mats?.tail), bulb: own.get(src.mats?.bulb), body: to(src.body), wheels: src.wheels.map(w => ({ ...w, steer: to(w.steer), spin: to(w.spin) })) }; if (src.glassG) { v.glass = to(src.glassG); v.glass.visible = true; } v.paint?.color.set(tint); v.body.rotation.set(0, 0, 0); g.visible = true;
+    if (src.cab && src.column && src.eye) { const column = to(src.column); v.eye = src.eye; v.sit = { ...src, cab: to(src.cab), column }; v.rim = column.children.find(o => o.isGroup); if (!W.phone) v.driver = makeDriver(v.sit); } return v;
   }
   function plain(kind, color) { const m = new THREE.Mesh(W.kindGeo[kind] || W.kindGeo.sedan, W.makeCarMat(W.kindGeo[kind] ? kind : 'sedan')); m.material.color.set(color); m.castShadow = true; return { g: m, own: [m.material], u: m.material.userData.u }; }
   function vehicle(p, i, kind, color) {
     if (!G.owns(kind) && !Object.hasOwn(W.kindGeo, kind)) kind = 'sedan';   // a name this game does not know
-    let v = p.cars.get(i); if (v && v.kind === kind && v.slot === p.slot) return v; if (v) dropCar(p, i); const full = detailed(kind, TINT[p.slot].paint); v = { kind, slot: p.slot, near: full, far: full ? null : plain(kind, color), s: { kind, x: 0, z: 0, y: 0, th: 0, wx: 0, wz: 0, speed: 0 }, net: true, spin: 0, px: 0, rx: 0, rz: 0 }; v.g = (v.near || v.far).g;
+    let v = p.cars.get(i); if (v && v.kind === kind) { if (v.slot !== p.slot) { v.slot = p.slot; v.near?.paint?.color.set(TINT[p.slot].paint); } return v; } if (v) dropCar(p, i); G.prepare(kind); const full = detailed(kind, TINT[p.slot].paint); v = { kind, slot: p.slot, near: full, far: full ? null : plain(kind, color), s: { kind, x: 0, z: 0, y: 0, th: 0, wx: 0, wz: 0, speed: 0 }, net: true, spin: 0, px: 0, rx: 0, rz: 0 }; v.g = (v.near || v.far).g;
     for (const q of [v.near, v.far]) if (q) { q.g.rotation.order = 'YXZ'; q.g.visible = false; G.scene.add(q.g); } p.cars.set(i, v); return v;
   }
   const free = q => { if (!q) return; G.scene.remove(q.g); q.own.forEach(m => m.dispose()); };
@@ -52,16 +52,16 @@ export function makeMulti(G) {
     else { for (const w of q.wheels) { w.spin.rotation.x = -v.spin * w.dir; if (w.front) w.steer.rotation.y = st; } if (q.tail) q.tail.emissiveIntensity = brake ? 2.6 : light ? .8 : .12; if (q.bulb) q.bulb.emissiveIntensity = light ? 3 : .05; }
   }
   function newPeer(id) { return { id, name: '', slot: -1, cars: new Map(), st: null, tag: null, body: null, foot: false, ph: 0, seenT: performance.now() / 1000, last: null, gap: 0 }; }
-  function dropPeer(p) { for (const i of [...p.cars.keys()]) dropCar(p, i); if (p.tag) { G.scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); } if (p.body) G.scene.remove(p.body); R.delete(p.id); }
+  function dropPeer(p) { unseat(p.id); for (const i of [...p.cars.keys()]) dropCar(p, i); if (p.tag) { G.scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); } if (p.body) G.scene.remove(p.body); R.delete(p.id); }
 
   // ---------- what the others say
   function readPeer(p, q) {
     const d = q.presence; if (d === p.last) return; p.last = d; const name = cleanName(d.n), sl = num(d.c, 0, MAX - 1, 0) | 0; p.j = num(d.j, 0, 1e15); p.h = num(d.h, 0, 1e15);
     if (name !== p.name || sl !== p.slot) { p.name = name; p.slot = sl; if (p.tag) { G.scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); } p.tag = tag(name, TINT[sl].ui); p.tag.visible = false; G.scene.add(p.tag); }
     if (Array.isArray(d.r)) p.race = { id: num(d.r[0], 0, 1e15), gate: num(d.r[1], 0, 999), left: num(d.r[2], 0, 1e6), t: d.r[3] === null ? null : num(d.r[3], 0, 1e5), out: !!d.r[4] }; else p.race = null;
-    p.ask = Array.isArray(d.q) ? [num(d.q[0], 0, 1e15), num(d.q[1], 0, 1e9), num(d.q[2], 0, 999) | 0] : null; p.reply = Array.isArray(d.a) ? [num(d.a[0], 0, 1e15), num(d.a[1], 0, 2) | 0] : null; p.gone = Array.isArray(d.g) ? d.g.slice(0, 12).filter(Number.isInteger) : [];
+    p.ask = Array.isArray(d.q) ? [num(d.q[0], 0, 1e15), num(d.q[1], 0, 1e9), num(d.q[2], 0, 999) | 0] : null; p.reply = Array.isArray(d.a) ? [num(d.a[0], 0, 1e15), num(d.a[1], 0, 2) | 0] : null; const v = d.v, ride = Array.isArray(v) && typeof v[0] === 'string' ? [v[0].slice(0, 64), num(v[1], 0, NOCAR - 1) | 0] : null, was = p.ride?.[0] === net.me; if (ride?.[0] === net.me !== was && p.seen) G.toast(was ? `${p.name} got out` : `${p.name} got in with you`); p.ride = ride; p.seen = 1; p.gone = Array.isArray(d.g) ? d.g.slice(0, 12).filter(Number.isInteger) : [];
     const s = d.s; if (Array.isArray(s) && s[0] !== p.t && s.length >= 12) {
-      p.seenT = performance.now() / 1000; p.t = s[0]; const o = p.st ||= {}; Object.assign(o, { t: num(s[0], 0, 1e9), i: num(s[1], 0, NOCAR), kind: String(s[2]).slice(0, 12), color: /^[0-9a-f]{6}$/.test(s[3]) ? '#' + s[3] : '#cccccc', x: num(s[4], W.x0, W.x1), z: num(s[5], W.z0, W.z1), th: num(s[6], -1e4, 1e4), wx: num(s[7], -120, 120), wz: num(s[8], -120, 120), r: num(s[9], -8, 8), steer: num(s[10], -.7, .7), f: num(s[11], 0, 255) | 0 }); o.th = angd(0, o.th);
+      p.seenT = performance.now() / 1000; p.t = s[0]; const o = p.st ||= {}; Object.assign(o, { t: num(s[0], 0, 1e9), i: num(s[1], 0, NOCAR), kind: String(s[2]).slice(0, 12), color: /^[0-9a-f]{6}$/.test(s[3]) ? '#' + s[3] : '#cccccc', x: num(s[4], W.x0, W.x1), z: num(s[5], W.z0, W.z1), th: num(s[6], -1e4, 1e4), wx: num(s[7], -120, 120), wz: num(s[8], -120, 120), r: num(s[9], -8, 8), steer: num(s[10], -.7, .7), f: num(s[11], 0, 255) | 0, rpm: num(s[12], 0, 500) * 20, load: num(s[13], 0, 10) / 10, skid: num(s[14], 0, 10) / 10 }); o.th = angd(0, o.th);
       if (!!(o.f & FOOT) !== p.foot) { p.foot = !!(o.f & FOOT); o.X = undefined; } heard(o, ahead(o, net.clk() - o.t)); if (host) net.stamp(p.id, d.p);
     }
     if (Array.isArray(d.o)) { const keep = new Set(p.st && !p.foot ? [p.st.i] : []); for (const a of d.o.slice(0, 4)) if (Array.isArray(a)) { const i = num(a[0], 0, NOCAR - 1); keep.add(i); const v = vehicle(p, i, String(a[1]).slice(0, 12), /^[0-9a-f]{6}$/.test(a[2]) ? '#' + a[2] : '#cccccc'); v.rest = [num(a[3], W.x0, W.x1), num(a[4], W.z0, W.z1), num(a[5], -10, 10)]; } for (const i of [...p.cars.keys()]) if (!keep.has(i)) dropCar(p, i); }
@@ -70,13 +70,47 @@ export function makeMulti(G) {
   function showPeer(p, dt) {
     const o = p.st; if (!o) return; settle(o, ahead(o, net.clk() - o.t), dt); let hx = o.X, hz = o.Z, hy;
     for (const [i, v] of p.cars) if (p.foot || i !== o.i) { if (!v.rest) continue; v.s.wx = v.s.wz = 0; pose(v, ...v.rest, 0, false, false, dt); bodies.push(v); }
+    if (p.ride) { if (p.body) p.body.visible = false; return; }             // sits in somebody's car: see showRiders
     if (p.foot) {
       if (!p.body) { p.body = person(901, HERO); G.scene.add(p.body); } const sp = Math.hypot(o.wx, o.wz); hy = groundH(o.X, o.Z) + W.up(o.X, o.Z); p.ph += sp * dt * 3.1; p.body.visible = true; p.body.position.set(o.X, hy, o.Z); p.body.rotation.y = o.T; if (sp > .15) p.body.userData.walk(p.ph, clamp(sp * .22, 0, 1)); else p.body.userData.idle(net.clk(), 0); walkers.push({ x: o.X, z: o.Z }); hy += 2;
     } else {
       if (p.body) p.body.visible = false; const v = vehicle(p, o.i, o.kind, o.color), q = v.near; v.s.wx = o.wx; v.s.wz = o.wz; if (net.clk() - o.t > .9) v.s.wx = v.s.wz = 0; v.rest = null; pose(v, o.X, o.Z, o.T, o.steer, o.f & BRAKE, o.f & LIGHTS, dt); bodies.push(v); hy = v.y + 1.75;
       if (q?.driver) { q.driver.group.visible = q.g.visible; if (q.g.visible) { v.wheel = (v.wheel || 0) + clamp(o.steer * 6 - (v.wheel || 0), -dt * 12, dt * 12); if (q.rim) q.rim.rotation.z = v.wheel; q.driver.update(Math.max(dt, .001), v.wheel, { r: o.r, vx: v.s.vx, steer: o.steer }, false); } }
     }
-    p.x = hx; p.z = hz; const c = G.cam.position, d = Math.hypot(c.x - hx, c.z - hz); p.tag.visible = d < 450; p.tag.position.set(hx, hy, hz); p.tag.material.opacity = clamp((460 - d) / 160, 0, 1) * (awake(p) ? 1 : .45);
+    place(p, hx, hy, hz);
+  }
+  function place(p, hx, hy, hz, up = 0) {                                 // where the player is, and the name above
+    p.tag.center.y = -1.15 * up; p.x = hx; p.z = hz; const c = G.cam.position, d = Math.hypot(c.x - hx, c.z - hz); p.tag.visible = d < 450; p.tag.position.set(hx, hy, hz); p.tag.material.opacity = clamp((460 - d) / 160, 0, 1) * (awake(p) ? 1 : .45);
+  }
+
+  // ---------- copilots: a player on foot can sit in a friend's car. ride = [whose car, which of that player's cars]
+  const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
+  function carOf([id, i]) { if (id === net.me) { const c = G.cars()[i]; return c && { s: c.s, sit: c.model, g: c.g }; } const v = R.get(id)?.cars.get(i); return v && { s: v.s, sit: v.near?.sit, g: v.g, v }; }
+  const drives = p => p.st && !p.foot && !p.ride;
+  M.lift = (x, z, max) => {                                               // the nearest friend's car that you could get into
+    if (!net) return null; let b = null; for (const p of R.values()) for (const [i, v] of p.cars) { const d = Math.hypot(v.s.x - x, v.s.z - z); if (d < max && v.set) { max = d; const ride = [p.id, i]; b = { ride, name: p.name, speed: v.s.speed, full: [...R.values()].some(q => same(q.ride, ride)) }; } } return b;
+  };
+  M.seat = ride => {                                                      // the car you ride in, as this screen shows it
+    const p = net && R.get(ride[0]), v = p?.cars.get(ride[1]); if (!v?.set) return null; const o = p.st, on = drives(p) && o.i === ride[1] && awake(p), n = v.near;
+    return { s: Object.assign(v.s, { pitch: v.rx, roll: v.rz, bp: 0, br: 0, hit: 0 }), g: v.g, kind: v.kind, name: p.name, on, rpm: on ? o.rpm : 0, load: on ? o.load : 0, skid: on ? o.skid : 0, model: n?.eye ? { eye: [-n.eye[0], n.eye[1], n.eye[2]], body: n.body } : null, taken: [...R.values()].some(q => same(q.ride, ride) && (q.j < net.j || q.j === net.j && q.id < net.me)) };
+  };
+  function unseat(id) { const q = riders.get(id); if (!q) return; riders.delete(id); q.body.group.parent?.remove(q.body.group); q.body.group.traverse(o => o.skeleton?.dispose()); }
+  function showRiders(dt) {
+    const mine = G.foot()?.ride, all = [...R.values()].filter(p => p.ride).map(p => [p.id, p.ride, p]); if (mine) all.push([net.me, mine, null]); const on = new Set();
+    for (const [id, ride, p] of all) {
+      const c = carOf(ride); if (!c) { if (p?.st) place(p, p.st.X ?? p.st.x, groundH(p.st.x, p.st.z) + 2, p.st.z); continue; } if (p) place(p, c.s.x, c.s.y + 1.75, c.s.z, 1); if (!c.sit?.cab) continue; on.add(id);
+      let q = riders.get(id); if (q && q.cab !== c.sit.cab) { unseat(id); q = null; } if (!q) { q = { cab: c.sit.cab, body: makeDriver(c.sit, true) }; q.body.group.userData.rider = true; q.body.group.visible = true; riders.set(id, q); if (c.v && !c.v.near.driver) c.v.near.driver = makeDriver(c.sit); }
+      if (c.g.visible) q.body.update(Math.max(dt, .001), 0, { r: c.s.r || 0, vx: c.s.vx || 0, steer: c.s.steer || 0 }, !p && G.inCab()); if (!p && c.v?.near.glass) c.v.near.glass.visible = !G.inCab();
+    }
+    for (const id of [...riders.keys()]) if (!on.has(id)) { const q = riders.get(id); if (id === net.me) for (const p of R.values()) for (const v of p.cars.values()) if (v.near?.glass) v.near.glass.visible = true; unseat(id); }
+  }
+
+  // ---------- what the other cars sound like from here
+  const rt = new THREE.Vector3();
+  function hear() {
+    const c = G.cam.position, ride = G.foot()?.ride, L = [], m = G.me()?.s, mx = m?.wx || 0, mz = m?.wz || 0; rt.setFromMatrixColumn(G.cam.matrixWorld, 0);
+    if (!G.inside() && isFinite(c.x + c.y + rt.x)) for (const p of R.values()) { const o = p.st; if (!drives(p) || net.clk() - o.t > .9 || same(ride, [p.id, o.i])) continue; const s = p.cars.get(o.i)?.s; if (!s) continue; const dx = s.x - c.x, dy = (s.y || 0) - c.y, dz = s.z - c.z, d = Math.hypot(dx, dy, dz) || .1; L.push({ id: p.id, kind: s.kind, rpm: o.rpm, load: o.load, skid: o.skid, horn: o.f & HORN, d, pan: (dx * rt.x + dz * rt.z) / Math.max(d, 4), away: ((s.wx - mx) * dx + (s.wz - mz) * dz) / d }); }
+    G.sounds(L, W.phone ? 3 : 5);
   }
   const awake = p => performance.now() / 1000 - p.seenT < STALE;
 
@@ -98,7 +132,7 @@ export function makeMulti(G) {
   const spots = () => [G.pos(), ...[...R.values()].filter(p => p.x !== undefined)];
   M.anchor = i => { const S = spots(); return S[i % S.length]; };          // traffic is shared out between the players
   M.dist = (x, z) => { let d = 1e9; for (const q of spots()) d = Math.min(d, Math.hypot(q.x - x, q.z - z)); return d; };
-  M.flow = n => !net ? n : host ? Math.min(W.phone ? 24 : 40, Math.round(n * (1 + .45 * R.size))) : traffic.length;
+  M.flow = n => !net ? n : host ? Math.min(W.phone ? 24 : 40, Math.round(n * (1 + .25 * R.size))) : traffic.length;
 
   // ---------- who is the host
   function become(h) { host = true; hostId = net.me; net.synced = true; net.h = h; for (const [id, p] of R) if (p.last) net.stamp(id, p.last.p); net.set({ h }); if (h !== net.h0) { adoptTraffic(); G.toast('You are hosting the game now'); } makeTraffic(G.flow()); if (race && !race.z) race.hostT = null; }
@@ -126,7 +160,7 @@ export function makeMulti(G) {
     if (!open()) return; const say = id => { const a = id === net.me ? reply : R.get(id)?.reply; return a && a[0] === race.k ? a[1] : null; }, on = [...R.values()].filter(awake).map(p => p.id), all = [net.me, ...on], first = race.by, yes = all.filter(id => id !== first && say(id) === 1), wait = all.filter(id => id !== first && say(id) === null);
     race.g = [first, ...yes]; if (!all.includes(first) || say(first) === 0) { race.z = []; return; } if (wait.length && net.clk() < race.end && say(first) !== 2) return;
     const g = race.g, n = {}; for (const id of g) n[id] = id === net.me ? net.name : R.get(id).name; for (let a = g.length - 1; a > 0; a--) { const b = Math.floor(Math.random() * (a + 1)); [g[a], g[b]] = [g[b], g[a]]; }
-    race.n = n; race.t0 = r3(net.clk() + 6); begin(); sendT = 0; const [x, z] = G.CH[race.c].pts[0]; for (const t of traffic) if (t.e && Math.hypot(t.x - x, t.z - z) < 60) t.e = null;
+    race.n = n; race.t0 = r3(net.clk() + 6); begin(); sendT = 0; const [x, z] = G.CH[race.c].pts[0]; for (const t of traffic) if (t.e && Math.hypot(t.x - x, t.z - z) < 150) t.e = null;
   }
   function enterRace(q) { race = q; mine = null; if (q.by === net.me) ask = null; if (q.t0 !== null) begin(); else if (!q.z) { G.chRoute(G.CH[q.c]); if (q.by !== net.me) G.beep(880, .3); } showAsk(); }
   function begin() { const q = race, s = q.g.indexOf(net.me); showAsk(); if (s < 0 || q.z || net.clk() - q.t0 > 5) return; mine = { id: q.k, gate: 0, left: 1e6, t: null, out: false }; G.closeP(); G.startRace(G.CH[q.c], s, q); }
@@ -155,45 +189,51 @@ export function makeMulti(G) {
 
   // ---------- sending and the frame
   function send() {
-    const me = G.me(), f = G.foot(), C = G.cars(), hex = c => c.model ? '1c4590' : c.g.material.color.getHexString(), at = c => C.indexOf(c), t = r3(net.clk()); let s;
-    if (f) { const v = G.inside() ? 0 : f.v, d = f.dir ?? f.th, p = G.pos(); s = [t, NOCAR, '', '', r2(p.x), r2(p.z), r3(angd(0, f.th)), r2(-Math.sin(d) * v), r2(-Math.cos(d) * v), 0, 0, FOOT]; } else { const q = me.s; s = [t, at(me), me.kind, hex(me), r2(q.x), r2(q.z), r3(angd(0, q.th)), r2(q.wx), r2(q.wz), r2(q.r), r3(q.steer), (G.inp.brake > .1 && q.vx > .5 || G.inp.hand ? BRAKE : 0) | (G.lights() ? LIGHTS : 0)]; }
-    const o = C.filter(c => c !== me).slice(-4).map(c => [at(c), c.kind, hex(c), r2(c.s.x), r2(c.s.z), r3(angd(0, c.s.th))]), m = { s, o, p: net.raw(), c: slot, g: C.map(c => c.pid).filter(Number.isInteger).slice(-12), q: ask, a: reply, r: mine ? [mine.id, mine.gate, mine.left, mine.t, mine.out ? 1 : 0] : null }, T = performance.now(); hits = hits.filter(h => T - h[5] < 1200).slice(-8); m.k = hits.length ? hits.map(h => h.slice(0, 5)) : null;
+    const me = G.me(), f = G.foot(), C = G.cars(), hex = c => c.model ? '1c4590' : c.g.material.color.getHexString(), at = c => C.indexOf(c), t = r3(net.clk()); let s; const sit = f?.ride && G.pos();
+    if (sit) s = [t, NOCAR, '', '', r2(sit.x), r2(sit.z), r3(angd(0, sit.th)), 0, 0, 0, 0, FOOT | RIDE]; else if (f) { const v = G.inside() ? 0 : f.v, d = f.dir ?? f.th, p = G.pos(); s = [t, NOCAR, '', '', r2(p.x), r2(p.z), r3(angd(0, f.th)), r2(-Math.sin(d) * v), r2(-Math.cos(d) * v), 0, 0, FOOT]; } else { const q = me.s; s = [t, at(me), me.kind, hex(me), r2(q.x), r2(q.z), r3(angd(0, q.th)), r2(q.wx), r2(q.wz), r2(q.r), r3(q.steer), (G.inp.brake > .1 && q.vx > .5 || G.inp.hand ? BRAKE : 0) | (G.lights() ? LIGHTS : 0) | (G.horn() ? HORN : 0), Math.round((q.rpm || 0) / 20), Math.round(clamp(q.load || 0, 0, 1) * 10), Math.round(clamp(q.skid || 0, 0, 1) * 10)]; }
+    const o = C.filter(c => c !== me).slice(-4).map(c => [at(c), c.kind, hex(c), r2(c.s.x), r2(c.s.z), r3(angd(0, c.s.th))]), m = { s, o, p: net.raw(), c: slot, v: f?.ride || null, g: C.map(c => c.pid).filter(Number.isInteger).slice(-12), q: ask, a: reply, r: mine ? [mine.id, mine.gate, mine.left, mine.t, mine.out ? 1 : 0] : null }, T = performance.now(); hits = hits.filter(h => T - h[5] < 1200).slice(-8); m.k = hits.length ? hits.map(h => h.slice(0, 5)) : null;
     if (host) { m.H = t; m.e = net.echoes(R.keys()); if (seq % 2 === 0) m.T = [t, packTraffic(), r3(lifeClock())]; m.R = race ? { k: race.k, c: race.c, by: race.by, end: race.end, t0: race.t0, g: race.g, n: race.n, z: race.z } : null; } seq++; net.set(m);
   }
   M.update = dt => {
     if (!net) return; if (net.dead) { stop('The connection to the game was lost.'); return; } const L = net.others(); net.me ||= net.room.peers().find(p => p.sameTab)?.peer;
-    // a fifth player who slipped in at the same moment steps back
-    if (L.filter(q => q.presence.j < net.j).length >= MAX) { stop('That game already has four players.'); return; }
+    // one player too many, who slipped in at the same moment, steps back
+    if (L.filter(q => q.presence.j < net.j).length >= MAX) { stop(`That game already has ${MAX} players.`); return; }
     for (const q of L) { let p = R.get(q.peer); if (!p) { p = newPeer(q.peer); R.set(q.peer, p); readPeer(p, q); if (net.raw() - started > 2) G.toast(`${p.name} joined`); makeTraffic(G.flow()); } else readPeer(p, q); } const ids = new Set(L.map(q => q.peer)); for (const p of [...R.values()]) if (!ids.has(p.id)) { G.toast(`${p.name} left`); dropPeer(p); if (host) makeTraffic(G.flow()); }
-    for (const p of R.values()) if (p.slot === slot && (p.j < net.j || p.j === net.j && p.id < net.me)) { const used = new Set([...R.values()].map(q => q.slot)); setSlot([0, 1, 2, 3].find(i => !used.has(i)) ?? 0); }
-    wear(); if (fresh && !host && [...R.values()].some(p => p.x !== undefined)) { fresh = false; const c = G.me(); if (c && bodies.some(v => Math.hypot(v.s.x - c.s.x, v.s.z - c.s.z) < 5)) G.back(8 * Math.max(1, slot)); }   // everybody starts at the same kerb: do not appear inside a friend's car
+    for (const p of R.values()) if (p.slot === slot && (p.j < net.j || p.j === net.j && p.id < net.me)) { setSlot(freeSlot([...R.values()].map(q => q.slot))); G.toast(`${p.name} has that colour already, so your car is ${TINT[slot].n.toLowerCase()}`); }   // the player who came first keeps the colour
+    wear(); if (fresh && !host && [...R.values()].some(p => p.x !== undefined)) { fresh = false; const c = G.me(); if (c && bodies.some(v => Math.hypot(v.s.x - c.s.x, v.s.z - c.s.z) < 5)) G.back(8 * Math.max(1, [...R.values()].filter(p => p.j < net.j).length)); }   // everybody starts at the same kerb: do not appear inside a friend's car
     checkHost(); if (!host) { const h = R.get(hostId)?.last; if (h) { if (h.H !== net.lastH) { net.lastH = h.H; net.sync(h.H, h.e?.[net.me]); } readTraffic(h.T); readRace(h.R); } }
-    bodies.length = walkers.length = 0; for (const p of R.values()) showPeer(p, dt);
+    bodies.length = walkers.length = 0; for (const p of R.values()) showPeer(p, dt); showRiders(dt); hear();
     const g = [...R.values()].flatMap(p => p.gone || []), key = g.join(); if (key !== goneKey) { goneKey = key; const S = new Set(g); for (const n of W.parkedNear) for (const q of n.items) if (S.has(q.id) && !q.gone) { q.gone = true; n.x = 1e9; } }
     updRace(); sendT -= dt; if (sendT <= 0) { sendT = Math.max(sendT + RATE, 0); send(); } uiT -= dt; if (uiT <= 0) { uiT = .25; list(); if (G.openP() === 'netP') drawLobby(); }
   };
-  M.dots = () => [...R.values()].filter(p => p.x !== undefined).map(p => [p.x, p.z, TINT[p.slot].ui, p.name]);
+  M.dots = () => { const L = [...R.values()].filter(p => p.x !== undefined), up = p => p.ride && carOf(p.ride) && (p.ride[0] === net.me || R.get(p.ride[0])?.st?.i === p.ride[1]); return L.filter(p => !up(p)).map(p => [p.x, p.z, TINT[p.slot].ui, [p, ...L.filter(q => up(q) && q.ride[0] === p.id)].map(q => q.name).join(' + ')]); };
   // your own car wears your colour while you play together, and gets its own paint back afterwards
   const paint = new Map(); function wear() { const c = G.me(), m = c?.model?.mats?.paint; if (!m || paint.has(m)) return; paint.set(m, m.color.getHex()); m.color.set(TINT[slot].paint); }
+  const freeSlot = used => { const w = G.save.tint; return Number.isInteger(w) && TINT[w] && !used.includes(w) ? w : TINT.findIndex((_, i) => !used.includes(i)); };
   function setSlot(i) { slot = i; for (const m of paint.keys()) m.color.set(TINT[i].paint); }
   function unpaint() { for (const [m, c] of paint) m.color.setHex(c); paint.clear(); }
 
   // ---------- lobby
-  function reset() { for (const p of [...R.values()]) dropPeer(p); bodies.length = walkers.length = 0; if (G.chal()?.net) G.endChal(''); race = mine = lastT = ask = reply = null; tried.clear(); $('netAsk').hidden = true; hits = []; seen = new Map(); goneKey = ''; slot = 0; unpaint(); const guest = !host; host = false; hostId = null; for (const t of traffic) t.net = null; if (guest) adoptTraffic(); makeTraffic(G.flow()); $('netL').hidden = true; }
+  function reset() { G.sounds([]); for (const p of [...R.values()]) dropPeer(p); bodies.length = walkers.length = 0; if (G.chal()?.net) G.endChal(''); race = mine = lastT = ask = reply = null; tried.clear(); $('netAsk').hidden = true; hits = []; seen = new Map(); goneKey = ''; slot = 0; unpaint(); const guest = !host; host = false; hostId = null; for (const t of traffic) t.net = null; if (guest) adoptTraffic(); makeTraffic(G.flow()); $('netL').hidden = true; }
   function stop(msg) { const n = net; net = null; n?.leave(); reset(); note = msg || ''; if (msg) G.toast(msg, 4); drawLobby(); }
   async function go(create) {
     if (busy || net) return; const name = cleanName($('netName').value), code = cleanCode($('netCode').value); if (!create && code.length < 4) { note = 'The code has four letters.'; return drawLobby(); } G.save.name = name === 'Driver' && !$('netName').value.trim() ? '' : name; G.store(); busy = create ? 'Opening a game' : 'Looking for that game'; note = ''; drawLobby();
-    try { const n = await Net.open(code, name, create), used = new Set(n.others().map(q => q.presence.c)); setSlot([0, 1, 2, 3].find(i => !used.has(i)) ?? 0); net = n; started = n.raw(); fresh = !create; sendT = seq = 0; if (create) { net.h0 = n.j; become(n.j); } if (G.openP()) G.openPanel(G.openP()); if (!create) G.toast('You are in. Look for your friends on the map', 4); }
-    catch (e) { note = { off: OFF, none: `No game found with the code ${code.toUpperCase()}. Check it with your friend.`, full: 'That game already has four players.' }[e.message] || (e.code === 'limit_reached' ? 'Too many games are open right now. Try again in a minute.' : e.code === 'not_permitted' || e.code === 'not_granted' ? OFF : 'Could not connect. Try again.'); if (!['none', 'full', 'off'].includes(e.message)) console.warn('multiplayer', e); } busy = ''; drawLobby();
+    try { const n = await Net.open(code, name, create), used = n.others().map(q => q.presence.c); setSlot(Math.max(0, freeSlot(used))); net = n; started = n.raw(); fresh = !create; sendT = seq = 0; if (create) { net.h0 = n.j; become(n.j); } if (G.openP()) G.openPanel(G.openP()); if (!create) G.toast('You are in. Look for your friends on the map', 4); }
+    catch (e) { note = { off: OFF, none: `No game found with the code ${code.toUpperCase()}. Check it with your friend.`, full: `That game already has ${MAX} players.` }[e.message] || (e.code === 'limit_reached' ? 'Too many games are open right now. Try again in a minute.' : e.code === 'not_permitted' || e.code === 'not_granted' ? OFF : 'Could not connect. Try again.'); if (!['none', 'full', 'off'].includes(e.message)) console.warn('multiplayer', e); } busy = ''; drawLobby();
   }
   const OFF = 'Playing together needs you to be signed in to Claude, and invited to this game by its owner. You can still play alone.';
+  function drawColours() {                                                // pick the colour of your car, before joining or during the game; taken ones are marked
+    const B = $('netCols'), by = new Map([...R.values()].map(p => [p.slot, p.name])), on = net ? slot : TINT[G.save.tint] ? G.save.tint : -1; if (!B.children.length) TINT.forEach((t, i) => { const b = el('button'); b.type = 'button'; b.style.setProperty('--c', t.paint); b.onclick = () => { if (net && [...R.values()].some(p => p.slot === i)) return; G.save.tint = i; G.store(); if (net) { setSlot(i); sendT = 0; } drawLobby(); }; B.append(b); });
+    TINT.forEach((t, i) => { const b = B.children[i], who = by.get(i); b.disabled = !!who; b.setAttribute('aria-pressed', i === on); b.title = who ? `${t.n}, taken by ${who}` : t.n; b.setAttribute('aria-label', b.title); }); $('netColN').textContent = on < 0 ? 'First free colour' : TINT[on].n;
+  }
   function drawLobby() {
-    const on = !!net; $('netOut').hidden = on; $('netIn').hidden = !on; $('netNote').textContent = busy ? `${busy}…` : note || (off ? OFF : ''); for (const i of ['netNew', 'netJoin']) $(i).disabled = !!busy || !!off; $('bNetN').textContent = on ? `${R.size + 1}/${MAX}` : ''; if (!on) return;
-    $('netBig').textContent = net.code.toUpperCase(); const L = $('netWho'), row = (name, s, x) => { const li = el('li'), d = el('i'); d.style.background = TINT[s].ui; li.append(d, el('b', name), el('span', x)); return li; }; L.replaceChildren(row(`${net.name} (you)`, slot, host ? 'Host' : ''), ...[...R.values()].sort((a, b) => a.j - b.j).map(p => row(p.name, p.slot, awake(p) ? p.id === hostId ? 'Host' : '' : 'Away'))); for (let i = R.size + 1; i < MAX; i++) L.append(el('li', 'Free place', 'free'));
+    drawColours(); const on = !!net; $('netOut').hidden = on; $('netIn').hidden = !on; $('netNote').textContent = busy ? `${busy}…` : note || (off ? OFF : ''); for (const i of ['netNew', 'netJoin']) $(i).disabled = !!busy || !!off; $('bNetN').textContent = on ? `${R.size + 1}/${MAX}` : ''; if (!on) return;
+    $('netBig').textContent = net.code.toUpperCase(); const L = $('netWho'), row = (name, s, x) => { const li = el('li'), d = el('i'); d.style.background = TINT[s].ui; li.append(d, el('b', name), el('span', x)); return li; }; L.replaceChildren(row(`${net.name} (you)`, slot, host ? 'Host' : ''), ...[...R.values()].sort((a, b) => a.j - b.j).map(p => row(p.name, p.slot, awake(p) ? p.id === hostId ? 'Host' : '' : 'Away'))); const left = MAX - R.size - 1; if (left) L.append(el('li', left === 1 ? '1 free place' : `${left} free places`, 'free'));
     const on2 = live(); $('netHow').textContent = on2 ? `Race on: ${G.CH[race.c].n}` : 'Choose a race. Your friends are asked if they want to join, and everybody who does starts together.'; $('netRaces').hidden = !!on2; $('netStop').hidden = !host || !on2 || race.t0 === null;
   }
   function list() {                                                       // the small list on the driving screen
-    const E = $('netL'), live = race && !race.z && race.t0 !== null && race.g.includes(net.me), P = G.pos(); E.hidden = false; const rows = live ? order().map((q, i) => [q.slot, `${i + 1}  ${q.me ? 'You' : q.name}`, q.t !== null ? G.fmt(q.t) : q.out ? 'Out' : `Gate ${q.gate + 1}`, q.me]) : [[slot, 'You', net.code.toUpperCase(), 1], ...[...R.values()].map(p => { const d = p.x === undefined ? 0 : Math.hypot(p.x - P.x, p.z - P.z); return [p.slot, p.name, !awake(p) ? 'Away' : d > 950 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`]; })];
+    const E = $('netL'), live = race && !race.z && race.t0 !== null && race.g.includes(net.me), P = G.pos(); E.hidden = false; const rows = live ? order().map((q, i) => [q.slot, `${i + 1}  ${q.me ? 'You' : q.name}`, q.t !== null ? G.fmt(q.t) : q.out ? 'Out' : `Gate ${q.gate + 1}`, q.me]) : [[slot, 'You', net.code.toUpperCase(), 1], ...[...R.values()].map(p => { const w = p.ride && (p.ride[0] === net.me ? 'With you' : `With ${R.get(p.ride[0])?.name || 'a friend'}`); if (w) return [p.slot, p.name, w]; const d = p.x === undefined ? 0 : Math.hypot(p.x - P.x, p.z - P.z); return [p.slot, p.name, !awake(p) ? 'Away' : d > 950 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`]; })]; const cap = innerHeight <= 480 && document.body.classList.contains('touch') ? 4 : MAX;
+    if (rows.length > cap) { if (live) { const i = clamp(rows.findIndex(r => r[3]) - 2, 0, rows.length - cap); rows.splice(0, i); } else { const near = p => p.x === undefined ? 1e9 : Math.hypot(p.x - P.x, p.z - P.z), L = [...R.values()], own = rows.shift(); rows.splice(0, rows.length, own, ...rows.map((r, i) => [near(L[i]), r]).sort((a, b) => a[0] - b[0]).map(q => q[1])); } rows.length = cap; }   // a phone held sideways has room for four: the nearest, or the places around yours
     while (E.children.length > rows.length) E.lastChild.remove(); rows.forEach(([s, n, x, me], i) => { let r = E.children[i]; if (!r) { r = el('li'); r.append(el('i'), el('b'), el('span')); E.append(r); } r.className = me ? 'me' : ''; r.children[0].style.background = TINT[s].ui; r.children[1].textContent = n; r.children[2].textContent = x; }); $('bNetN').textContent = `${R.size + 1}/${MAX}`;
   }
   M.place = () => { const L = order(), i = L.findIndex(q => q.me); return i < 0 ? '' : `Position ${i + 1} of ${L.length}`; };

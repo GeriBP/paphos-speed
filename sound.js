@@ -24,7 +24,7 @@ export function startAudio(vol) {
 }
 export function wire(ctx, vol) {                                           // also used by the tests, with an offline context
   ac = ctx; o = {}; out = ac.createGain(); out.gain.value = vol; const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; out.connect(comp).connect(ac.destination);
-  const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; o.nb = nb; far.clear();
   const G = (v = 0, to = out) => { const g = ac.createGain(); g.gain.value = v; g.connect(to); return g; };
   const F = (type, f, q, to) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
   const osc = (type, to) => { const s = ac.createOscillator(); s.type = type; s.connect(to); s.start(); return s; };
@@ -36,18 +36,38 @@ export function wire(ctx, vol) {                                           // al
 export function setVol(v) { if (out) out.gain.value = v; }
 export function pauseAudio(p) { if (ac) p ? ac.suspend() : ac.resume(); }
 const shot = (b, v, at = ac.currentTime, rate = 1, to = o.eng) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g).connect(to); s.start(at); };
-export function engine(rpm, load, boost, skid, speed, on, { kind = 'sti', red = 7600, inside = false, tow = 0, t = ac?.currentTime } = {}) {
+const loud = (set, rpm, load) => (set === 'sti' ? 1 : set === 'six' ? .85 : set === 'vtec' ? .72 + .3 * clamp((rpm - 5800) / 500, 0, 1) * load : .6) * (.62 + .22 * Math.min(1, rpm / 6500) + .5 * load);
+export function engine(rpm, load, boost, skid, speed, on, { kind = 'sti', red = 7600, inside = false, running = false, tow = 0, t = ac?.currentTime } = {}) {
   if (!ac) return; const set = setOf(kind), sti = set === 'sti';
-  if (on && (!o.on || o.v?.set !== set)) { if (o.v && o.v.set !== set) { const w = o.v; w.g.gain.setTargetAtTime(0, t, .03); setTimeout(() => w.stop(), 400); o.v = null; } o.v ||= voice(ac, set, o.eng); o.t0 = t; shot(clips.start, sti ? .5 : .4, t, sti ? 1 : 1.12); } o.on = on;
+  if (on && (!o.on || o.v?.set !== set)) { if (o.v && o.v.set !== set) { const w = o.v; w.g.gain.setTargetAtTime(0, t, .03); setTimeout(() => w.stop(), 400); o.v = null; } o.v ||= voice(ac, set, o.eng); o.t0 = running ? -9 : t; if (!running) shot(clips.start, sti ? .5 : .4, t, sti ? 1 : 1.12); } o.on = on;
   if (o.v) {
     const age = t - o.t0, crank = on && age < CRANK, wob = rpm < 1300 ? Math.sin(t * 5.1) * 9 + Math.sin(t * 13.7) * 7 : 0, r = Math.max(rpm, on ? Math.min(rpm + flare(age), 2300) : 0) + wob; let l = Math.max(load, age < CRANK + .3 && !crank ? .6 : 0); if (rpm > red * .985 && load > .3 && t * 15 % 1 < .45) l = 0;   // the limiter cuts in and out
-    o.load += (l - o.load) * .35; o.v.play(t, on ? r : 420, clamp(o.load, 0, 1), !on || crank ? 0 : (sti ? 1 : set === 'six' ? .85 : set === 'vtec' ? .72 + .3 * clamp((rpm - 5800) / 500, 0, 1) * o.load : .6) * (.62 + .22 * Math.min(1, rpm / 6500) + .5 * o.load), on ? .03 : .16);
+    o.load += (l - o.load) * .35; o.v.play(t, on ? r : 420, clamp(o.load, 0, 1), !on || crank ? 0 : loud(set, rpm, o.load), on ? .03 : .16);
     if (sti) { o.peak = Math.max(o.peak - .02, load > .6 && rpm > 3900 ? 1 : 0); if (o.peak > .5 && load < .15) { o.peak = 0; const n = 2 + Math.floor(Math.random() * 4); let at = t + .07; for (let i = 0; i < n; i++) { shot(clips.pop, .16 + Math.random() * .22, at, .8 + Math.random() * .5); at += .05 + Math.random() * .13; } } }   // crackle when you lift off
   }
   o.cab.frequency.setTargetAtTime(inside ? 1500 : 9000, t, .08); o.boom.gain.setTargetAtTime(inside ? 4 : 0, t, .08);
   o.turbo.frequency.setTargetAtTime(1900 + boost * 5600 + rpm * .12, t, .12); o.turboG.gain.setTargetAtTime(on ? boost * boost * .006 : 0, t, .1); o.spool.frequency.setTargetAtTime(1500 + boost * 3800, t, .12); o.spoolG.gain.setTargetAtTime(on ? boost * (.03 + load * .09) : 0, t, .1);
   o.skidG.gain.setTargetAtTime(skid * .3, t, .05); o.windG.gain.setTargetAtTime(Math.min(.28, speed * speed * .00012) * (1 - .65 * tow), t, .1); o.wf.frequency.setTargetAtTime(250 + speed * 16, t, .1);
 }
+
+// The cars of the other players: the nearest few, each from its own side, duller and quieter with distance.
+// q: id, kind, rpm, load, skid, horn, d (metres from the camera), pan (-1 left to 1 right), away (m/s, for the pitch as it passes)
+const REACH = 170, far = new Map();
+function farCar(set) {
+  const G = (v, to) => { const g = ac.createGain(); g.gain.value = v; g.connect(to); return g; }, pan = ac.createStereoPanner?.() || ac.createGain(), air = ac.createBiquadFilter(), src = []; pan.connect(out); air.type = 'lowpass'; air.frequency.value = 6000; air.Q.value = .5; air.connect(pan);
+  const skid = G(0, air), bp = ac.createBiquadFilter(), n = ac.createBufferSource(), horn = G(0, air); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 3.5; n.buffer = o.nb; n.loop = true; n.connect(bp).connect(skid); src.push(n); for (const f of [370, 466]) { const s = ac.createOscillator(); s.type = 'square'; s.frequency.value = f; s.connect(horn); src.push(s); } src.forEach(s => s.start());
+  return { set, v: voice(ac, set, air), air, pan, skid, horn, load: 0, end() { const t = ac.currentTime; for (const g of [this.v.g, skid, horn]) g.gain.setTargetAtTime(0, t, .08); setTimeout(() => { this.v.stop(); src.forEach(s => s.stop()); pan.disconnect(); }, 600); } };
+}
+export function others(list, max = 5) {
+  if (!ac || !o.nb) return; const t = ac.currentTime, L = list.filter(q => q.d < REACH).sort((a, b) => a.d - b.d).slice(0, max), keep = new Set();
+  for (const q of L) {
+    const set = setOf(q.kind); if (!SETS[set]?.done) { if (!SETS[set]) build(set); continue; } let c = far.get(q.id); if (c && c.set !== set) { c.end(); c = null; } if (!c) far.set(q.id, c = farCar(set)); keep.add(q.id);
+    const g = clamp((REACH - q.d) / 50, 0, 1) / (1 + (q.d / 14) ** 1.4), dop = 343 / (343 + clamp(q.away || 0, -90, 90)); c.load += (clamp(q.load, 0, 1) - c.load) * .2; c.v.play(t, q.rpm * dop, c.load, loud(set, q.rpm, c.load) * g, .06);
+    c.air.frequency.setTargetAtTime(700 + 7300 / (1 + (q.d / 40) ** 2), t, .1); c.pan.pan?.setTargetAtTime(clamp(q.pan, -1, 1) * .8, t, .08); c.skid.gain.setTargetAtTime(clamp(q.skid, 0, 1) * .3 * g, t, .06); c.horn.gain.setTargetAtTime(q.horn ? .07 * g * 1.6 : 0, t, .02);
+  }
+  for (const [id, c] of far) if (!keep.has(id)) { c.end(); far.delete(id); }
+}
+export const heardCars = () => [...far.keys()];
 const blip = (g, v, d) => { if (!ac) return; const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); };
 export const thump = v => o.hitG && blip(o.hitG, Math.min(1.6, v), .35), horn = on => o.hornG && o.hornG.gain.setTargetAtTime(on ? .07 : 0, ac.currentTime, .01);
 export function bov(v) { if (!o.bovG) return; const t = ac.currentTime; o.bf.frequency.cancelScheduledValues(t); o.bf.frequency.setValueAtTime(4200, t); o.bf.frequency.exponentialRampToValueAtTime(1300, t + .3); blip(o.bovG, v * .34, .34); }   // the pressure let go between gears
