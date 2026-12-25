@@ -23,7 +23,7 @@ export function hand(fist) {
       const chain = (c, k, e) => { for (let i = 0; i < c.length - 1; i++) { const a = c[i], b = c[i + 1]; e = i ? sm(e, cap(x, y, z, a, b, a[3], b[3]), .003) : cap(x, y, z, a, b, a[3], b[3]); } return e; };
       let f = 1; for (const c of fing) { const e = chain(c); f = f === 1 ? e : sm(f, e, .0022); } d = sm(d, f, .009); d = sm(d, chain(th), .012); d = sm(d, cap(x, y, z, [.008, .06, -.018], [.006, .03, -.034], .0125, .011), .014);                          // the ball of the thumb
       for (const [z0] of F4) { const q = Math.hypot(x - (fist ? .031 : .0275), y - .0185, z - z0) - .0035; d = sm(d, q, .007); } return d; };                       // knuckles
-    const m = surface(s, [-.045, -.075, -.075], [.06, .125, .062], fist ? .0036 : .0062), tips = [...fing, th].map(c => c.at(-1));
+    const m = surface(s, [-.045, -.075, -.075], [.06, .125, .062], fist ? .0044 : .0066), tips = [...fing, th].map(c => c.at(-1));
     // how light each point is: nails a little lighter, folds between the fingers and at the joints a little darker and redder
     m.k = m.P.map(p => { let k = 0; for (const [i, t] of tips.entries()) if (Math.hypot(p[0] - t[0], p[1] - t[1], p[2] - t[2]) < .0135) k = Math.max(k, .35); for (const c of [...fing, th]) for (let i = 1; i < c.length - 1; i++) { const q = Math.hypot(p[0] - c[i][0], p[1] - c[i][1], p[2] - c[i][2]); if (q < c[i][3] * 1.3) k = Math.min(k, -.3); } return k; }); return m;
   })();
