@@ -173,7 +173,7 @@ export function patch(mat, vert, frag, extraV = '', extraF = '', emis = '') {
   mat.onBeforeCompile = s => {
     s.uniforms.uNight = uni.night; s.uniforms.uTime = uni.time; Object.assign(s.uniforms, TEX); if (mat.userData.u) Object.assign(s.uniforms, mat.userData.u);
     s.vertexShader = 'varying vec3 vW;' + extraV + '\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW=(modelMatrix*vec4(position,1.)).xyz;' + vert);
-    s.fragmentShader = 'varying vec3 vW;uniform float uNight,uTime;' + TEXF + extraF + '\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + frag).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emis);
+    s.fragmentShader = 'varying vec3 vW;uniform float uNight,uTime;\n' + s.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>\n' + TEXF + extraF).replace('#include <color_fragment>', '#include <color_fragment>\n' + frag).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emis);
     if (mat.userData.n) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + mat.userData.n);
   };
   if (mat.userData.keep) { const o = mat.onBeforeCompile; mat.onBeforeCompile = s => { o(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')); }; }
