@@ -6,7 +6,8 @@ import { HOTELS } from './real.js';
 import { siteAreas } from './sites.js';
 import { CORE, KTIMA, outside } from './ktima.js';
 import { TEX, TEXF } from './tex.js';
-import { treeGeos, mergeUV, foliage } from './district.js';
+import { mergeUV } from './district.js';
+import { plantTrees } from './trees.js';
 
 export const W = {};               // everything other modules need to know about the map
 // phones get a lighter city: a browser tab there may use far less memory than on a computer
@@ -304,7 +305,7 @@ export class Near {
   }
   update(x, z, force) {
     if (!force && Math.hypot(x - this.x, z - this.z) < 25) return false; this.x = x; this.z = z;
-    const R = this.R * (W.quality ?? 1), c = Math.ceil(R / 100), X = Math.floor(x / 100), Z = Math.floor(z / 100); let n = 0; this.live.length = 0;
+    const R = this.fn ? this.fn() : this.R * (W.quality ?? 1), c = Math.ceil(R / 100), X = Math.floor(x / 100), Z = Math.floor(z / 100); let n = 0; this.live.length = 0;
     for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) for (const id of this.hash.get((X + i) * 1009 + Z + j) || []) {
       const t = this.items[id]; if (n >= this.cap || t.gone) continue; const D = Math.hypot(t[0] - x, t[1] - z); if (D > R || D < this.r0) continue;
       this.place(DUMMY, t, id); DUMMY.updateMatrix(); this.m.setMatrixAt(n, DUMMY.matrix); if (this.tint) this.m.setColorAt(n, TC.set(this.tint(t, id))); this.live.push(t); n++;
@@ -314,14 +315,20 @@ export class Near {
 }
 export const CARC = ['#f1f1ee', '#e9e9e6', '#c9ccd0', '#8d9299', '#3b3e44', '#a3232a', '#27466f', '#d8d3c4', '#5c6b52', '#f4f4f2'];
 export const KINDN = ['hatch', 'suv', 'pickup', 'sedan', 'van'];
+// trees and bushes in the gardens and yards around the houses, which the map does not know: [x, z, kind]
+function gardens(have) {
+  const G = new Map(), C = 5, key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C), taken = (x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of G.get(key(x + i * C, z + j * C)) || []) if (Math.hypot(q[0] - x, q[1] - z) < r) return true; return false; }, add = q => { const k = key(q[0], q[1]); (G.get(k) || G.set(k, []).get(k)).push(q); }; have.forEach(add);
+  const hard = W.areas.filter(a => [5, 6, 7, 8, 9, 10, 11].includes(a[0])).map(a => { const p = ring(a.slice(1)); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } return [x0, x1, z0, z1, p]; }), inP = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }, paved = (x, z) => hard.some(a => x > a[0] && x < a[1] && z > a[2] && z < a[3] && inP(a[4], x, z)), out = [], KIND = [[11, .34], [10, .46], [7, .60], [6, .72], [12, .80], [2, .88], [8, .93], [9, .96], [5, .985], [4, 1]];
+  W.buildings.forEach((b, i) => { if (b[0] !== 0 && rnd(i, 1) < .5) return; const p = ring(b.slice(3)), n = 1 + Math.floor(rnd(i, 2) * 3.4); let cx = 0, cz = 0; for (const q of p) { cx += q[0] / p.length; cz += q[1] / p.length; }
+    for (let k = 0; k < n; k++) { const e = Math.floor(rnd(i, k + 10) * p.length), a = p[e], c = p[(e + 1) % p.length], t = rnd(i, k + 20), l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; let nx = (c[1] - a[1]) / l, nz = -(c[0] - a[0]) / l; if (nx * (a[0] - cx) + nz * (a[1] - cz) < 0) { nx = -nx; nz = -nz; } const h = rnd(i, k + 40), kind = KIND.find(q => h < q[1])[0], big = kind === 7 || kind === 5 || kind === 6 || kind === 4, d = (big ? 3.4 : 1.6) + rnd(i, k + 30) * 4, x = a[0] + (c[0] - a[0]) * t + nx * d, z = a[1] + (c[1] - a[1]) * t + nz * d;
+      if (offRoad(x, z) < (big ? 2 : 1) || !isLand(x, z) || !isLand(x + 4, z) || !isLand(x, z + 4) || hitWalls(x, z, big ? 2.3 : .9) || taken(x, z, big ? 3.6 : 2.2) || paved(x, z)) continue; const q = [x, z, kind]; add(q); out.push(q); } });
+  return out;
+}
 export function buildProps(scene) {
   W.near = []; const V = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
   const cyl = (a, b, h, s = 6) => new THREE.CylinderGeometry(a, b, h, s, 1, true), ico = r => new THREE.IcosahedronGeometry(r, 1);
   const lump = (r, s) => { const g = ico(r), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = .8 + .4 * rnd(Math.round(p.getX(i) * 50) + s, Math.round(p.getY(i) * 50) + Math.round(p.getZ(i) * 50) * 3); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; };
-  const G = treeGeos(), kinds = [[G.palm, 520, q => q[2] === 0], [G.olive, 420, (q, i) => q[2] === 1 && i % 2], [G.street, 420, (q, i) => q[2] === 1 && !(i % 2)], [G.cyp, 520, q => q[2] === 2], [G.boug, 420, q => q[2] === 3]];
-  const F = treeGeos(true), far = [F.palm, F.olive, F.street, F.cyp, F.boug];
-  kinds.forEach(([g, R, f], t) => { const L = W.trees.filter(f).map(q => [q[0] / 10, q[1] / 10]).filter(q => offRoad(q[0], q[1]) > .3), pl = (d, q, i) => { const s = .8 + rnd(i, t) * .5; d.position.set(q[0], groundH(q[0], q[1]) - .05, q[1]); d.rotation.set(0, rnd(i, 8) * 6.3, 0); d.scale.set(s, s * (.9 + rnd(i, 4) * .25), s); };
-    W.near.push(new Near(scene, mergeUV(g), foliage(), L, 105, 420, pl), new Near(scene, mergeUV(far[t]), foliage(), L, R, 1500, pl, null, false, 105)); });
+  { const L = W.trees.map(q => [q[0] / 10, q[1] / 10, q[2]]).filter(q => offRoad(q[0], q[1]) > .3); W.near.push(...plantTrees(scene, W.renderer, [...L, ...gardens(L)], { Near, y: groundH, rnd, phone: W.phone })); }
   // street lamps
   // each one stands on the pavement behind the kerb: spots that fall on another carriageway or a junction move across the street or are left out
   const lamps = [], lampAt = new Map(), cell = (x, z) => Math.floor(x / 12) * 10007 + Math.floor(z / 12), crowded = (x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of lampAt.get(cell(x + i * 12, z + j * 12)) || []) if (Math.hypot(q[0] - x, q[1] - z) < 12) return true; return false; };

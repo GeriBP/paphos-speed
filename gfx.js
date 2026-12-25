@@ -58,9 +58,18 @@ gPart=vec4(gDirect,gStick,0.,diffuseColor.a);`;
   C.lights_fragment_begin = s.slice(0, a) + `#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
   { getDirectionalLightInfo( directionalLights[ 0 ], directLight );
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-  if(receiveShadow&&dot(geometryNormal,directLight.direction)>-.4)directLight.color*=sunShadow();
+  #ifdef LEAF
+  if(receiveShadow)
+  #else
+  if(receiveShadow&&dot(geometryNormal,directLight.direction)>-.4)
   #endif
-  RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
+  directLight.color*=sunShadow();
+  #endif
+  RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  #ifdef LEAF
+  { float th=max(0.,.35-dot(geometryNormal,directLight.direction)),bk=pow(max(0.,-dot(geometryViewDir,directLight.direction)),4.); reflectedLight.directDiffuse+=directLight.color*material.diffuseColor*vec3(1.,1.05,.42)*(.10*th+.16*bk); }
+  #endif
+  }
   { vec3 gW=cameraPosition+vAir,gN=inverseTransformDirection(geometryNormal,viewMatrix); reflectedLight.directDiffuse+=lampLight(gW,gN)*BRDF_Lambert(material.diffuseColor); }
 #endif
 ` + s.slice(b); }

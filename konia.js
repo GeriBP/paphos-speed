@@ -2,7 +2,8 @@
 // and the restaurants after it: the Mansion of Stavroula, the white corner house opposite and O Firis.
 import * as THREE from 'three';
 import { W, rnd, groundH, hashWall, cut, offRoad, Near } from './world.js';
-import { treeGeos, mergeUV, foliage } from './district.js';
+import { mergeUV } from './district.js';
+import { plantGeo, foliage, fit } from './trees.js';
 import { C, ccw } from './kit.js';
 import { M4, lawn, palm, ell } from './custom.js';
 import { highway } from './highway.js';
@@ -30,14 +31,12 @@ const tree = (x, z, k = 1) => W.trees.push([Math.round(x * 10), Math.round(z * 1
 // plants with real leaves, drawn round the player like the other trees: [x, z, size, height above the ground, kind, spread]
 const GREEN = []; const plant = (x, z, s, y = 0, k = 'bush', w = 1) => GREEN.push([x, z, s, y, k, w]);
 export function greenery(scene) {
-  const G = treeGeos(), F = treeGeos(true), T = { bush: ['#c9e07a', G.boug, F.boug], hedge: ['#b4cc86', G.boug, F.boug], russet: ['#d79a6c', G.street, F.street], pine: ['#7f9a68', G.olive, F.olive] };
+  const T = { bush: ['#ffffff', 'shrub'], hedge: ['#e4efdc', 'shrub'], russet: ['#ff9a5c', 'street'], pine: ['#c9d8bd', 'pine'] };
   for (const k in T) {
-    const L = GREEN.filter(q => q[4] === k), [tint, g, far] = T[k]; if (!L.length) continue; const pl = (d, q, i) => { d.position.set(q[0], groundH(q[0], q[1]) + q[3], q[1]); d.rotation.set(0, rnd(i, 8) * 6.3, 0); d.scale.set(q[2] * q[5], q[2], q[2] * q[5]); };
-    for (const [geo, R, r0, sh] of [[g, 90, 0, true], [far, 420, 90, false]]) { W.near.push(new Near(scene, plain(mergeUV(geo), k, new THREE.Color(tint)), foliage(), L, R, 200, pl, null, sh, r0)); }
+    const L = GREEN.filter(q => q[4] === k), [tint, g] = T[k]; if (!L.length) continue; const pl = (d, q, i) => { d.position.set(q[0], groundH(q[0], q[1]) + q[3], q[1]); d.rotation.set(0, rnd(i, 8) * 6.3, 0); d.scale.set(q[2] * q[5], q[2], q[2] * q[5]); };
+    W.near.push(fit(new Near(scene, plantGeo(g), foliage(), L, 320, 200, pl, () => tint)));
   }
 }
-// the bougainvillea shape without its flowers makes a good shrub
-function plain(g, k, tint) { const c = g.attributes.color, shrub = k === 'bush' || k === 'hedge'; for (let i = 0; i < c.count; i++) { let r = c.getX(i), a = c.getY(i), b = c.getZ(i); if (shrub && (r > a * 1.25 || b > a * 1.1)) { const l = (r + a + b) / 3; r = l * .75; a = l * 1.05; b = l * .45; } c.setXYZ(i, r * tint.r * 1.5, a * tint.g * 1.5, b * tint.b * 1.5); } return g; }
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 // a paved band that follows the ground; c: a colour, or a function of the place
 function lay(K, p, w, up, c, k, off = 0, skip) {
