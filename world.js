@@ -208,7 +208,7 @@ export function buildGround(scene) {
    vec3 c=diffuseColor.rgb; vec2 w=vW.xz; float D=length(cameraPosition-vW); vec3 a3=vn3(w*.055),b3=vn3(w*.6+3.); float mx=max(c.r,max(c.g,c.b)),sat=(mx-min(c.r,min(c.g,c.b)))/max(mx,.01); gr=smoothstep(.0,.04,c.g-c.r); man=1.-smoothstep(.12,.22,sat);
    vec2 w2=vec2(w.x*.8-w.y*.6,w.x*.6+w.y*.8); float nr=smoothstep(60.,14.,D);
    vec3 s1=texture2D(tSoil,w*.2).rgb,s2=texture2D(tSoil,w2*.061).rgb; vec3 sd=mix(s2,s1,.35+.35*nr)/vec3(.30,.225,.13);
-   vec3 soil=mix(c,vec3(.36,.275,.165),.45)*sd*(.74+.5*a3.r); float weed=smoothstep(.50,.66,a3.g*.6+b3.r*.4); vec3 wd=texture2D(tGrass,w*.27).rgb*vec3(3.2,2.0,2.2); soil=mix(soil,wd*vec3(.62,.62,.42),weed*.62); soil*=.82+.36*b3.g;
+   vec3 soil=mix(c,vec3(.36,.293,.200),.55)*sd*(.74+.5*a3.r); float weed=smoothstep(.50,.66,a3.g*.6+b3.r*.4); vec3 wd=texture2D(tGrass,w*.27).rgb*vec3(3.2,2.0,2.2); soil=mix(soil,wd*vec3(.60,.60,.46),weed*.62); soil*=.82+.36*b3.g;
    vec3 g1=texture2D(tGrass,w*.33).rgb,g2=texture2D(tGrass,w2*.083).rgb; vec3 gd=mix(g2,g1,.3+.45*nr)/vec3(.074,.125,.016); vec3 lawn=mix(vec3(.105,.165,.032),vec3(.20,.20,.06),smoothstep(.5,.72,a3.b*.55+b3.b*.45)); vec3 grass=mix(c*.75,lawn,.72)*mix(vec3(1.),gd,.8)*(.82+.36*b3.r);
    float wl=texture2D(tWall,w*.4).r; vec3 pav=c*(.80+.4*wl)*(.80+.24*a3.r+.18*b3.g); diffuseColor.rgb=mix(mix(soil,grass,gr),pav,man);`, '', 'uniform sampler2D uD,uK;float gr=0.,man=0.;');
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m);
@@ -300,20 +300,26 @@ export class Near {
 }
 export const CARC = ['#f1f1ee', '#e9e9e6', '#c9ccd0', '#8d9299', '#3b3e44', '#a3232a', '#27466f', '#d8d3c4', '#5c6b52', '#f4f4f2'];
 export const KINDN = ['hatch', 'suv', 'pickup', 'sedan', 'van'];
-// trees and bushes in the gardens and yards around the houses, which the map does not know: [x, z, kind]
-function gardens(have) {
+// what stands where, seen from above, 2 or 4 m to the pixel. red: inside a building, green: something paved or a wall close by, blue: near homes
+function siteMask() {
+  const m = W.phone ? 4 : 2.5, x0 = W.gx0, z0 = W.gz0, w = Math.ceil((W.nx - 1) * W.G / m), h = Math.ceil((W.nz - 1) * W.G / m), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: true }), path = p => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); }, B = W.buildings.map(b => ring(b.slice(3)));
+  c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.setTransform(1 / m, 0, 0, 1 / m, -x0 / m, -z0 / m); c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; c.fillStyle = '#00f'; for (const p of B) c.fillRect(p[0][0] - 28, p[0][1] - 28, 56, 56);
+  c.fillStyle = c.strokeStyle = '#0f0'; for (const a of W.areas) if ([5, 6, 7, 8, 9, 10, 11].includes(a[0])) { path(ring(a.slice(1))); c.lineWidth = 3; c.closePath(); c.fill(); c.stroke(); } for (const e of W.edges) { path(e.p); c.lineWidth = e.w + (e.c <= 4 ? 7 : 3.5); c.stroke(); } for (const p of B) { path(p); c.closePath(); c.lineWidth = 3.4; c.stroke(); }
+  c.fillStyle = '#f00'; for (const p of B) { path(p); c.closePath(); c.fill(); } const d = c.getImageData(0, 0, w, h).data; cv.width = 1; return (x, z) => { const i = Math.floor((x - x0) / m), j = Math.floor((z - z0) / m); if (i < 0 || j < 0 || i >= w || j >= h) return 3; const k = (j * w + i) * 4; return (d[k] > 200 ? 1 : 0) + (d[k + 1] > 90 ? 2 : 0) + (d[k + 2] > 120 ? 4 : 0); };
+}
+// trees and bushes in gardens, yards and on open land, which the map does not know: [x, z, kind]
+function gardens(have, site) {
   const G = new Map(), C = 5, key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C), taken = (x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of G.get(key(x + i * C, z + j * C)) || []) if (Math.hypot(q[0] - x, q[1] - z) < r) return true; return false; }, add = q => { const k = key(q[0], q[1]); (G.get(k) || G.set(k, []).get(k)).push(q); }; have.forEach(add);
-  const hard = W.areas.filter(a => [5, 6, 7, 8, 9, 10, 11].includes(a[0])).map(a => { const p = ring(a.slice(1)); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); } return [x0, x1, z0, z1, p]; }), inP = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }, paved = (x, z) => hard.some(a => x > a[0] && x < a[1] && z > a[2] && z < a[3] && inP(a[4], x, z)), out = [], KIND = [[11, .27], [10, .36], [7, .56], [6, .70], [12, .80], [2, .87], [8, .92], [9, .95], [5, .985], [4, 1]];
-  W.buildings.forEach((b, i) => { if (b[0] > 3) return; const p = ring(b.slice(3)), n = (b[0] === 0 ? 3 : 2) + Math.floor(rnd(i, 2) * 4.4); let cx = 0, cz = 0; for (const q of p) { cx += q[0] / p.length; cz += q[1] / p.length; }
-    for (let k = 0; k < n; k++) { const e = Math.floor(rnd(i, k + 10) * p.length), a = p[e], c = p[(e + 1) % p.length], t = rnd(i, k + 20), l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; let nx = (c[1] - a[1]) / l, nz = -(c[0] - a[0]) / l; if (nx * (a[0] - cx) + nz * (a[1] - cz) < 0) { nx = -nx; nz = -nz; } const h = rnd(i, k + 40), kind = KIND.find(q => h < q[1])[0], big = kind === 7 || kind === 5 || kind === 6 || kind === 4, d = (big ? 3.4 : 1.6) + rnd(i, k + 30) ** 1.5 * 9, x = a[0] + (c[0] - a[0]) * t + nx * d, z = a[1] + (c[1] - a[1]) * t + nz * d;
-      if (offRoad(x, z) < (big ? 2 : 1) || !isLand(x, z) || !isLand(x + 4, z) || !isLand(x, z + 4) || hitWalls(x, z, big ? 2.3 : .9) || taken(x, z, big ? 3.6 : 2.2) || paved(x, z)) continue; const q = [x, z, kind]; add(q); out.push(q); } });
+  const out = [], HOME = [[11, .27], [10, .35], [7, .57], [6, .71], [12, .81], [2, .87], [8, .92], [9, .95], [5, .985], [4, 1]], WILD = [[11, .55], [6, .80], [5, .90], [7, 1]], S = 10.5; let n = 0;
+  for (let z = W.gz0 + 40; z < W.gz0 + (W.nz - 2) * W.G; z += S) for (let x = W.gx0 + 40; x < W.gx0 + (W.nx - 2) * W.G; x += S) { n++; const X = x + rnd(n, 3) * S, Z = z + rnd(n, 4) * S, s = site(X, Z), home = s & 4; if (s & 3) continue; const grove = Math.sin(X * .011 + 1.7) * Math.cos(Z * .013) + Math.sin(X * .031 - Z * .027) * .5; if (rnd(n, 5) > (home ? .62 : grove > .55 ? .5 : .11)) continue;
+    const h = rnd(n, 6), kind = (home ? HOME : WILD).find(q => h < q[1])[0], big = kind === 7 || kind === 5 || kind === 6 || kind === 4; if (big && (site(X + 2.5, Z) | site(X - 2.5, Z) | site(X, Z + 2.5) | site(X, Z - 2.5)) & 3) continue; if (!isLand(X, Z) || !isLand(X + 6, Z) || !isLand(X, Z + 6) || !isLand(X - 6, Z) || !isLand(X, Z - 6) || taken(X, Z, big ? 3.6 : 2.2) || hitWalls(X, Z, .8)) continue; const q = [X, Z, kind]; add(q); out.push(q); }
   return out;
 }
 export function buildProps(scene) {
   W.near = []; const V = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
   const cyl = (a, b, h, s = 6) => new THREE.CylinderGeometry(a, b, h, s, 1, true), ico = r => new THREE.IcosahedronGeometry(r, 1);
   const lump = (r, s) => { const g = ico(r), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = .8 + .4 * rnd(Math.round(p.getX(i) * 50) + s, Math.round(p.getY(i) * 50) + Math.round(p.getZ(i) * 50) * 3); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; };
-  { const L = W.trees.map(q => [q[0] / 10, q[1] / 10, q[2], q[3]]).filter(q => q[3] || offRoad(q[0], q[1]) > .3); W.near.push(...plantTrees(scene, W.renderer, [...L, ...gardens(L)], { Near, y: groundH, rnd, phone: W.phone })); }
+  { const site = siteMask(), L = W.trees.map(q => [q[0] / 10, q[1] / 10, q[2], q[3]]).filter(q => q[3] || offRoad(q[0], q[1]) > .3 && !(site(q[0], q[1]) & 1)); W.near.push(...plantTrees(scene, W.renderer, [...L, ...gardens(L, site)], { Near, y: groundH, rnd, phone: W.phone })); }
   // street lamps
   // each one stands on the pavement behind the kerb: spots that fall on another carriageway or a junction move across the street or are left out
   const lamps = [], lampAt = new Map(), cell = (x, z) => Math.floor(x / 12) * 10007 + Math.floor(z / 12), crowded = (x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of lampAt.get(cell(x + i * 12, z + j * 12)) || []) if (Math.hypot(q[0] - x, q[1] - z) < 12) return true; return false; };
