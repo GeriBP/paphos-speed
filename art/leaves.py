@@ -67,22 +67,23 @@ for L in range(3):
 C.done()
 C = Cell(512, 512, 512, 512); branch(C, 12, 27, 9, [(84, 112, 50), (74, 98, 46)], per=5, layers=2)                                                                # bougainvillea: three papery bracts round a small flower
 for i in range(330):
-    r = 235 * math.sqrt(R.random()); a = R.random() * 6.283; x, y = 256 + math.cos(a) * r, 246 + math.sin(a) * r * .95; t = i / 330; c = [(196, 40, 122), (176, 30, 112), (212, 62, 140), (188, 44, 134)][R.integers(4)]; b = R.random() * 6.28; s = R.uniform(10, 17); v = .55 + .55 * t
+    r = 235 * math.sqrt(R.random()); a = R.random() * 6.283; x, y = 256 + math.cos(a) * r, 246 + math.sin(a) * r * .95; t = i / 330; c = [(206, 44, 126), (186, 34, 112), (224, 72, 146), (200, 50, 138)][R.integers(4)]; b = R.random() * 6.28; s = R.uniform(10, 17); v = .55 + .55 * t
     if 24 < x < 488 and 24 < y < 488:
         for k in range(3): C.leaf(x, y, b + k * 2.094 + R.normal(0, .2), s * R.uniform(.8, 1.15), s * .42 * R.uniform(.6, 1.1), c, v * R.uniform(.8, 1.15), .10, .4)
         if i % 3 == 0: C.leaf(x, y, b, 4, 1.4, (244, 232, 190), 1, 0, rib=False)
 C.done()
-C = Cell(1024, 512, 512, 512)                                                                                                                                       # Washingtonia: a folded fan, its tips split and hanging
-n = 38
-for L in range(2):
-    for i in range(n):
-        a = -math.pi / 2 + (i - (n - 1) / 2) / n * 4.5 + (.03 if L else 0); l = 232 * (1 - .10 * abs(i - n / 2) / n * 2) * R.uniform(.94, 1.03); c = [(96, 116, 60), (108, 128, 66), (88, 106, 56)][i % 3]; w = 13; x, y = 256, 262; ca, sa = math.cos(a), math.sin(a); P = lambda u, t: (x + ca * u - sa * t, y + sa * u + ca * t)
-        v = (.62 if L == 0 else 1) * R.uniform(.88, 1.12); C.poly([P(6, 0), P(l * .62, -w), P(l * .97, -1.5), P(l * .62, 0)], [q * v * 1.12 for q in c]); C.poly([P(6, 0), P(l * .62, w), P(l * .97, 1.5), P(l * .62, 0)], [q * v * .80 for q in c]); C.line([P(6, 0), P(l * .9, 0)], [q * v * 1.3 + 8 for q in c], .9)
-        if R.random() < .5: C.line([P(l * .7, w * .7), P(l * R.uniform(.85, 1.02), w * R.uniform(.8, 2))], (176, 160, 112), .8)
-C.leaf(256, 500, -math.pi / 2, 250, 5, (124, 128, 74), 1, .2); C.done()
+def fan(X0, Y0, cols, rib, dry=0):                                                                                                                                    # Washingtonia: a folded fan, its tips split and hanging
+    C = Cell(X0, Y0, 512, 512); n = 40
+    for L in range(2):
+        for i in range(n):
+            a = -math.pi / 2 + (i - (n - 1) / 2) / n * 4.3 + (.04 if L else 0) + R.normal(0, .02 + dry * .06); l = 238 * (1 - .12 * abs(i - n / 2) / n * 2) * R.uniform(.88, 1.04); c = cols[i % 3]; w = 11.5; x, y = 256, 262; ca, sa = math.cos(a), math.sin(a); P = lambda u, t: (x + ca * u - sa * t, y + sa * u + ca * t)
+            v = (.60 if L == 0 else 1) * R.uniform(.86, 1.14); k = .46 if L else .52; C.poly([P(6, 0), P(l * k, -w), P(l * .97, -1.2), P(l * k, 0)], [q * v * 1.14 for q in c]); C.poly([P(6, 0), P(l * k, w), P(l * .97, 1.2), P(l * k, 0)], [q * v * .78 for q in c]); C.line([P(6, 0), P(l * .9, 0)], [q * v * 1.3 + 8 for q in c], .9)
+            if R.random() < .6: C.line([P(l * .6, w * .7), P(l * R.uniform(.8, 1.0), w * R.uniform(.8, 2))], (176, 160, 112), .8)
+    C.leaf(256, 500, -math.pi / 2, 250, 5, rib, 1, .2); C.done()
+fan(1024, 512, [(98, 114, 68), (110, 126, 76), (90, 104, 62)], (124, 128, 74)); fan(1024, 1536, [(164, 134, 92), (142, 114, 78), (182, 154, 108)], (150, 122, 84), 1)
 C = Cell(1536, 512, 512, 512)                                                                                                                                       # hedge and shrub: small dense leaves
-for i in range(1900):
-    r = 236 * math.sqrt(R.random()) * (.86 + .14 * math.sin(i * 7.1)); a = R.random() * 6.283; x, y = 256 + math.cos(a) * r, 256 + math.sin(a) * r; t = i / 1900; c = [(82, 108, 46), (70, 94, 42), (96, 120, 54), (112, 132, 60)][R.integers(4)]; l = R.uniform(17, 27); b = a + R.normal(0, .9)
+for i in range(1350):
+    a = R.random() * 6.283; r = 238 * R.random() ** .62 * (.80 + .20 * math.sin(a * 9) * math.sin(a * 4 + 1)); x, y = 256 + math.cos(a) * r, 256 + math.sin(a) * r; t = i / 1350; c = [(82, 108, 46), (70, 94, 42), (96, 120, 54), (112, 132, 60)][R.integers(4)]; l = R.uniform(17, 27); b = a + R.normal(0, .9)
     if 6 < x + math.cos(b) * l < 506 and 6 < y + math.sin(b) * l < 506: C.leaf(x, y, b, l, l * .25 * R.uniform(.5, 1), c, (.42 + .66 * t) * R.uniform(.8, 1.18), .15)
 C.done()
 def frond(y0, cols, dry=0):                                                                                                                                         # date palm: stiff grey-green leaflets on a pale rib, tip to the right

@@ -3,7 +3,7 @@ import numpy as np, json, base64, sys
 from PIL import Image
 src, out = sys.argv[1], sys.argv[2]
 SET = {  # tint of the light, glow of the town at the horizon, thickness of the air, night, strength of lamps, ambient fill, exposure
- 'day': dict(tint=[1, 1, 1], add=[0, 0, 0], air=1.0, night=0, lamps=0, fill=1.0, ex=.62),
+ 'day': dict(tint=[1, 1, 1], add=[0, 0, 0], air=1.0, night=0, lamps=0, fill=1.0, ex=.74),
  'sunset': dict(tint=[1.0, .92, .95], add=[0, 0, 0], air=1.5, night=.35, lamps=.5, fill=1.0, ex=.95),
  'night': dict(tint=[.42, .60, 1.0], add=[.011, .0075, .005], air=1.2, night=1, lamps=1, fill=1.1, ex=2.6)}
 J = {}

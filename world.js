@@ -8,6 +8,7 @@ import { CORE, KTIMA, outside } from './ktima.js';
 import { TEX, TEXF } from './tex.js';
 import { mergeUV } from './district.js';
 import { plantTrees } from './trees.js';
+import { buildSea } from './sea.js';
 
 export const W = {};               // everything other modules need to know about the map
 // phones get a lighter city: a browser tab there may use far less memory than on a computer
@@ -211,23 +212,7 @@ export function buildGround(scene) {
    vec3 g1=texture2D(tGrass,w*.33).rgb,g2=texture2D(tGrass,w2*.083).rgb; vec3 gd=mix(g2,g1,.3+.45*nr)/vec3(.074,.125,.016); vec3 lawn=mix(vec3(.105,.165,.032),vec3(.20,.20,.06),smoothstep(.5,.72,a3.b*.55+b3.b*.45)); vec3 grass=mix(c*.75,lawn,.72)*mix(vec3(1.),gd,.8)*(.82+.36*b3.r);
    float wl=texture2D(tWall,w*.4).r; vec3 pav=c*(.80+.4*wl)*(.80+.24*a3.r+.18*b3.g); diffuseColor.rgb=mix(mix(soil,grass,gr),pav,man);`, '', 'uniform sampler2D uD,uK;float gr=0.,man=0.;');
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m);
-  // coast wall
-  const b = new Buf(), rc = col('#a8987a');
-  for (const l of W.coast) for (let i = 1; i < l.length; i++) {
-    const [x1, z1] = l[i - 1], [x2, z2] = l[i], d = Math.hypot(x2 - x1, z2 - z1) || 1, nxx = (z2 - z1) / d, nzz = -(x2 - x1) / d;
-    b.quad(b.v(x1, groundH(x1, z1), z1, nxx, 0, nzz, rc), b.v(x2, groundH(x2, z2), z2, nxx, 0, nzz, rc), b.v(x2, -2, z2, nxx, 0, nzz, rc), b.v(x1, -2, z1, nxx, 0, nzz, rc));
-  }
-  scene.add(b.mesh(patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), '', 'diffuseColor.rgb*=.6+.7*vn(vec2(vW.x+vW.z,vW.y*2.)*1.3);')));
-  // sea: pale turquoise by the shore, deep blue further out
-  const mw = nx - 1, mh = nz - 1; let A = new Float32Array(mw * mh); for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) A[j * mw + i] = W.mask[j][i] === '0' ? 0 : 1;
-  for (let k = 0; k < 7; k++) { const B = new Float32Array(A.length); for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) { let s = 0; for (let a = -1; a <= 1; a++) for (let q = -1; q <= 1; q++) s += A[Math.min(mh - 1, Math.max(0, j + a)) * mw + Math.min(mw - 1, Math.max(0, i + q))]; B[j * mw + i] = s / 9; } A = B; }
-  const dt = new THREE.DataTexture(Uint8Array.from(A, v => v * 255), mw, mh, THREE.RedFormat); dt.magFilter = dt.minFilter = THREE.LinearFilter; dt.needsUpdate = true;
-  const wm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .16, metalness: 0, envMapIntensity: .9 });
-  wm.userData.u = { uShore: { value: dt } };
-  patch(wm, '', `vec2 su=(vW.xz-vec2(${gx0.toFixed(1)},${gz0.toFixed(1)}))/vec2(${(mw * G).toFixed(1)},${(mh * G).toFixed(1)}); float sh=(su.x<0.||su.y<0.||su.x>1.||su.y>1.)?0.:texture2D(uShore,su).r;
-   diffuseColor.rgb=mix(vec3(.012,.065,.13),vec3(.045,.25,.3),smoothstep(.0,.55,sh)); float hb=smoothstep(1.,.75,length((vW.xz-vec2(-990.,1290.))/vec2(130.,150.))); float foam=smoothstep(.7,.95,sh+.25*vn(vW.xz*.22+uTime*.25))*smoothstep(.55,.85,vn(vW.xz*.9-uTime*.3))*(1.-hb); diffuseColor.rgb+=foam*.2; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.008,.075,.1),hb*.85);`, '', 'uniform sampler2D uShore;');
-  const old = wm.onBeforeCompile; wm.onBeforeCompile = s => { old(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `vec2 q=vW.xz; float wd=1./(1.+length(cameraPosition-vW)*.006); vec3 wn=normalize(vec3((sin(q.x*.35+q.y*.2+uTime*1.1)+sin(q.x*1.3-q.y*.7+uTime*1.9)*.6+(vn(q*1.1+uTime*.6)-.5)*2.)*.07*wd,1.,(cos(q.y*.4-q.x*.15+uTime)+sin(q.y*1.5+q.x*.5+uTime*1.7)*.6+(vn(q*1.2-uTime*.5)-.5)*2.)*.07*wd)); normal=normalize((viewMatrix*vec4(wn,0.)).xyz);`); };
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), wm); sea.position.set((W.x0 + W.x1) / 2, .25, (W.z0 + W.z1) / 2); scene.add(sea);
+  buildSea(scene, W, groundH, isLand);
 }
 
 // ---------- streets
@@ -238,7 +223,7 @@ const ROADF = `vec2 w=vW.xz; float rd=length(cameraPosition-vW),nr=smoothstep(13
   float ed=min(x,W-x); c=mix(c,vec3(.27,.235,.18),.42*smoothstep(.9,.0,ed+(b3.g-.5)*1.2)*(.35+c3.r)*nr);
   vec2 g=vec2(vF.x/11.,floor(vF.y*ln)),id=floor(g); float h=h21(id+W*7.); if(h>.80){ vec2 p=vec2(fract(g.x)*11.,l),k=vec2(1.2+6.*fract(h*37.),.35+fract(h*91.)*lw*.3),z=vec2(k.x+1.5+fract(h*53.)*3.,min(lw-.15,k.y+.8+fract(h*17.)*1.6)); vec2 q=min(p-k,z-p); float e=min(q.x,q.y),aw=fwidth(vF.x)+fwidth(x)+.01; float in_=smoothstep(-aw,aw,e); c=mix(c,vec3(.062,.063,.066)*(.55+.9*as),in_*.62*nr); c=mix(c,vec3(.025),(1.-smoothstep(.02,.035+aw,abs(e)))*.6*nr*step(.88,h)); }
  }
- { float q=abs(b3.r-.5+(c3.g-.5)*.10),aw=fwidth(b3.r)+.0008; float ck=(1.-smoothstep(.0,aw*1.6,q))*smoothstep(.50,.62,a3.g)*smoothstep(45.,12.,rd); c*=1.-.55*ck; float q2=abs(a3.b-.5+(b3.b-.5)*.12),aw2=fwidth(a3.b)+.0004; c=mix(c,vec3(.03,.03,.032),(1.-smoothstep(aw2*.8,aw2*2.6,q2))*step(.55,a3.r)*.55*smoothstep(60.,15.,rd)); }
+ { float q2=abs(a3.b-.5+(b3.b-.5)*.12),aw2=fwidth(a3.b)+.0004; c=mix(c,vec3(.03,.03,.032),(1.-smoothstep(aw2*.8,aw2*2.2,q2))*step(.6,a3.r)*.5*smoothstep(60.,15.,rd)); }
  diffuseColor.rgb=c;`;
 function resample(p, step) { const o = [p[0]]; for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(d / step)); for (let k = 1; k <= n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; }
 let HH = groundH; const onDeck = (x, z) => floorH(x, z, TOP);                // what a ribbon lies on: the ground, or a bridge
