@@ -9,6 +9,7 @@ import { makePrado } from './prado.js';
 import { makeNote } from './note.js';
 import { makeEvo } from './evo.js';
 import { makeGC8 } from './gc8.js';
+import { makeGolfR } from './golfr.js';
 import { makeDriver } from './driver.js';
 import { isHex } from './mixer.js';
 
@@ -22,6 +23,7 @@ export const RIDES = {
   note: { make: makeNote, name: 'Nissan Note 1.2', short: 'Nissan Note', year: 2013, facts: ['80 hp, 1.2 three', 'Front-wheel drive, 1,040 kg'], accel: 13.7, top: 170, feel: 'Gentle and easy, the everyday car of Paphos' },
   evo: { make: makeEvo, name: 'Mitsubishi Lancer Evo VI TME', short: 'Lancer Evo VI', year: 2000, facts: ['450 hp, 2.0 turbo with anti-lag', 'Four-wheel drive, 1,360 kg'], accel: 3.8, top: 260, feel: 'Savage pull that stays when you lift, with bangs and flames' },
   gc8: { make: makeGC8, name: 'Subaru Impreza 22B Rally', short: 'Impreza 22B', year: 1998, facts: ['450 hp, 2.2 turbo flat four with anti-lag', 'Four-wheel drive, 1,270 kg'], accel: 3.7, top: 260, feel: 'Lighter and livelier than the Evo, turns in on the lift' },
+  golfr: { make: makeGolfR, name: 'Volkswagen Golf R', short: 'Golf R', year: 2021, facts: ['320 hp, 2.0 turbo, 7-speed DSG', 'Four-wheel drive, 1,551 kg'], accel: 4.7, top: 250, feel: 'Quick and calm, shifts in a blink and grips everywhere' },
 };
 // colours to choose from; the first eight are those of the friends' games, in the same order
 export const COLOURS = [['Blue', '#1c4590'], ['Red', '#9e1219'], ['Yellow', '#d39a0c'], ['Green', '#0f5f38'], ['Orange', '#e06c00'], ['Purple', '#43207a'], ['White', '#d9dde0'], ['Black', '#0b0c0f'], ['Silver', '#b0b5b9'], ['Grey', '#4c5257'], ['Light blue', '#4f86ad'], ['Sand', '#a08c66']];

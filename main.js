@@ -378,7 +378,7 @@ function updSmoke(dt) {
 }
 antilag.init(scene, v => snd.bang(v)); let farCars = [];
 // one beam per headlamp: how far each lamp sits from the middle of the car, and its height
-const LAMP = { sti: [.59, .63], cayman: [.59, .67], s2000: [.58, .57], mx5: [.52, .7], colt: [.53, .68], prado: [.59, .93], note: [.52, .76], evo: [.45, .61], gc8: [.53, .61] };
+const LAMP = { sti: [.59, .63], cayman: [.59, .67], s2000: [.58, .57], mx5: [.52, .7], colt: [.53, .68], prado: [.59, .93], note: [.52, .76], evo: [.45, .61], gc8: [.53, .61], golfr: [.68, .67] };
 const beams = [-1, 1].map(k => { const l = new THREE.SpotLight(0xffecd0, 0, 130, .37, 1, .45); l.k = k; scene.add(l, l.target); return l; });
 
 // ---------- main loop
@@ -391,7 +391,7 @@ function tick(dt) {
   if (me); else if (!foot.ride) { updFoot(dt); snd.engine(800, 0, 0, 0, 0, false); }
   if (multi.on && openP) for (const k in keys) keys[k] = false; multi.update(dt); if (foot?.ride) updRide(); updTraffic(dt); updPeople(dt); ball.update(dt); radar.update(dt); W.jets(P().x, P().z, dt); if (job) job.left -= dt; quest.update(dt, me, foot, inside); if (inside) venue.room.live?.update(now); if (guide && !chal && !quest.on) { const l = Math.hypot(P().x - guide.x, P().z - guide.z); if (!job && l < 14) { toast(`You have arrived: ${guide.name}`); clearGuide(); snd.beep(990, .25); } } updSmoke(dt);
 }
-let blobs = null; const BM = new THREE.Matrix4(), BS = new THREE.Vector3(), BW = { sti: [1, 1], cayman: [1.03, .98], s2000: [1, .94], mx5: [.97, .9], colt: [.98, .89], prado: [1.1, 1.08], note: [.98, .93], evo: [1.02, .99], gc8: [1.02, .99], hatch: [1, .8], tnote: [.98, .82], sedan: [1, .92], suv: [1.06, .9], pickup: [1.06, 1.04], van: [1.1, 1.05], bus: [1.4, 2.15], bike: [.42, .55] };
+let blobs = null; const BM = new THREE.Matrix4(), BS = new THREE.Vector3(), BW = { sti: [1, 1], cayman: [1.03, .98], s2000: [1, .94], mx5: [.97, .9], colt: [.98, .89], prado: [1.1, 1.08], note: [.98, .93], evo: [1.02, .99], gc8: [1.02, .99], golfr: [1.03, .98], hatch: [1, .8], tnote: [.98, .82], sedan: [1, .92], suv: [1.06, .9], pickup: [1.06, 1.04], van: [1.1, 1.05], bus: [1.4, 2.15], bike: [.42, .55] };
 function underCars() {
   if (!blobs) { blobs = new THREE.InstancedMesh(W.blobGeo, W.blobMat, 160); blobs.frustumCulled = false; blobs.renderOrder = 6; scene.add(blobs); } let n = 0;
   const put = (o, k) => { if (n < 100 && o.visible) blobs.setMatrixAt(n++, BM.compose(o.position, o.quaternion, BS.set((BW[k] || BW.sti)[0], 1, (BW[k] || BW.sti)[1]))); };
