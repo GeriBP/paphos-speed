@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeQuests as base } from './race.js';
 import { W, uni, groundH, nearNode, nearRoad, route, cut } from './world.js';
-import { newState } from './physics.js';
+import { SPECS, newState } from './physics.js';
 import { traffic, spawnTraffic } from './life.js';
 import { makePelican } from './pelicanbike.js';
 import { makeBubble } from './bubble.js';
@@ -12,7 +12,7 @@ const HOME = { x: -981.4, z: 1163.4, face: [-966, 1166] }, BIKE = { x: -978.6, z
 // the lap: up into the town behind the seafront, down Melinas Merkouri to the big hotels, and home along the whole seafront to the quay
 export const VIA = [[-841, 1118, 4], [-371, 1022], [-369, 957, 4], [-201, 817, 4], [32, 932, 4], [270, 937, 4], [136, 1437], [-260, 1085], [-870, 1117, 4], [-957, 1127, 7]];
 const QUAY = [[-951.5, 1132], [-947, 1138], [-944.4, 1146], [-946.5, 1151.6], [-956, 1156.6], [-967, 1161], [BIKE.x, BIKE.z]], FINISH = { x: -962.5, z: 1159.2, r: 6 };
-const STEP = 2, GRID = 14, TITLE = 'Race the pelican', PACE = 1;
+const STEP = 2, GRID = 14, TITLE = 'Race the pelican', HARD = 1.06, FRIENDS = 152;   // HARD: his lap against a clean lap at the limit of the car you brought (1.06: 6 % slower, so mistakes and traffic lose the race); FRIENDS: seconds of his lap in a race with friends
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 const HELLO = ['“You’re standing in my sun. Nice car, though. Does it go, or is it just for parking where people can see it?”', '“Back again? The fish is good, the view is good, and I am still faster than you.”'],
@@ -29,7 +29,7 @@ export function makeQuests(G) {
     if (T) return T; const n = VIA.map(v => nearNode(v[0], v[1], v[2] || 3)), pts = []; for (let i = 1; i < n.length; i++) { const r = route(n[i - 1], n[i]); if (!r) return null; pts.push(...(pts.length ? r.slice(1) : r)); } pts.push(...QUAY);
     const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const total = cum[cum.length - 1], raw = []; for (let s = 0; s <= total; s += STEP) raw.push(cut(pts, cum, s, s)[0]);
     const S = raw.map((p, i) => { let x = 0, z = 0, k = 0; const m = Math.min(5, i, raw.length - 1 - i); for (let j = -m; j <= m; j++) { const w = Math.exp(-j * j / 9); x += raw[i + j][0] * w; z += raw[i + j][1] * w; k += w; } return { x: x / k, z: z / k }; });
-    S.forEach((q, i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], l = hyp(b.x - a.x, b.z - a.z) || 1; q.tx = (b.x - a.x) / l; q.tz = (b.z - a.z) / l; const e = nearRoad(q.x, q.z, 7), on = e && e.d < 5; q.w = on ? e.e.w : 7; q.ow = on && e.e.ow; q.top = on ? e.e.w < 5 ? 11.5 : 27 : 9; });
+    S.forEach((q, i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], l = hyp(b.x - a.x, b.z - a.z) || 1; q.tx = (b.x - a.x) / l; q.tz = (b.z - a.z) / l; const e = nearRoad(q.x, q.z, 7), on = e && e.d < 5; q.w = on ? e.e.w : 7; q.ow = on && e.e.ow; q.top = on ? e.e.w < 5 ? 11.5 : 30 : 9; });
     S.forEach((q, i) => { const a = S[Math.max(0, i - 2)], b = S[Math.min(S.length - 1, i + 2)]; q.k = Math.abs(wrap(Math.atan2(b.tx, b.tz) - Math.atan2(a.tx, a.tz))) / (4 * STEP); });
     let end = 0, bd = 1e9; S.forEach((q, i) => { const d = hyp(q.x - FINISH.x, q.z - FINISH.z); if (i > S.length / 2 && d < bd) { bd = d; end = i * STEP; } });
     const gates = [.17, .34, .5, .66, .82].map(f => { const i = Math.round(f * end / STEP); return { s: i * STEP, x: S[i].x, z: S[i].z }; });
@@ -38,9 +38,18 @@ export function makeQuests(G) {
   const smp = s => T.S[clamp(Math.round(s / STEP), 0, T.S.length - 1)];
   const spot = (s, o) => { const i = clamp(Math.floor(s / STEP), 0, T.S.length - 2), f = clamp(s / STEP - i, 0, 1), a = T.S[i], b = T.S[i + 1]; return [a.x + (b.x - a.x) * f + a.tz * o, a.z + (b.z - a.z) * f - a.tx * o]; };   // o: metres to the left
   function locate(x, z, from, to) { let b = 0, bd = 1e9; for (let i = clamp(Math.floor(from / STEP), 0, T.S.length - 1), e = clamp(Math.ceil(to / STEP), 0, T.S.length - 1); i <= e; i++) { const q = T.S[i], d = (x - q.x) ** 2 + (z - q.z) ** 2; if (d < bd) { bd = d; b = i; } } const q = T.S[b]; return { s: b * STEP + (x - q.x) * q.tx + (z - q.z) * q.tz, o: (x - q.x) * q.tz - (z - q.z) * q.tx, d: Math.sqrt(bd) }; }
-  const limit = (q, k) => Math.min(q.top * Math.min(1.08, k), Math.sqrt(8.2 * k * k / Math.max(q.k, 2e-3)));
-  // his lap when nobody is in the way, as a time for every sample: used in a race with friends, so that everybody sees him in the same place
-  function clock() { if (T.at) return T.at; const v = T.S.map(q => limit(q, .97)); for (let i = v.length - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * 6.5 * STEP)); let u = 0, t = 0; return T.at = T.S.map((q, i) => { if (i * STEP <= GRID + 8) return 0; u = Math.min(v[i], Math.sqrt(u * u + 2 * 5.5 * STEP)); t += STEP / Math.max(u, 1); return t; }); }
+  const limit = (q, k) => Math.min(q.top * k, Math.sqrt(8.2 * k * k / Math.max(q.k, 2e-3)));
+  // how long a lap takes at speeds v (one for every sample), with this pull at each speed and this braking. Fills at with the time at every sample, if given
+  function lapTime(v, pull, brake, at) { v = [...v]; const end = T.end / STEP | 0; for (let i = v.length - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * brake * STEP)); let u = 0, t = 0, e = 0; for (let i = 0; i < v.length; i++) { if (i * STEP > GRID + (at ? 8 : 0)) { u = Math.min(v[i], Math.sqrt(u * u + 2 * Math.max(0, pull(u)) * STEP)); t += STEP / Math.max(u, 1); } if (at) at.push(t); if (i === end) e = t; } return e; }
+  const push = (v, k) => (v < 12 ? 6.2 : 4.6) * k * k, his = (k, at) => lapTime(T.S.map(q => limit(q, k)), v => push(v, k), 6.5 * k, at);
+  // a clean lap at the limit of a car, from its power, weight, grip and nitrous. Fits test laps that an autopilot drove with the real physics, within 3 % for every car (tests/pellap.js)
+  function clean(c) {
+    const P = Math.max(...(c.tc || [[c.red * .7, c.tq]]).map(([n, q]) => n * q)) / 9.549 * (c.eff || .88) * .87, grip = c.mu * 9.81, side = grip * (c.lat || .7) * (1 + ((c.bite || 1) - 1) * .9) * (1 + (c.pull || 0) * .5 + (c.tuck || 0) * .5) * 1.13, hold = grip * (c.awd === .5 ? .8 : .52), nos = (c.nos || 0) * .3;
+    return 1.047 * lapTime(T.S.map(q => Math.min(q.top < 10 ? 17 : q.w < 5 ? 22 : 80, Math.sqrt(side / Math.max(q.k, 1e-3)))), v => Math.min(hold, P / c.m / Math.max(v, 3)) + nos - .15 - c.drag * v * v / c.m, Math.min(9, grip * .7));
+  }
+  function paceFor(t) { let a = .7, b = 2; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (his(m) > t) a = m; else b = m; } return (a + b) / 2; }   // how hard he has to ride for a lap of t seconds
+  // his lap when nobody is in the way: used in a race with friends, so that everybody sees him in the same place
+  function clock() { if (!T.at) his(paceFor(FRIENDS), T.at = []); return T.at; }
 
   // ---- the pelican and his bike
   function build() {
@@ -55,23 +64,23 @@ export function makeQuests(G) {
   function mount(s, o) { B.mode = 'ride'; B.at = s; B.o = o; B.v = B.roll = B.wob = B.slow = 0; B.home = 0; B.m.ride(true); const q = smp(s); B.s.th = Math.atan2(-q.tx, -q.tz); put(0); show(true); }
   function put(dt) {                                                       // from the place on the track to the place in the world
     const s = B.s, [x, z] = spot(B.at, B.o), px = s.x, pz = s.z, q = smp(B.at + 1.5), side = dt ? clamp(((B.o - (B.po ?? B.o)) / dt) / Math.max(4, B.v), -.5, .5) : 0; B.po = B.o; const want = Math.atan2(-q.tx, -q.tz) + side, dth = wrap(want - s.th) * (dt ? Math.min(1, dt * 9) : 1); s.th = wrap(s.th + dth);
-    s.x = x; s.z = z; s.y = dt ? s.y + (floor(x, z) - s.y) * Math.min(1, dt * 18) : floor(x, z); s.speed = s.vx = B.v; s.wx = -Math.sin(s.th) * B.v; s.wz = -Math.cos(s.th) * B.v; if (dt) { const lean = clamp(Math.atan(B.v * dth / dt / 9.81), -.8, .8); B.roll += (lean - B.roll) * Math.min(1, dt * 6); s.steer = clamp(dth / dt / Math.max(3, B.v) * 1.5, -.5, .5); s.spin += B.v / .31 * dt; const f = floor(x - Math.sin(s.th) * .7, z - Math.cos(s.th) * .7), b = floor(x + Math.sin(s.th) * .7, z + Math.cos(s.th) * .7); s.pitch += (Math.atan2(f - b, 1.4) - s.pitch) * Math.min(1, dt * 12); if (hyp(px - x, pz - z) > 6) s.y = floor(x, z); }
+    s.x = x; s.z = z; s.y = dt ? s.y + (floor(x, z) - s.y) * Math.min(1, dt * 18) : floor(x, z); s.speed = s.vx = B.v; s.wx = -Math.sin(s.th) * B.v; s.wz = -Math.cos(s.th) * B.v; if (dt) { const lean = clamp(Math.atan(B.v * dth / dt / 9.81), -.92, .92); B.roll += (lean - B.roll) * Math.min(1, dt * 6); s.steer = clamp(dth / dt / Math.max(3, B.v) * 1.5, -.5, .5); s.spin += B.v / .31 * dt; const f = floor(x - Math.sin(s.th) * .7, z - Math.cos(s.th) * .7), b = floor(x + Math.sin(s.th) * .7, z + Math.cos(s.th) * .7); s.pitch += (Math.atan2(f - b, 1.4) - s.pitch) * Math.min(1, dt * 12); if (hyp(px - x, pz - z) > 6) s.y = floor(x, z); }
   }
-  function pose(dt) { const s = B.s, riding = B.mode !== 'home'; B.t += dt; B.wob = Math.max(0, B.wob - dt); s.bp += (clamp(-(B.acc || 0) * .006, -.05, .06) - s.bp) * Math.min(1, dt * 6); B.g.position.set(s.x, s.y, s.z); B.g.rotation.set(riding ? s.pitch - s.bp : 0, s.th, riding ? B.roll + Math.sin(B.t * 17) * B.wob * .16 : .13); B.m.pose(dt, { spin: s.spin, steer: riding ? s.steer : .35, night: uni.night.value > .45 && riding, brake: (B.acc || 0) < -2, wob: B.wob, v: B.v, roll: B.roll }); }
+  function pose(dt) { const s = B.s, riding = B.mode !== 'home'; B.t += dt; s.bp += (clamp(-(B.acc || 0) * .006, -.05, .06) - s.bp) * Math.min(1, dt * 6); B.g.position.set(s.x, s.y, s.z); B.g.rotation.set(riding ? s.pitch - s.bp : 0, s.th, riding ? B.roll + Math.sin(B.t * 17) * B.wob * .16 : .13); B.m.pose(dt, { spin: s.spin, steer: riding ? s.steer : .35, night: uni.night.value > .45 && riding, brake: (B.acc || 0) < -2, wob: B.wob, v: B.v, roll: B.roll }); }
 
   // ---- how he rides: as fast as the next bends allow, round everything that is in the way
   function ride(dt, me) {
-    const s = B.s, racing = !!R, pull = racing ? clamp((R.s - B.at) / (R.s < B.at ? 500 : 220), -.22, .09) : 0, k = racing ? PACE + pull : .5; let lim = 60;
-    for (let u = 0; u < 16 + B.v * 2.6; u += STEP * 2) lim = Math.min(lim, Math.sqrt(limit(smp(B.at + u), k) ** 2 + 2 * 6.5 * Math.max(0, u - 3)));
+    const s = B.s, racing = !!R, pull = racing ? clamp((R.s - B.at) / (R.s < B.at ? 3000 : 1200), -.03, .06) : 0, k = racing ? R.pace * (1 + pull) : .5, brk = 6.5 * Math.max(1, k); let lim = 60;
+    for (let u = 0; u < 16 + B.v * B.v / 2 / brk; u += STEP * 2) lim = Math.min(lim, Math.sqrt(limit(smp(B.at + u), k) ** 2 + 2 * brk * Math.max(0, u - 3)));
     if (!racing || B.at > T.end) lim = Math.min(lim, Math.sqrt(2 * 3 * Math.max(0, T.tail - B.at - .4)) + .25, B.at > T.end - 10 ? 5 : 60); B.o += clamp(lane(dt, me, l => lim = Math.min(lim, l)) - B.o, -dt * 3, dt * 3);
     if (me) { const c = locate(me.s.x, me.s.z, B.at - 6, B.at + 8), g = c.s - B.at, o = B.o - c.o; if (c.d < 6 && Math.abs(g) < 4 && Math.abs(o) < 2.1) { const h = Math.max(.6, smp(B.at).w / 2 - .4); B.o = clamp(B.o + (o >= 0 ? 1 : -1) * dt * 5, -h, h); if (g > .3 && Math.abs(o) < 1.7) lim = Math.min(lim, Math.max(2, me.s.speed - 1.5)); } }   // side by side with the player: he gives room, and lets go if he is the one behind
-    if (B.wob > 0) lim = Math.min(lim, B.v * .985 + .5); const a = clamp((lim - B.v) * 5, -8.5, B.v < 12 ? 6.2 : 4.4), v = Math.max(0, B.v + a * dt); B.acc = (v - B.v) / Math.max(dt, .001); B.v = v; B.at += B.v * dt; put(dt);
+    if (B.wob > 0) { lim = Math.min(lim, B.v * .985 + .5); B.wob = Math.max(0, B.wob - dt); } const a = clamp((lim - B.v) * 5, -8.5 * Math.max(1, k), push(B.v, k)), v = Math.max(0, B.v + a * dt); B.acc = (v - B.v) / Math.max(dt, .001); B.v = v; B.at += B.v * dt; put(dt);
     B.slow = B.v < .8 && B.at < T.end ? B.slow + dt : 0; if (B.slow > 4) { B.slow = 0; const p = spot(B.at + 9, 0); if (!traffic.some(t => t.e && hyp(t.x - p[0], t.z - p[1]) < 5)) B.at += 9; }   // stuck behind something: he hops past it
     if (B.at >= T.tail - .8) park();
   }
   function lane(dt, me, cap) {
     const q = smp(B.at + B.v * .4), s = B.s, near = [], home = B.at > T.end - 70 ? 0 : clamp(q.w / 4, .6, 1.9); if (B.at > T.end - 6) return 0;
-    const see = (x, z, vx, vz, half, wide) => { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz > 8100) return; const c = locate(x, z, B.at - 10, B.at + 95); if (c.d > 9) return; const w = smp(c.s); near.push({ g: c.s - B.at - half - 1.1, o: c.o, v: vx * w.tx + vz * w.tz, w: wide }); };
+    const see = (x, z, vx, vz, half, wide) => { const dx = x - s.x, dz = z - s.z; if (dx * dx + dz * dz > 19600) return; const c = locate(x, z, B.at - 10, B.at + 140); if (c.d > 9) return; const w = smp(c.s); near.push({ g: c.s - B.at - half - 1.1, o: c.o, v: vx * w.tx + vz * w.tz, w: wide }); };
     for (const t of traffic) if (t.e) see(t.x, t.z, -Math.sin(t.th) * t.v, -Math.cos(t.th) * t.v, t.k === 'bus' ? 5.6 : 2.2, t.k === 'bus' ? 1.95 : 1.65); if (me) see(me.s.x, me.s.z, me.s.wx, me.s.wz, 2.2, 1.7); for (const r of W.rivals) if (r !== B) see(r.s.x, r.s.z, r.s.wx, r.s.wz, 2.2, 1.7);
     for (const n of near) if (n.w < 1.7 || n.w > 1.9) { const o = B.o - n.o, long = n.w > 1.9 ? 8.5 : 4; if (n.g > -2 * long + 2 && n.g < .6 && Math.abs(o) < n.w + .15) B.o = clamp(B.o + (o >= 0 ? 1 : -1) * dt * 5, -q.w / 2 - .8, q.w / 2 + .8); }   // beside a car: keep clear of its doors
     let best = home, cost = 1e9, stop = 60; const E = Math.max(1, q.w / 2 - .5);
@@ -82,7 +91,7 @@ export function makeQuests(G) {
   function bump(me) {
     const a = me.s, s = B.s; if (Math.abs(a.x - s.x) > 5 || Math.abs(a.z - s.z) > 5 || Math.abs(a.y - s.y) > 2) return; const f = [-Math.sin(a.th), -Math.cos(a.th)], g = [-Math.sin(s.th), -Math.cos(s.th)];
     for (const u of [-1.2, 0, 1.2]) for (const w of [-.65, 0, .65]) { const dx = a.x + f[0] * u - s.x - g[0] * w, dz = a.z + f[1] * u - s.z - g[1] * w, d = hyp(dx, dz) || .01; if (d >= 1.2) continue; const nx = dx / d, nz = dz / d, p = 1.2 - d; a.x += nx * p * .7; a.z += nz * p * .7; const v = (a.wx - s.wx) * nx + (a.wz - s.wz) * nz;
-      if (v < 0) { a.wx -= nx * v * .5; a.wz -= nz * v * .5; if (v < -1.5) a.hit = Math.max(a.hit, -v / 10); if (B.mode === 'ride') { const q = smp(B.at), along = nx * q.tx + nz * q.tz; B.v = Math.max(0, B.v + clamp(v * along * .5, -6, 4)); B.o = clamp(B.o - (nx * q.tz - nz * q.tx) * Math.min(.8, -v * .12), -q.w / 2, q.w / 2); if (v < -2) { B.wob = Math.max(B.wob, Math.min(1.6, -v * .22)); if (G.now() - squawk > 5) { squawk = G.now(); G.toast(BUMP[talks++ % BUMP.length], 2); G.beep(210, .18); } } } } return; }
+      if (v < 0) { a.wx -= nx * v * .5; a.wz -= nz * v * .5; if (v < -1.5) a.hit = Math.max(a.hit, -v / 10); if (B.mode === 'ride') { const q = smp(B.at), along = nx * q.tx + nz * q.tz; B.v = Math.max(0, B.v + clamp(v * along * .3, -3, 3)); B.o = clamp(B.o - (nx * q.tz - nz * q.tx) * Math.min(.8, -v * .12), -q.w / 2, q.w / 2); if (v < -2) { B.wob = Math.max(B.wob, Math.min(.8, -v * .12)); if (G.now() - squawk > 5) { squawk = G.now(); G.toast(BUMP[talks++ % BUMP.length], 2); G.beep(210, .18); } } } } return; }
   }
 
   // ---- talking
@@ -125,7 +134,7 @@ export function makeQuests(G) {
     Q.update(dt, me, foot, inside); if (!B) return;
     const h = G.chal?.(); if (h?.c.id === 'pelican') { if (R) stop(); if (!lap || lap.h !== h) { lap = null; withFriends(dt, h); } else withFriends(dt, h); } else if (lap) { lap = null; if (B.at < T.end) park(); }
     if (R) {
-      if (!me) stop('Race cancelled: you left the car'); else if (!R.kind) { R.kind = me.kind; const [x, z] = spot(GRID, 1.5), q = smp(GRID); Object.assign(me.s, newState(me.kind, x, z, Math.atan2(-q.tx, -q.tz))); } else if (R.kind !== me.kind) stop('Race cancelled: you changed cars');
+      if (!me) stop('Race cancelled: you left the car'); else if (!R.kind) { R.kind = me.kind; R.pace = paceFor(clean(me.s.spec || SPECS[me.s.kind]) * HARD); const [x, z] = spot(GRID, 1.5), q = smp(GRID); Object.assign(me.s, newState(me.kind, x, z, Math.atan2(-q.tx, -q.tz))); } else if (R.kind !== me.kind) stop('Race cancelled: you changed cars');
       if (R && R.to) { Object.assign(me.s, newState(me.kind, ...R.to)); R.to = null; }
       if (R && R.cd > 0) { const o = Math.ceil(R.cd - 1); R.cd -= dt; const n = Math.ceil(R.cd - 1); if (n !== o && n < 4) G.beep(n > 0 ? 520 : 1040, n > 0 ? .15 : .45); count(n > 3 || R.cd <= 0 ? '' : n > 0 ? n : 'Go'); } if (R && R.cd <= 1) R.t += dt;
     }
@@ -145,5 +154,5 @@ export function makeQuests(G) {
     return [fmt(R.t), `${who}, ${m > 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`} to go`];
   }
   const row = () => { track(); return [TITLE, 'The pelican at the harbour takes his motorbike, you take your car. One lap through the town and home along the seafront to his restaurant.', `${((T?.len || 0) / 1000).toFixed(1)} km. ${rec.n ? `Your best ${fmt(rec.best)}, won ${rec.won} of ${rec.n}` : 'Not finished yet'}`, start]; };
-  return Object.create(Q, Object.getOwnPropertyDescriptors({ build, update, hud, reset, action, heard, talk, rows: () => G.friends?.() ? Q.rows() : [...Q.rows(), row()], end(msg) { if (R) stop(msg === 'Quest cancelled' ? 'Race cancelled' : msg); else Q.end(msg); }, start(d, place) { return d === 'pelican' ? start() : Q.start(d, place); }, get on() { return R || Q.on; }, get hold() { return !!R && R.cd > 1 || Q.hold; }, get pelican() { return { B, T: track(), R, lap, spot, smp, locate, HOME, FINISH }; } }));
+  return Object.create(Q, Object.getOwnPropertyDescriptors({ build, update, hud, reset, action, heard, talk, rows: () => G.friends?.() ? Q.rows() : [...Q.rows(), row()], end(msg) { if (R) stop(msg === 'Quest cancelled' ? 'Race cancelled' : msg); else Q.end(msg); }, start(d, place) { return d === 'pelican' ? start() : Q.start(d, place); }, get on() { return R || Q.on; }, get hold() { return !!R && R.cd > 1 || Q.hold; }, get pelican() { return { clean, his, paceFor, HARD, B, T: track(), R, lap, spot, smp, locate, HOME, FINISH }; } }));
 }
