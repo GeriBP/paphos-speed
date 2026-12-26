@@ -44,7 +44,7 @@ export async function loadData(progress) {
 export function ring(a) { const o = [[a[0] / 10, a[1] / 10]]; let x = a[0], z = a[1]; for (let i = 2; i < a.length; i += 2) { x += a[i]; z += a[i + 1]; o.push([x / 10, z / 10]); } return o; }
 
 export function groundH(x, z) {
-  if (x > -460 && x < -200 && z > 1100 && z < 1250 && W.terrace) { const f = W.terrace(x, z); if (f !== null) return f; }   // the terraces of the municipal baths (bay.js)
+  if (W.terrace && (x > -460 && x < -200 && z > 1100 && z < 1250 || x > 14 && x < 90 && z > -1270 && z < -1175)) { const f = W.terrace(x, z); if (f !== null) return f; }   // the terraces of the municipal baths (bay.js) and of the old town (squares.js)
   const fx = (x - W.gx0) / W.G, fz = (z - W.gz0) / W.G;
   const i = Math.min(Math.max(Math.floor(fx), 0), W.nx - 2), j = Math.min(Math.max(Math.floor(fz), 0), W.nz - 2), u = fx - i, v = fz - j, H = W.H, k = j * W.nx + i;
   const a = H[k], b = H[k + 1], c = H[k + W.nx], d = H[k + W.nx + 1];
@@ -251,7 +251,7 @@ export function buildRoads(scene) {   // asphalt vertices carry: metres along th
   const nodeW = new Float32Array(W.nodes.length / 2);
   for (const e of W.edges) if (e.c <= 7) { nodeW[e.a] = Math.max(nodeW[e.a], e.w); nodeW[e.b] = Math.max(nodeW[e.b], e.w); }
   for (const e of W.edges) {
-    const m = e.p[e.p.length >> 1], [sw, as, mk, ft] = get(m[0], m[1]), c = e.c, D = W.inDist(m[0], m[1]), walks = c <= 5 && !D && !e.hw; if (D && c >= 9 || W.paved?.(e)) continue; HH = e.deck ? onDeck : groundH;
+    const m = e.p[e.p.length >> 1], [sw, as, mk, ft] = get(m[0], m[1]), c = e.c, D = W.inDist(m[0], m[1]), walks = c <= 5 && !D && !e.hw; if (D && c >= 9 || W.paved?.(e)) continue; HH = e.deck ? onDeck : W.base ? (x, z) => Math.min(groundH(x, z), W.base(x, z)) : groundH;   // under the raised terraces, not up on them
     if (c === 9 && inPoly(CORE, ...m)) continue; if (c >= 9 && inPoly(KTIMA, ...m)) { for (const q of outside(e.p)) ribbon(ft, q, e.w, .06, foot); continue; }
     if (c >= 8) { ribbon(ft, e.p, e.w, .06, c === 8 ? track : foot); continue; }
     const cc = c === 7 ? serv : asphalt; { const wd = e.w + (D && c <= 5 ? 1.7 : 0); ribbon(as, e.p, wd, ROAD_UP + (7 - c) * .003 + (e.i % 4) * .0012, cc, 0, wd); }

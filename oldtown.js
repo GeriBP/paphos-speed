@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { W, rnd, groundH, nearRoad, hashWall, hitWalls, inPoly } from './world.js';
 import { C, inset, ccw } from './kit.js';
-import { CORE, SQ, KENNEDY, KEN2 } from './ktima.js';
+import { CORE, SQ } from './ktima.js';
+import { squares } from './squares.js';
 import { lawn, ell, gable, drum, M4, cyp, boug } from './custom.js';
 
 const T3 = THREE, WH = '#f5f3ec', STO = '#d8c39c', MAR = '#dedbd2', TILE = '#b5603c', DARK = '#23211f';
@@ -91,8 +92,8 @@ export function oldTown({ Q, kit, seen }) {
   has(4246, (K, q) => classic(K, q, [[362.9, -980], [389.2, -956.8]], { ...sch, por: { w: 6, d: .7, h: 3.5, n: 2, r: .3, ph: 1.2, e: .9, steps: 4, c: '#d6bf92', tri: false } }));
   has(4241, (K, q) => classic(K, q, [[403.6, -945.3], [427.3, -925]], { ...sch, wall: '#dcc393', wk: 41, por: { w: 6.4, d: .7, h: 3.6, n: 4, r: .28, ph: 1.3, e: .9, steps: 4, c: '#dcc79c', text: 'ΝΙΚΟΛΑΪΔΕΙΟΝ ΓΥΜΝΑΣΙΟΝ', tri: false } }));
   has(4226, (K, q) => classic(K, q, [[437.2, -914.9], [465.6, -890.7]], { ...sch, wall: '#e6d2a3', por: { w: 6, d: .7, h: 3.4, n: 2, r: .3, ph: 1.2, e: .9, steps: 4, c: '#d6bf92', tri: false } }));
-  has(3928, library); has(3922, (K, q) => square(kit, q)); has(3569, kendeas); has(3343, cathedral); has(1957, mosque); has(1972, hamam); has(1928, market); has(3410, district); has(3595, kentrikon); has(3761, folk); has(3521, mural);
-  paving(kit, Q);
+  has(3928, library); has(3922, (K, q) => square(kit, q)); has(3569, kendeas); has(3343, cathedral); has(1957, mosque); has(1928, market); has(3410, district); has(3595, kentrikon); has(3761, folk); has(3521, mural);
+  paving(kit, Q); squares({ Q, kit });
 }
 
 // ---- Municipal Library: ivory, small-paned windows, a white porch in front of a dark red wall
@@ -197,14 +198,6 @@ function mosque(K, q) {
   for (const f of [K.at(cx + 14, cz - 1, Math.PI / 2, 22, groundH(cx + 14, cz))]) { K.box(f, 0, 22, -1, .5, -.2, .2, C['#b8a884'], 52, '+'); K.rail(f, 0, 22, .5, 0, 12, C['#3f7f63'], 1.3); }
 }
 
-// ---- the Ottoman bath: low stone rooms under shallow domes pricked with glass
-function hamam(K, q) {
-  const y = q.base, P = ccw(q.p), st = '#cdb68a', lo = q.lo - y - .8; K.sd = .7; K.mass(P, y, { fl: 1, gh: 3.9, fh: 3, wc: st, wk: 41, bay: 4.2, par: .25, g: { t: 'win', w: .8, h: 1, sill: 1.3, fc: '#4a3a2c' }, cor: '#dccba4', co: .14, rc: '#c5b48f' }, { bi: 1972, lo });
-  for (const [x, z, r] of [[30.6, -1282.4, 2.5], [38, -1279.6, 3.1], [48.3, -1276.4, 2.6], [39.6, -1273.2, 2.1]]) { K.geo(new T3.CylinderGeometry(r, r, .7, 8), M4(x, y + 4.4, z), C[st], 41); tdome(K, x, z, y + 4.75, r * .97, .62, '#d9ccae', 40); for (let i = 0; i < 10; i++) { const t = i * 2.4, e = .35 + (i % 3) * .28; K.geo(new T3.SphereGeometry(.13, 6, 5), M4(x + Math.cos(t) * r * .97 * Math.sin(e), y + 4.75 + Math.cos(e) * r * .6, z + Math.sin(t) * r * .97 * Math.sin(e)), C['#8fb7b0']); } }
-  const F = K.F(P[0], P[1], y); void F; for (const f of [[33.4, -1277, 25.7, -1279.5]]) { const G = K.F(...[[f[2], f[3]], [f[0], f[1]]], y); K.pane(G, { a: G.l / 2 - .7, b: G.l / 2 + .7, c: .1, d: 2.6, arch: .7 }, G.nx * -1 + G.nz > 0 ? .06 : -.06, C['#5a3a26'], 44, .7); }
-}
-
-// ---- the Municipal Market: cream halls with arched shopfronts, a perforated white canopy over the lane, the Momo block
 function market(K, q) {
   const P = ccw(q.p), y = q.base, lo = q.lo - y - .8, cr = '#ece0c4'; K.sd = .45; K.mass(P, y, { fl: 1, gh: 5.6, fh: 3, wc: cr, bay: 4.6, par: .5, g: { t: 'arch', w: 2.3, h: 3.4, rise: 1.15, fc: '#2f6b57' }, cor: '#f6f1e2', co: .3, ct: .3, rc: '#d5cfc1' }, { bi: 1928, lo });
   for (let i = 0; i < P.length; i++) { const F = K.F(P[i], P[(i + 1) % P.length], y), n = Math.max(1, Math.round(F.l / 4.6)), w = F.l / n; if (F.l < 3) continue; const g = Math.min(2.2, Math.max(groundH(...K.pt(F, 0, 1)), groundH(...K.pt(F, F.l, 1))) + .3 - y); for (let j = 0; j < n; j++) { const m = (j + .5) * w, hw = Math.min(2.3, w - .7) / 2; for (const s of [m - hw - .3, m + hw]) K.box(F, s, s + .3, g - .3, g + 2.3, 0, .1, C[STO], 41, 'tb'); for (let e = 0; e < 8; e++) { const p = (R, t) => [m - Math.cos(t) * (hw + R), g + 2.27 + Math.sin(t) * (1.15 + R)], t0 = e / 8 * Math.PI, t1 = (e + 1) / 8 * Math.PI; K.q(F, [p(0, t0), p(.3, t0), p(.3, t1), p(0, t1)].map(v => [...v, .1]), [0, 0, 1], C[STO]); } } }
@@ -259,9 +252,6 @@ function mural(K, q) {
 // ---- stone paving of Kennedy Square, the District Office square, the church yards and the pedestrian streets
 function paving(kit, Q) {
   const lay = (P, c, k = 51, up = .06) => { const m = P.reduce((a, p) => [a[0] + p[0] / P.length, a[1] + p[1] / P.length], [0, 0]); lawn(kit({ cx: m[0], cz: m[1] }), P, up, C[c], k, 7); };
-  lay(KENNEDY, '#cfc9bc'); lay(KEN2, '#d3cdbf');
-  { const x = 285, z = -1038, K = kit({ cx: x, cz: z }), y = groundH(x, z); K.geo(new T3.CylinderGeometry(3, 3.1, .5, 24), M4(x, y + .3, z), C['#dcd5c4']); K.geo(new T3.CircleGeometry(2.7, 24), M4(x, y + .57, z, -Math.PI / 2), C['#4fb0c6'], 53); K.geo(new T3.ConeGeometry(.16, 1.8, 8), M4(x, y + 1.4, z), C['#eef6f8']); block(x, z, 2.3); }
-  for (const [x, z] of [[232, -1052], [240, -1050], [247, -1060], [246, -1078], [231, -1068], [229, -1090], [250, -1098], [240, -1108], [228, -1102], [276, -1052], [291, -1030]]) if (!hitWalls(x, z, 1.2)) tree(x, z);
   // yards of Agios Kendeas and the cathedral
   lay([[133, -1139], [146, -1136], [162, -1128], [165, -1117], [153, -1110], [134, -1119], [124, -1124], [126, -1134]], '#bdb7a9'); lay([[132, -734], [141, -731], [168, -746], [163.5, -749.8], [138.4, -735.6]], '#a9a396');
   // pedestrian streets: dark and light slabs
