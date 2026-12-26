@@ -49,7 +49,8 @@ function paint(q) {
       { vec3 c=floor(vFlk*620.),h=fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(c,vec3(269.5,183.3,246.1)),dot(c,vec3(113.5,271.9,124.6))))*43758.5453)-.5; float k=1.-smoothstep(.0006,.0022,length(fwidth(vFlk))); normal=normalize(normal+h*.16*k*metalnessFactor); }`).replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       #ifdef USE_CLEARCOAT
       { float up=smoothstep(-.12,.05,inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix).y); clearcoatRadiance*=mix(.75,2.,up); radiance*=mix(.9,1.15,up); }   // the lacquer: sky and houses stand out above a dark road
-      #endif`); };
+      #endif`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      { vec3 sc=mix(vec3(1.),dot(gSunC,vec3(.2126,.7152,.0722))/max(gSunC,vec3(1e-3)),.55*(1.-gAir.y)); sc=min(sc,vec3(3.)); reflectedLight.directDiffuse*=sc; reflectedLight.directSpecular*=mix(vec3(1.),sc,.7); }   // a low orange sun would turn grey paint to bronze: the eye corrects for that`); };
 }
 export const ride = kind => { if (!built[kind]) { built[kind] = build(kind); repaint(kind); } return built[kind]; };
 
