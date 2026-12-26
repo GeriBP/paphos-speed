@@ -12,6 +12,7 @@ import { lovePafos, LOVE } from './love.js';
 import { konia } from './konia.js';
 import { bay } from './bay.js';
 import { junction } from './junction.js';
+import { anargyroi } from './anargyroi.js';
 
 export const G3 = THREE, M4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new G3.Matrix4().compose(new G3.Vector3(x, y, z), new G3.Quaternion().setFromEuler(new G3.Euler(rx, ry, rz)), new G3.Vector3(sx, sy, sz));
 export const palm = (x, z) => W.trees.push([Math.round(x * 10), Math.round(z * 10), 0]), cyp = (x, z) => W.trees.push([Math.round(x * 10), Math.round(z * 10), 2]), boug = (x, z) => W.trees.push([Math.round(x * 10), Math.round(z * 10), 3]);
@@ -51,7 +52,7 @@ export function buildCustom({ realQ, tile, onWall, seen }) {
   const Q = new Map(realQ.filter(q => q.hand).map(q => [q.bi, q])), kit = q => new Kit(tile(q.cx, q.cz)), quiet = q => { const P = ccw(q.p); for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > .5) for (const [, s] of onWall(a, b, l)) s.hide = true; } };
   for (const q of Q.values()) quiet(q);
   { const K = new Kit(tile(LOVE.x, LOVE.z)); lovePafos(K, palm); }
-  mall(Q, kit); if (Q.get(4532)) antasia(kit(Q.get(4532)), Q.get(4532)); if (Q.get(4549)) sohoResort(kit(Q.get(4549)), Q.get(4549)); if (Q.get(4531)) amavi(kit(Q.get(4531)), Q.get(4531)); if (Q.get(4842)) neapolis(kit(Q.get(4842)), Q.get(4842)); if (Q.get(1254)) roman(kit(Q.get(1254)), Q.get(1254)); if (Q.get(674)) chryso(kit(Q.get(674)), Q.get(674)); if (Q.get(2943)) theosk(kit(Q.get(2943)), Q.get(2943)); harbourRow(Q, kit); if (Q.get(655)) skeleton(kit(Q.get(655)), Q.get(655)); lidas(realQ, tile, seen); oldTown({ Q, kit, seen }); pafiako({ Q, kit }); neighbours({ realQ, kit }); konia({ Q, kit }); bay({ Q, kit, tile, palm, lawn }); junction(kit);
+  mall(Q, kit); if (Q.get(4532)) antasia(kit(Q.get(4532)), Q.get(4532)); if (Q.get(4549)) sohoResort(kit(Q.get(4549)), Q.get(4549)); if (Q.get(4531)) amavi(kit(Q.get(4531)), Q.get(4531)); if (Q.get(4842)) neapolis(kit(Q.get(4842)), Q.get(4842)); if (Q.get(1254)) roman(kit(Q.get(1254)), Q.get(1254)); if (Q.get(674)) chryso(kit(Q.get(674)), Q.get(674)); if (Q.get(2943)) theosk(kit(Q.get(2943)), Q.get(2943)); if (Q.get(2815)) anargyroi(kit(Q.get(2815)), Q.get(2815)); harbourRow(Q, kit); if (Q.get(655)) skeleton(kit(Q.get(655)), Q.get(655)); lidas(realQ, tile, seen); oldTown({ Q, kit, seen }); pafiako({ Q, kit }); neighbours({ realQ, kit }); konia({ Q, kit }); bay({ Q, kit, tile, palm, lawn }); junction(kit);
   for (const bi in HOTELS) { const q = realQ.find(e => e.bi === +bi); if (q) grounds(kit(q), q, HOTELS[bi]); }
   for (const [bi, n] of [[2952, 26], [3237, 22], [3006, 10], [4533, 12], [4876, 16]]) { const q = realQ.find(e => e.bi === bi); if (!q) continue; const P = ccw(q.p); let k = 0; for (let i = 0; i < P.length && k < n; i++) { const F = new Kit(null).F(P[i], P[(i + 1) % P.length], 0); for (let s = 4; s < F.l - 2 && k < n; s += 7.5) { const x = F.x + F.ux * s + F.nx * 5.5, z = F.z + F.uz * s + F.nz * 5.5, r = nearRoad(x, z, 7); if (hitWalls(x, z, 2.5) || r && r.k < 1.5) continue; palm(x, z); k++; } } }
 }
