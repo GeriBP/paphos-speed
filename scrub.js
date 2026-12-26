@@ -30,7 +30,7 @@ class Field extends Near {
     const k = i * 65536 + j, had = this.blocks.get(k); if (had) return had; const L = [], n = Math.round(B / CELL), D = new THREE.Object3D();
     for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
       const id = (i * n + a) * 7919 + (j * n + b) * 104729; if ((a + b) % 2 !== this.part) continue; const x = i * B + (a + rnd(id, 1)) * CELL, z = j * B + (b + rnd(id, 2)) * CELL, thick = .5 + .5 * Math.sin(x * .19 + Math.sin(z * .13) * 2.1) * Math.sin(z * .23 + Math.sin(x * .11) * 1.7);
-      if (rnd(id, 3) > .05 + thick * thick * 1.3) continue; const s = this.site(x, z); if (s & 11 || s & 4 && rnd(id, 4) > .35 || !isLand(x, z) || offRoad(x, z) < 1.3 || paved(x, z) || SET.has(spot(x, z)) || clear(x, z)) continue;
+      if (rnd(id, 3) > .05 + thick * thick * 1.3) continue; const s = this.site(x, z); if (s & 11 || s & 4 && rnd(id, 4) > .35 || !isLand(x, z) || offRoad(x, z) < 1.3 || paved(x, z) || SET.has(spot(x, z)) || W.kept?.has(spot(x, z)) || clear(x, z)) continue;
       const q = .55 + rnd(id, 5) * .55 + thick * thick * .8; D.position.set(x, groundH(x, z), z); D.rotation.set(0, rnd(id, 6) * 6.283, 0); D.scale.set(q * 1.15, q, q * 1.15); D.updateMatrix(); L.push(D.matrix.clone());
     }
     if (this.blocks.size > 500) this.blocks.clear(); this.blocks.set(k, L); return L;
