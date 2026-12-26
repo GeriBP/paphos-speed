@@ -256,13 +256,50 @@ for v in tiles.values():
             I.append(vi[k])
     ST[0].append([0, V, I])
 
-# ---------- garden walls, fences and hedges stop at the kerb
-walls = []; clipped = 0; edge = [l.buffer(w + .15, quad_segs=4) for c, w, l, _ in E]
-for q in ST[3]:
-    l = LineString(ring(q[1:])) if len(q) > 4 else None; J = rtree.query(l, 'intersects') if l else []; Z = shapely.union_all([edge[j] for j in J]) if len(J) else None
-    if Z is None or l.intersection(shapely.union_all([road[j] for j in J])).length < .3: walls.append(q); continue
-    clipped += 1; walls += [[q[0]] + unring(p.coords) for p in shapely.get_parts(l.difference(Z)) if p.length > 1]
-ST[3] = walls
+# ---------- walls, fences and hedges: none on the asphalt, none across a pavement or a path; one that ran along
+# the kerb now runs behind the pavement
+FOOT = [(line(r), r[3] / 20) for r in rows if 8 <= r[2] <= 13 and line(r).length > .3]
+ftree = shapely.STRtree([l for l, _ in FOOT]); ltree = shapely.STRtree([l for _, _, l, _ in E]); BAND = {0: 2.4, 1: 2.4, 2: 2.4, 3: 2.2, 4: 1.6, 5: 1.5, 6: .15, 7: .15}
+
+
+def beside(p, tree, items, reach):               # the nearest edge of a street or path: (metres from it, point on its middle line, direction, item)
+    best = None
+    for j in tree.query(p.buffer(reach), 'intersects'):
+        l, w = items(j); s = l.project(p); q = l.interpolate(s); k = p.distance(q) - w
+        if best is None or k < best[0]:
+            a, b = l.interpolate(max(0, s - .5)), l.interpolate(min(l.length, s + .5)); d = math.dist((a.x, a.y), (b.x, b.y)) or 1
+            best = (k, q, ((b.x - a.x) / d, (b.y - a.y) / d), j)
+    return best
+
+
+clipped = 0
+for turn in range(8):                            # a shifted end can come near the next street: again until nothing changes
+    walls = []; was = clipped
+    for q in ST[3]:
+        if len(q) < 5: walls.append(q); continue
+        l = LineString(ring(q[1:])); n = max(1, round(l.length / .5)); pts = [l.interpolate(i / n, normalized=True) for i in range(n + 1)]
+        corners = [(l.project(Point(c)), Point(c)) for c in l.coords[1:-1]]; pts = [p for _, p in sorted([(i * l.length / n, p) for i, p in enumerate(pts)] + corners, key=lambda t: t[0])]
+        out = [[]]; changed = False
+        for i, p in enumerate(pts):
+            a, b = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]; d = a.distance(b) or 1; ux, uz = (b.x - a.x) / d, (b.y - a.y) / d; r = beside(p, ltree, lambda j: (E[j][2], E[j][1]), 9); keep = p
+            if r:
+                c = E[r[3]][0]; along = abs(ux * r[2][0] + uz * r[2][1]) > .75
+                if along and c <= 5 and r[0] < 1.45:
+                    m = p.distance(r[1])
+                    if m < .3: keep = None
+                    else:
+                        f = (E[r[3]][1] + 1.6) / m; keep = Point(r[1].x + (p.x - r[1].x) * f, r[1].y + (p.y - r[1].y) * f); o = beside(keep, ltree, lambda j: (E[j][2], E[j][1]), 9)
+                        if o[0] < 1.45 or any(G[j].contains(keep) for j in btree.query(keep.buffer(4), 'intersects')): keep = None
+                elif not along and r[0] < BAND[c] or r[0] < .1: keep = None
+            f = keep and beside(keep, ftree, lambda j: FOOT[j], 5)
+            if f and f[0] < .3 and abs(ux * f[2][0] + uz * f[2][1]) < .75: keep = None
+            if keep is not p: changed = True
+            if keep is None: out.append([])
+            else: out[-1].append((keep.x, keep.y))
+        if not changed: walls.append(q); continue
+        clipped += 1; walls += [[q[0]] + unring(LineString(o).simplify(.08).coords) for o in out if len(o) > 1 and LineString(o).length > 1.2]
+    ST[3] = walls
+    if clipped == was: break
 
 if done or clipped: dump('buildings', B); dump('places', PL); dump('street', ST); dump('props', PR)
 if cut_lanes: dump('roads', [R[0], N, *rows])
