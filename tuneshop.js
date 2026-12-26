@@ -9,6 +9,7 @@ import { dress, glowU } from './dress.js';
 import { wrench } from './pits.js';
 import { stage } from './post.js';
 export const CASH = 75000;                                                // what everybody starts with: enough to build one car completely
+const TEST_CASH = 300000;                                                 // while the game is being tested nobody starts a visit with less than this. Set it to 0 to go back to earning the money
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), euro = n => '€' + Math.round(n).toLocaleString('en-GB'), $ = i => document.getElementById(i);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };
 const TABS = [['perf', 'Performance', PARTS], ['set', 'Set-up', SLIDES], ['look', 'Looks', LOOKS]], IN = { wc: 'wh', vc: 'vy' };   // colours that are chosen together with something else
@@ -17,7 +18,7 @@ const VIEW = { rest: [2.5, .34, 6.3, .55, 0], eng: [2.75, .55, 5, .6, -1], tur: 
   set: [1.8, .14, 6, .5, 0], col: [2.4, .36, 6.2, .55, 0], wh: [2.0, .16, 4.2, .4, -.8], sp: [.62, .5, 4.7, .85, 1], kt: [2.5, .16, 5.6, .5, -.3], sc: [2.8, .75, 4.4, .75, -1], vy: [1.95, .3, 6.2, .55, 0], fi: [2.35, .4, 5.4, .6, 0], ti: [1.7, .3, 5, .85, 0], ne: [2.2, .22, 6.6, .4, 0] };
 
 export function makeTuneshop(G) {
-  const R = G.renderer, save = G.save, M = { on: false }; save.cash = Number.isFinite(save.cash) ? Math.max(0, Math.round(save.cash)) : CASH; { const o = save.tune && typeof save.tune === 'object' ? save.tune : {}; save.tune = {}; for (const k in RIDES) if (o[k]) save.tune[k] = clean(o[k]); }
+  const R = G.renderer, save = G.save, M = { on: false }; save.cash = Math.max(TEST_CASH, Number.isFinite(save.cash) ? Math.round(save.cash) : CASH); { const o = save.tune && typeof save.tune === 'object' ? save.tune : {}; save.tune = {}; for (const k in RIDES) if (o[k]) save.tune[k] = clean(o[k]); }
   const tuneOf = kind => save.tune[kind] || stock(), wardrobe = m => m.v ||= { kind: m.kind, g: m.group, body: m.body, wheels: m.wheels, paint: m.mats.paint, glass: m.glassG };
   const show = (c, t) => { c.model.kind = c.kind; dress(wardrobe(c.model), lookOf(t)); };
   M.wear = c => { const t = tuneOf(c.kind); c.s.spec = specOf(c.kind, t); show(c, t); }; M.of = tuneOf; M.pay = n => { save.cash += n; G.store(); };
