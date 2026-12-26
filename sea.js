@@ -57,5 +57,8 @@ export function buildSea(scene, W, groundH, isLand) {
    // mirrored sky; far away the many small slopes lift the mirrored spot up the sky
    float rough=1.-k2; float F=.02+.98*pow(1.-max(nv,.02),5.)*(1.-.45*rough); vec3 R=reflect(-E,N); R.y=sqrt(R.y*R.y+.012)+.14*rough; R=normalize(R); vec3 mir=skyL(R)*(1.-.18*rough); { vec3 cd=normalize(R+vec3(0.,.02,0.)); vec2 cu=vec2(atan(cd.x,cd.z)*.1591549+.5,min(sqrt(cd.y)*.499,.485)+.008); float cb=2.8+1.4*rough; vec3 cl=textureLod(gCloud,cu,cb).rgb; vec4 cq=vec4(cl*cl*gPeak.rgb,textureLod(gCloud,cu+vec2(0.,.5),cb).r)*gAir.w; mir=mix(mir,min(cq.rgb,vec3(1.6))+mir*(1.-cq.a),.5*(1.-.8*rough)); }
    vec3 H=normalize(E+gSun); float nh=max(dot(N,H),0.),pw=mix(1500.,140.,rough); float gl=pow(nh,pw)*(pw+8.)*.0398*(.02+.98*pow(1.-max(dot(E,H),0.),5.)); vec3 wsea=(mir*F+gSunC*min(gl,14.)*max(gSun.y,.05))*(1.-foam*.85);`, '', 'uniform sampler2D uShore;', 'totalEmissiveRadiance+=wsea;');
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), mat); sea.receiveShadow = true; sea.renderOrder = 2.95; sea.position.set((W.x0 + W.x1) / 2, .25, (W.z0 + W.z1) / 2); scene.add(sea); return sea;
+  // cut into pieces, small ones over the town: across one 24 km triangle the depth of the water is off by half a metre, and rocks seem to float on it
+  const cut = []; for (let v = -3500; v <= 3500; v += 250) cut.push(v); cut.unshift(-12000, -7000, -4700); cut.push(4700, 7000, 12000);
+  const sg = new THREE.PlaneGeometry(1, 1, cut.length - 1, cut.length - 1).rotateX(-Math.PI / 2), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) sp.setXYZ(i, cut[i % cut.length], 0, cut[Math.floor(i / cut.length)]); sg.computeBoundingSphere();
+  const sea = new THREE.Mesh(sg, mat); sea.receiveShadow = true; sea.renderOrder = 2.95; sea.position.set((W.x0 + W.x1) / 2, .25, (W.z0 + W.z1) / 2); scene.add(sea); return sea;
 }
