@@ -16,7 +16,7 @@ export const DEEP = [0, 1, 2].map(i => { const t = same(new THREE.DepthTexture(1
 U.gPeak = { value: same(new THREE.Vector4(1, 1, 1, 1)) }; U.gGrid = { value: same(new THREE.Vector4(0, 0, 1, 1)) };
 // textures that get exchanged are held by a small stand-in whose source is swapped in place
 const slot = () => same(new THREE.Texture()); 
-export const cloudTex = slot(); cloudTex.wrapS = THREE.RepeatWrapping; cloudTex.minFilter = THREE.LinearFilter; cloudTex.generateMipmaps = false; cloudTex.flipY = false;
+export const cloudTex = slot(); cloudTex.wrapS = THREE.RepeatWrapping; cloudTex.minFilter = THREE.LinearMipmapLinearFilter; cloudTex.flipY = false;   // the sky itself reads the full picture; water and windows read a blurred copy
 U.gCloud = { value: cloudTex };
 export const lampRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, depthBuffer: false }); lampRT.texture.isRenderTargetTexture = false; lampRT.texture.version = 0; same(lampRT.texture); U.gLamp = { value: lampRT.texture };
 const groundTex = same(new THREE.DataTexture(new Float32Array(1), 1, 1, THREE.RedFormat, THREE.FloatType)); U.gGround = { value: groundTex }; groundTex.needsUpdate = true;
@@ -24,7 +24,7 @@ const groundTex = same(new THREE.DataTexture(new Float32Array(1), 1, 1, THREE.Re
 export const SKYF = `
 uniform sampler2D gSky,gCloud; uniform vec3 gSun,gSunC; uniform vec4 gAir,gPeak;
 vec3 skyL(vec3 d){ float el=asin(clamp(d.y,0.,1.)),az=acos(clamp(dot(normalize(d.xz+1e-5),normalize(gSun.xz)),-1.,1.)); return texture2D(gSky,vec2(sqrt(az*.3183099),sqrt(el*.6366198))*.9921875+.00390625).rgb; }
-vec4 cloudL(vec3 d){ if(d.y<=.0004)return vec4(0.); vec2 u=vec2(atan(d.x,d.z)*.1591549+.5,sqrt(d.y)); vec2 fx=vec2(dFdx(u.x),dFdy(u.x)); fx-=floor(fx+.5); vec2 gx=vec2(fx.x,dFdx(u.y)),gy=vec2(fx.y,dFdy(u.y)); float v=u.y*.5*.998+.0005; vec3 c=textureGrad(gCloud,vec2(u.x,v),gx,gy).rgb; float a=textureGrad(gCloud,vec2(u.x,v+.5),gx,gy).r; return vec4(c*c*gPeak.rgb,a)*vec4(vec3(gAir.w),gAir.w); }
+vec4 cloudL(vec3 d){ if(d.y<=.0004)return vec4(0.); vec2 u=vec2(atan(d.x,d.z)*.1591549+.5,sqrt(d.y)*.499+.0005); vec3 c=textureLod(gCloud,u,0.).rgb; return vec4(c*c*gPeak.rgb,textureLod(gCloud,u+vec2(0.,.5),0.).r)*gAir.w; }
 vec3 skyAll(vec3 d){ vec4 c=cloudL(d); return skyL(d)*(1.-c.a)+c.rgb; }
 `;
 const C = THREE.ShaderChunk, sub = (n, a, b) => { if (!C[n].includes(a)) throw new Error('gfx: ' + n); C[n] = C[n].replace(a, b); };
