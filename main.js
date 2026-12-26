@@ -52,6 +52,13 @@ reach(); document.addEventListener('visibilitychange', () => reach()); addEventL
 // ---------- renderer, sky, light
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: W.phone, depth: W.phone, alpha: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.CustomToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// the friends' game you are in is written down, so that after a crash or a reload Drive takes you back to it
+const BACK = 'paphos-back', back = (() => { try { const b = JSON.parse(sessionStorage.getItem(BACK)); return b && Date.now() - b.at < 6e5 ? b : null; } catch { return null; } })();
+const keepBack = () => { try { const n = multi?.net, p = me ? me.s : foot; if (n && p) sessionStorage.setItem(BACK, JSON.stringify({ at: Date.now(), code: n.code, name: n.name, x: inside ? shop.x : p.x, z: inside ? shop.z : p.z })); else sessionStorage.removeItem(BACK); } catch { } };
+if (!W.phone) $('view').addEventListener('webglcontextlost', () => {        // a computer can lose its graphics too (driver restart, too much in use), and the city can't be sent again without loading
+  noteError(Error('graphics lost')); if (mode === 'play') { store(); keepBack(); } let last = 0; try { last = +sessionStorage.getItem('paphos-lost') || 0; sessionStorage.setItem('paphos-lost', Date.now()); } catch { }
+  if (Date.now() - last > 12e4) return location.reload(); $('title').hidden = false; $('start').disabled = true; $('start').textContent = 'The graphics stopped'; $('loadMsg').textContent = 'The browser closed the graphics twice in a short time. Close other tabs and games, then load the page again.';
+});
 if (W.phone) $('view').addEventListener('webglcontextlost', () => {         // the graphics part of the phone's browser was closed: the city can't be sent to it again without loading
   if (run.lite && !document.hidden && phase !== 'play') { $('title').hidden = false; $('start').disabled = true; $('start').textContent = 'The graphics stopped'; $('loadMsg').textContent = 'This phone ran out of graphics memory. Close other tabs and load the page again.'; return; }
   if (!document.hidden) run.lite = 1; const again = () => { if (!document.hidden) location.reload(); }; again(); document.addEventListener('visibilitychange', again);
@@ -265,6 +272,7 @@ function gridPlace(c, slot, count) {
   return put(c.grids[rows], slot);
 }
 function startChal(c, slot = 0, race = null) {                              // race: a multiplayer race, where every player has a place on the grid
+  if (c.ring && !race) return toast('This race needs a friend who is free to drive', 4);
   chRoute(c); if (quest.on) quest.end(); if (foot) { inside = false; shop.lamp.visible = false; const s = cars.find(q => q.own); me = s; foot = null; hero.visible = false; syncTouch(); } job = null;
   const row = Math.floor(slot / 2) * 7, side = slot % 2 ? -1.4 : 1.7, a = row ? cut(c.pts, c.cum, 0, row).pop() : c.pts[0], q = cut(c.pts, c.cum, 0, 9 + row).pop(), dx = q[0] - a[0], dz = q[1] - a[1], l = Math.hypot(dx, dz), p = { x: a[0] + dx / l * 3 + dz / l * side, z: a[1] + dz / l * 3 - dx / l * side, th: Math.atan2(-dx, -dz) }; if (race) Object.assign(p, gridPlace(c, slot, race.g.length));
   if (c.ring) {                                                            // the circuit: a qualifying lap, then the race from the painted grid
@@ -431,8 +439,18 @@ function render(dt) {
   if (W.beam.visible) W.beam.rotation.y = now * .6; shopMark.position.set(shop.x + shop.nx, groundH(shop.x, shop.z) + 4.7 + Math.sin(now * 2) * .15, shop.z + shop.nz); shopMark.rotation.y = now * 1.5; W.tickBoats(now, p.x, p.z); { const A = me || seat; if (A?.model) mirrors(renderer, scene, cam, A.model, camMode === 1 && !(foot && !foot.ride) && W.quality >= 1 && !W.phone); } if (W.phone && (W.quality < 1 || noPost)) renderer.render(scene, cam); else (post ||= new Post(renderer)).render(scene, cam, exposure, uni.night.value, save.time === 'sunset' ? 1 : 0, W.quality < 1 || save.rush === false || calm || foot || mode !== 'play' || !me ? 0 : .3 * clamp(me.s.speed / 12 - .4, 0, 1), W.quality < 1 || noPost);
   speedfx(renderer, camMode === 1, W.phone);
 }
+// An error in one picture must not stop the game. It is kept (localStorage 'paphos-errors') and shown once, so that it can be passed on.
+const ERR = 'paphos-errors', told = new Set(); let failed = 0;
+function noteError(e, part = '') {
+  const at = (e?.stack || '').match(/(\w+\.js[^:]*:\d+:\d+)/)?.[1] || '', k = `${part} ${e?.message || e} ${at}`.trim(); if (told.has(k) || told.size > 20) return; told.add(k); console.error(e);
+  try { const L = JSON.parse(localStorage.getItem(ERR)) || []; L.push({ when: new Date().toISOString(), what: k, stack: String(e?.stack || '').slice(0, 700), car: me?.kind, riding: !!foot?.ride, friends: multi?.remotes?.size || 0, secs: Math.round(now) }); localStorage.setItem(ERR, JSON.stringify(L.slice(-8))); } catch { }
+  if (mode === 'play' && part) toast(`Something went wrong, the game goes on. Please send this: ${k}`, 12);
+}
+function safely(part, f) {
+  try { f(); return true; } catch (e) { noteError(e, part); if (++failed > 20) { failed = 0; if (foot?.ride) try { leaveRide('You left the car, because something went wrong in it'); } catch (q) { noteError(q, 'ride'); } } return false; }
+}
 function frame(t) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0), raw = t - last; last = t; if (openP === 'mapP' && !multi.on || document.hidden) return; if (mode === 'play' && !paused) { tick(dt); drawRoute(); hud(dt); } else now += dt * .5, uni.time.value = now; if (openP !== 'mapP') render(dt);
+  requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0), raw = t - last; last = t; if (openP === 'mapP' && !multi.on || document.hidden) return; let ok = true; if (mode === 'play' && !paused) { ok = safely('tick', () => tick(dt)); ok = safely('hud', () => { drawRoute(); hud(dt); }) && ok; } else now += dt * .5, uni.time.value = now; if (openP !== 'mapP') ok = safely('draw', () => render(dt)) && ok; if (ok) failed = 0;
   if (mode === 'play' && save.q === 'auto' && raw < 400) keepPace(raw);
 }
 
@@ -470,9 +488,11 @@ async function boot() {
   radar = makeRadar({ scene, me: () => me, save, store, calm, snd });
   ball = makeBall({ scene, me: () => me, foot: () => foot, cars: () => cars, multi: () => multi, inside: () => inside, pos: P, night: () => uni.night.value, beep: snd.beep, bonk: snd.bonk });
   buildLife(scene, { multi: () => multi.on ? multi : null, pos: P, me: () => me, foot: () => foot?.ride ? null : foot, inside: () => inside, cars: () => multi.on ? [...cars, ...multi.cars()] : cars, night: () => uni.night.value, cam: () => { const d = cam.getWorldDirection(v3); return { x: cam.position.x, z: cam.position.z, fx: d.x, fz: d.z }; } }); await rest(); gather(scene, m => m.userData.still); await rest(); makeTraffic(flow()); makePeople(crowd()); for (const t of traffic) spawnTraffic(t, true); for (const p of people) spawnPerson(p, true); setTime(save.time); setQuality(); updateNear(me.s.x, me.s.z, true); resize(); window.claude?.hot?.snapshot?.(() => ({ x: (me || cars[0]).s.x, z: (me || cars[0]).s.z, th: (me || cars[0]).s.th }));
-  await warm(); bar.style.width = '100%'; $('load').hidden = true; $('start').disabled = false; $('start').textContent = 'Drive'; reach('title'); if (died) $('loadMsg').textContent = `Last time the phone closed the game (${died}). It now uses lighter graphics. You can change that in the menu.`; $('start').focus({ focusVisible: false }); requestAnimationFrame(frame); setTimeout(() => snd.prepare(save.car), 300); furnish();
+  await warm(); bar.style.width = '100%'; $('load').hidden = true; $('start').disabled = false; $('start').textContent = 'Drive'; reach('title'); if (died) $('loadMsg').textContent = `Last time the phone closed the game (${died}). It now uses lighter graphics. You can change that in the menu.`; if (back) $('loadMsg').textContent = `${died ? $('loadMsg').textContent + ' ' : ''}Drive takes you back to your friends' game ${back.code.toUpperCase()}.`; $('start').focus({ focusVisible: false }); requestAnimationFrame(frame); setTimeout(() => snd.prepare(save.car), 300); furnish();
 }
-$('start').onclick = () => { if (mode !== 'title') return; mode = 'play'; reach('starting'); setTimeout(() => reach('play'), 8000); $('title').hidden = true; $('hud').hidden = false; if (isTouch) document.body.classList.add('touch'); syncTouch(); snd.startAudio(save.vol); camSnap = true; $('start').blur(); setTimeout(() => $('keys').style.opacity = 0, 14000); setInterval(store, 15000); };
+$('start').onclick = () => { if (mode !== 'title') return; mode = 'play'; reach('starting'); setTimeout(() => reach('play'), 8000); $('title').hidden = true; $('hud').hidden = false; if (isTouch) document.body.classList.add('touch'); syncTouch(); snd.startAudio(save.vol); camSnap = true; $('start').blur(); setTimeout(() => $('keys').style.opacity = 0, 14000); setInterval(store, 15000);
+  if (back) { jump(back.x, back.z); $('netName').value = back.name === 'Driver' ? '' : back.name; $('netCode').value = back.code; multi.go(false); } setInterval(keepBack, 3000);
+};
 boot().catch(e => { console.error(e); $('start').textContent = 'The game could not load'; $('loadMsg').textContent = /WebGL/i.test(e.message) ? 'This browser has 3D graphics (WebGL) turned off.' : `Reload the page to try again. (${e.message})`; });
 export const game = { get circuit() { return circuit; }, toTrack, gridPlace, W, scene, cam, renderer, cars, traffic, people, look, keys, inp, tick, render, hud, jump, press, startChal, CH, chRoute, setTime, setGuide, clearGuide, useAction, camera, save, lifeStats, get signs() { return signs; }, get me() { return me; }, get foot() { return foot; }, get chal() { return chal; }, get job() { return job; }, get shop() { return shop; }, get quest() { return quest; }, get openP() { return openP; }, get emotes() { return emotes; }, get camMode() { return camMode; }, get driver() { return cars.find(c => c.own)?.model.driver; }, setRide, closeP, get tuner() { return tuner; }, get guide() { return guide; }, get multi() { return multi; }, get ball() { return ball; }, get radar() { return radar; }, antilag, drift, get inside() { return inside; }, get seat() { return foot?.ride ? seat : null; }, snd, stop() { window.requestAnimationFrame = () => 0; } };
 if (location.hostname === 'localhost') window.game = game;
