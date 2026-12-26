@@ -1,5 +1,6 @@
 // Beerus, the black and white cat at the Mansion in Konia, and the hardest race of the game: down from Konia to the terrace of Caffè Nero in the old town.
 // He drives a Mitsubishi Colt with every tuning part there is and green light underneath. The race itself is in duel.js.
+import { groundH } from './world.js';
 import * as THREE from 'three';
 import { makeQuests as base } from './pelican.js';
 import { makeDuel } from './duel.js';
@@ -43,7 +44,7 @@ function revs(B, dt, wait) {
 
 export const makeQuests = G => makeDuel(G, base, {
   id: 'beerus', short: 'bee', name: 'Beerus', him: 'Beerus', title: 'Beat Beerus', text: 'Beerus the cat sits at the Mansion in Konia. His Colt has every part there is. Race him down to Caffè Nero in the old town. He is the boss, so bring a tuned car.',
-  HOME, PARK: { x: 3627, z: -2127.6, th: 1.4 }, LINE, GATES, TOP: 66, FRIENDS: 106, gold: 112, fit: [32, .79], car: SPEC, colour: '#22ff5a',
+  HOME: { ...HOME, get y() { return groundH(HOME.x, HOME.z) + .27; } }, PARK: { x: 3627, z: -2127.6, th: 1.4 }, LINE, GATES, TOP: 66, FRIENDS: 106, gold: 112, fit: [32, .79], car: SPEC, colour: '#22ff5a',
   target: (mine, clean) => Math.min(clean(SPEC), mine * HARD),            // never slower than the Colt can go, so a standard car has no chance, and faster still when you bring something stronger
   make, kind: 'colt', engine: 'evo', exh: 2, red: SPEC.red, revs, wheel: SPECS.colt.R, half: 1.25, up: .17, up2: 0, head: 1.5, wide: .55, touch: { at: [-1.2, 0, 1.2], r: 1.78, give: .6 }, pull: [-.012, .02], stay: 2.2, made: 'Made it to the terrace', voice: 520,
   HELLO: ['“A visitor. Is that what you drove up in? I have seen faster milk.”', '“Still here? The road goes down from here. So will you.”'],
