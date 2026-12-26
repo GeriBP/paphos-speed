@@ -63,7 +63,7 @@ const pine = (K, x, z, h) => { W.trees.push([Math.round(x * 10), Math.round(z * 
 export function strip(K, a, b, w, up, c, inside, k = 15) {                        // a band laid on the paving
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, st = 3; for (let d = 0; d < L; d += st) { const e = Math.min(L, d + st), p = [a[0] + ux * d, a[1] + uz * d], q = [a[0] + ux * e, a[1] + uz * e]; if (!inside(...p) || !inside(...q)) continue; const v = (r, s) => { const x = r[0] - uz * w / 2 * s, z = r[1] + ux * w / 2 * s; return K.B.v(x, groundH(x, z) + up, z, 0, 1, 0, C[c], [x, z, k, .4], [1, 3, 1]); }; K.B.quad(v(p, -1), v(q, -1), v(q, 1), v(p, 1)); }
 }
-const hedge = (K, a, b, h = .9, w = .8) => { const F = K.F(a, b, groundH((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)); K.box(F, 0, F.l, -.3, h, -w / 2, w / 2, C['#4d6334'], 54, '+b'); hashWall(a, b); };
+const hedge = (K, a, b, h = .9, w = .8) => { const F = K.F(a, b, groundH((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)); K.box(F, 0, F.l, -.3, h, -w / 2, w / 2, C['#4d6334'], 57, '+b'); hashWall(a, b); };
 const pot = (K, x, z, y) => { K.geo(new T3.CylinderGeometry(.34, .25, .6, 10), M4(x, y + .3, z), C['#3a3a3b']); K.geo(new T3.CylinderGeometry(.035, .035, 1, 5), M4(x, y + 1, z), C['#6b5a45']); K.geo(new T3.IcosahedronGeometry(.48, 1), M4(x, y + 1.75, z), C['#4f6a35'], 54); };
 
 // ---- the long neoclassical houses of the square: Town Hall and the schools
