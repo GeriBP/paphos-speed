@@ -11,6 +11,8 @@ export const U = {
   gAir: { value: same(new THREE.Vector4(1, 0, 0, 1)) },                    // x: how thick the air is, y: night 0..1, z: seconds, w: share of clouds
   gLampR: { value: same(new THREE.Vector4(0, 0, 1 / 360, 0)) },            // corner and scale of the lamp picture, w: strength
 };
+// the three shadow maps as depth pictures that the card compares itself
+export const DEEP = [0, 1, 2].map(i => { const t = same(new THREE.DepthTexture(1, 1, THREE.UnsignedIntType)); t.compareFunction = THREE.LessEqualCompare; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U['gSh' + i] = { value: t }; return t; });
 U.gPeak = { value: same(new THREE.Vector4(1, 1, 1, 1)) }; U.gGrid = { value: same(new THREE.Vector4(0, 0, 1, 1)) };
 // textures that get exchanged are held by a small stand-in whose source is swapped in place
 const slot = () => same(new THREE.Texture()); 
@@ -80,18 +82,20 @@ THREE.ShaderMaterial.prototype.onBeforeCompile = s => { if (s.fragmentShader.inc
 ` + s.slice(b); }
 C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(/#endif\s*$/, `
 #if NUM_DIR_LIGHT_SHADOWS > 0
-#define CAS(i) getShadow(directionalShadowMap[i],directionalLightShadows[i].shadowMapSize,1.,directionalLightShadows[i].shadowBias,1.,vDirectionalShadowCoord[i])
+uniform highp sampler2DShadow gSh0,gSh1,gSh2;
+float soft(highp sampler2DShadow s,vec2 n,vec3 p){ vec2 q=p.xy*n+.5,f=fract(q),b=floor(q)-.5,a=2.-f,c=1.+f,u=(b-1.+1./a)/n,v=(b+1.+f/c)/n; return (a.x*a.y*texture(s,vec3(u,p.z))+c.x*a.y*texture(s,vec3(v.x,u.y,p.z))+a.x*c.y*texture(s,vec3(u.x,v.y,p.z))+c.x*c.y*texture(s,vec3(v,p.z)))/9.; }
+#define CAS(s,i) soft(s,directionalLightShadows[i].shadowMapSize,vDirectionalShadowCoord[i].xyz+vec3(0.,0.,directionalLightShadows[i].shadowBias))
 #define EDGE(i) max(abs(vDirectionalShadowCoord[i].x-.5),abs(vDirectionalShadowCoord[i].y-.5))
 float sunShadow(){
- float e=EDGE(0); if(e<.44)return CAS(0);
+ float e=EDGE(0); if(e<.44)return CAS(gSh0,0);
  #if NUM_DIR_LIGHT_SHADOWS > 1
- float a=e<.49?CAS(0):1.; float k=smoothstep(.44,.485,e); float f=EDGE(1); if(f<.45)return mix(a,CAS(1),k);
+ float a=e<.49?CAS(gSh0,0):1.; float k=smoothstep(.44,.485,e); float f=EDGE(1); if(f<.45)return mix(a,CAS(gSh1,1),k);
  #if NUM_DIR_LIGHT_SHADOWS > 2
- float b=f<.49?CAS(1):1.; float g=EDGE(2); float c=g<.49?CAS(2):1.; c=mix(c,1.,smoothstep(.4,.49,g)); return mix(b,c,smoothstep(.45,.485,f));
+ float b=f<.49?CAS(gSh1,1):1.; float g=EDGE(2); float c=g<.49?CAS(gSh2,2):1.; c=mix(c,1.,smoothstep(.4,.49,g)); return mix(b,c,smoothstep(.45,.485,f));
  #endif
- return f<.49?CAS(1):1.;
+ return f<.49?CAS(gSh1,1):1.;
  #endif
- return e<.49?CAS(0):1.;
+ return e<.49?CAS(gSh0,0):1.;
 }
 #endif
 #endif`);
@@ -103,9 +107,9 @@ for (const k in THREE.ShaderLib) if (THREE.ShaderLib[k].fragmentShader.includes(
 
 // ---------- the three skies (made by art/sky.c)
 let SK = null; const imgs = {};
-export async function loadSky(phone) {
+export async function loadSky(phone, first) {
   SK = await (await fetch('./sky.json')).json(); for (const k in SK) { const b = atob(SK[k].lut), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); SK[k].data = new Uint16Array(u.buffer); }
-  SK.phone = phone;
+  SK.phone = phone; if (SK[first]) cloudImage(first);
 }
 const cloudImage = k => imgs[k] ||= new Promise(r => { const i = new Image(); i.onload = () => { if (!SK.phone) return r(i); const c = document.createElement('canvas'); c.width = 2048; c.height = i.height * 2048 / i.width; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); r(c); }; i.onerror = () => r(null); i.src = `./clouds_${k}.webp`; });
 // art direction on top of the computed skies. sky: colour of the open sky high up, sun and cloud: tints, fill: strength of the sky light and how grey it is, ex: exposure
@@ -131,7 +135,7 @@ export class Sun {
     this.l = [0, 1, 2].map(i => { const l = new THREE.DirectionalLight(0xffffff, 1); l.castShadow = true; Object.assign(l.shadow.camera, { near: 5, far: 1400 }); l.shadow.autoUpdate = false; scene.add(l, l.target); return l; }); this.frame = 0; this.pace = 2; this.at = new THREE.Vector3(1e9, 0, 0);
   }
   // sizes in pixels per map, half widths in metres
-  set(on, px, half) { this.half = half; this.l.forEach((l, i) => { l.visible = i === 0 || on && !!half[i]; l.castShadow = on && !!half[i]; const s = l.shadow; if (half[i]) { Object.assign(s.camera, { left: -half[i], right: half[i], top: half[i], bottom: -half[i] }); s.camera.updateProjectionMatrix(); s.bias = -[.00012, .0002, .0005][i]; s.normalBias = [.018, .05, .22][i] * (half[i] / [24, 85, 330][i]) * 2048 / px[i] * 1; } if (px[i] && s.mapSize.x !== px[i]) { s.mapSize.set(px[i], px[i]); s.map?.dispose(); s.map = null; } }); this.at.x = 1e9; }
+  set(on, px, half) { this.half = half; this.l.forEach((l, i) => { l.visible = i === 0 || on && !!half[i]; l.castShadow = on && !!half[i]; const s = l.shadow; if (half[i]) { Object.assign(s.camera, { left: -half[i], right: half[i], top: half[i], bottom: -half[i] }); s.camera.updateProjectionMatrix(); s.bias = -[.00012, .0002, .0005][i]; s.normalBias = [.018, .05, .22][i] * (half[i] / [24, 85, 330][i]) * 2048 / px[i] * 1; } if (on && px[i] && (!s.map || s.mapSize.x !== px[i])) { s.mapSize.set(px[i], px[i]); s.map?.dispose(); const d = DEEP[i]; d.type = px[i] > 1024 ? THREE.UnsignedIntType : THREE.UnsignedShortType; d.image = { width: px[i], height: px[i] }; d.needsUpdate = true; s.map = new THREE.WebGLRenderTarget(px[i], px[i], { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: d }); } }); this.at.x = 1e9; }
   color(dir, c) { this.dir = dir; this.l.forEach(l => { l.color.setRGB(c.x, c.y, c.z); }); this.at.x = 1e9; }
   // x, y, z: where the player is; fx, fz: where they look; wide: metres to cover (bird's eye)
   update(x, y, z, fx, fz, wide = 0) {

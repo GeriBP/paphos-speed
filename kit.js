@@ -130,7 +130,7 @@ export function buildText(scene) {
     const flip = -1; v(t.s - flip * -w / 2, t.y - h / 2, u[2], u[3]); v(t.s - flip * -w / 2, t.y + h / 2, u[2], u[1]); v(t.s + flip * -w / 2, t.y + h / 2, u[0], u[1]); v(t.s + flip * -w / 2, t.y - h / 2, u[0], u[3]); I.push(i, i + 1, i + 2, i, i + 2, i + 3);
   }
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); G.setIndex(I);
-  const tx = drop(new THREE.CanvasTexture(cv), cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; W.txMat = new THREE.MeshLambertMaterial({ map: tx, alphaTest: .45, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0 }); const m = new THREE.Mesh(G, W.txMat); m.frustumCulled = false; scene.add(m);
+  const tx = drop(new THREE.CanvasTexture(cv), cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; W.txMat = new THREE.MeshLambertMaterial({ map: tx, alphaTest: .45, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0 }); const m = new THREE.Mesh(G, W.txMat); m.userData.still = true; scene.add(m);
 }
 // a boulder worn by the sea: a ball cut by a few blunt planes, then dented. Smooth where it is worn, crisp only at the sharp cuts
 export function boulder(detail, seed, deg = 38) {

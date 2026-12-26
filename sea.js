@@ -22,7 +22,7 @@ function buildShore(scene, W, groundH, isLand) {
   let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g = g.toNonIndexed(); g.computeVertexNormals(); { const n = g.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i)); }
   const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.userData.keep = true; m.userData.n = 'vec2 sn=texture2D(tSoilN,vW.xz*.31+vW.y*.2).rg-.5; normal=tilt(normal,-sn*1.6*smoothstep(60.,8.,length(cameraPosition-vW)));';
   patch(m, '', `vec3 a3=vn3(vW.xz*.16+vW.y*.3),b3=vn3(vW.xz*1.1+vW.yy*.9),c3=vn3(vec2(vW.x+vW.z,vW.y*3.)*.8); vec3 s1=texture2D(tSoil,vW.xz*.23+vW.y*.17).rgb; vec3 c=mix(vec3(.40,.33,.23),vec3(.26,.20,.135),smoothstep(.35,.65,a3.r))*(.55+.75*b3.r)*(.65+.55*c3.g); c=mix(c,c*s1/vec3(.30,.225,.13),.6); c*=1.-.55*smoothstep(.56,.70,b3.g); float wet=smoothstep(1.35,.45,vW.y+(b3.b-.5)*.9); c=mix(c,c*vec3(.30,.31,.28),wet); c=mix(c,vec3(.055,.065,.03),smoothstep(.75,.3,vW.y)*smoothstep(.45,.6,a3.g)*.8); diffuseColor.rgb=c;`);
-  const me = new THREE.Mesh(g, m); me.castShadow = me.receiveShadow = true; scene.add(me);
+  const me = new THREE.Mesh(g, m); me.castShadow = me.receiveShadow = true; me.userData.still = true; scene.add(me);
 }
 export function buildSea(scene, W, groundH, isLand) {
   buildShore(scene, W, groundH, isLand);
@@ -57,5 +57,5 @@ export function buildSea(scene, W, groundH, isLand) {
    // mirrored sky; far away the many small slopes lift the mirrored spot up the sky
    float rough=1.-k2; float F=.02+.98*pow(1.-max(nv,.02),5.)*(1.-.45*rough); vec3 R=reflect(-E,N); R.y=abs(R.y)+.16*rough; R=normalize(R); vec3 mir=skyL(R)*(1.-.18*rough); { vec4 cq=cloudL(normalize(R+vec3(0.,.02,0.))); mir=mix(mir,min(cq.rgb,vec3(1.6))+mir*(1.-cq.a),.6*(1.-.8*rough)); }
    vec3 H=normalize(E+gSun); float nh=max(dot(N,H),0.),pw=mix(1500.,140.,rough); float gl=pow(nh,pw)*(pw+8.)*.0398*(.02+.98*pow(1.-max(dot(E,H),0.),5.)); vec3 wsea=(mir*F+gSunC*min(gl,14.)*max(gSun.y,.05))*(1.-foam*.85);`, '', 'uniform sampler2D uShore;', 'totalEmissiveRadiance+=wsea;');
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), mat); sea.receiveShadow = true; sea.position.set((W.x0 + W.x1) / 2, .25, (W.z0 + W.z1) / 2); scene.add(sea); return sea;
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(24000, 24000).rotateX(-Math.PI / 2), mat); sea.receiveShadow = true; sea.renderOrder = 2.95; sea.position.set((W.x0 + W.x1) / 2, .25, (W.z0 + W.z1) / 2); scene.add(sea); return sea;
 }

@@ -20,6 +20,7 @@ import { draft } from './draft.js';
 import * as drift from './drift.js';
 import { Post } from './post.js';
 import { mirrors } from './mirror.js';
+import { gather, eye, cellFar } from './cells.js';
 import { buildHills } from './hills.js';
 import { loadTextures } from './tex.js';
 import { L as PLANTS, loadLeaves } from './trees.js';
@@ -38,7 +39,7 @@ const KEY = 'paphos-speed-1', save = Object.assign({ time: 'day', q: 'auto', foo
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 
 // ---------- renderer, sky, light
-const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: W.phone, depth: W.phone, alpha: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.CustomToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .4, 6500); scene.fog = new THREE.Fog(0xbfd6e4, 500, 3600);
 const probe = new THREE.LightProbe(), suns = new Sun(scene); scene.add(probe); const skyLight = { color: new THREE.Color(), intensity: Math.PI };
@@ -58,9 +59,22 @@ function setTime(k) {
   const on = t.n > .3; if (W.glow) { W.glow.opacity = t.n * .5; W.glowN.forEach(n => n.m.visible = on); W.beam.visible = on; signs.pool.forEach(m => m.material.emissiveIntensity = t.n * .75); W.txMat.emissiveIntensity = t.n * .85; traffic.forEach(q => q.lights.visible = on); } lights = on; store(); return ready;
 }
 let far = 2600, auto = 1, post = null, noPost = false;
+// Automatic quality: when frames take too long, first a little less resolution, then the lighter settings. When there is room again the resolution comes back.
+const pace = { s: 1, t: 0, n: 0, skip: 2, was: 0, calm: 0, wait: 12, up: 0, stuck: 0, rest: 40, from: 1 };
+function sharp(s) { pace.s = s; pace.skip = 1; renderer.setPixelRatio(pixels() * s); }
+function keepPace(raw) {
+  pace.t += raw; if (++pace.n < 45) return; const ms = pace.t / pace.n; pace.t = pace.n = 0; if (pace.skip) { pace.skip--; return; } if (pace.stuck) pace.stuck--;
+  if (ms > 19.5) {
+    if (pace.up && pace.up < 4) pace.wait = Math.min(200, pace.wait * 2); pace.up = pace.calm = 0; const low = auto === 1 ? .7 : .6, idle = pace.was && ms > pace.was * .95;       // idle: fewer pixels did not help last time, so the pixels are not what takes the time
+    if (idle) { pace.was = 0; pace.stuck = pace.rest; pace.rest = Math.min(600, pace.rest * 3); if (pace.s !== pace.from) sharp(pace.from); }
+    else if (!pace.stuck && pace.s > low + .01) { pace.was = ms; pace.from = pace.s; return sharp(Math.max(low, pace.s * Math.max(.82, Math.min(.93, Math.sqrt(17 / ms))))); }
+    if (auto && ms > (auto === 1 ? 24 : 36)) { pace.was = 0; auto = auto === 1 ? .5 : 0; setQuality(); pace.skip = 2; }
+  } else { pace.was = 0; if (pace.up) pace.up++; if (pace.s < 1 && ms < 17.6 && ++pace.calm > pace.wait) { pace.calm = 0; pace.up = 1; sharp(Math.min(1, pace.s * 1.1)); } }
+}
+const pixels = () => { const q = save.q, low = q === 'low' || (q === 'auto' && auto === 0), mid = q === 'auto' && auto === .5; return Math.min(devicePixelRatio, low || mid ? (W.phone ? 1.2 : 1) : q === 'high' ? 2 : 1.5); };
 function setQuality() {
   const q = save.q, low = q === 'low' || (q === 'auto' && auto === 0), mid = q === 'auto' && auto === .5, hi = q === 'high'; W.quality = low ? .5 : W.phone && !hi ? .7 : 1; far = low ? 1100 : hi ? 3400 : mid ? 1500 : 2000; if (W.phone) far = Math.min(far, hi ? 1800 : 1300);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, low || mid ? (W.phone ? 1.2 : 1) : hi ? 2 : 1.5)); renderer.shadowMap.enabled = !low; suns.pace = W.phone ? 4 : hi ? 1 : 2; suns.set(!low, W.phone ? [1024, 1024] : hi ? [4096, 2048, 2048] : [2048, 2048, 2048], W.phone ? [20, 85] : [24, 85, 330]); resize();
+  if (q !== 'auto') pace.s = 1; renderer.setPixelRatio(pixels() * pace.s); renderer.shadowMap.enabled = !low; suns.pace = W.phone ? 4 : hi ? 1 : 2; suns.set(!low, W.phone ? [1024, 1024] : hi ? [4096, 2048, 2048] : [2048, 2048, 2048], W.phone ? [20, 85] : [24, 85, 330]); resize();
 }
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (!$('mapP').hidden) drawBig(); }
 addEventListener('resize', resize);
@@ -355,7 +369,7 @@ const LAMP = { sti: [.59, .63], cayman: [.59, .67], s2000: [.58, .57], mx5: [.52
 const beams = [-1, 1].map(k => { const l = new THREE.SpotLight(0xffecd0, 0, 130, .37, 1, .45); l.k = k; scene.add(l, l.target); return l; });
 
 // ---------- main loop
-let last = 0, fT = 0, fN = 0; const H = 1 / 120;
+let last = 0; const H = 1 / 120;
 function tick(dt) {
   now += dt; uni.time.value = now; save.secs += dt; readPad();
   draft(dt, me, scene, calm, traffic, W.rivals, multi.cars());
@@ -374,22 +388,28 @@ function render(dt) {
   if (tuner?.on) return tuner.render(dt); glowU.k.value = .16 + .42 * uni.night.value; showPits(P().x, P().z, far);
   underCars();
   camera(dt); const p = inside ? venue : P(), cx = cam.position.x, cz = cam.position.z; sky.position.copy(cam.position); const g = groundH(p.x, p.z), yaw = foot ? look.yaw : camMode === 0 && me ? camYaw + look.yaw : me?.s.th ?? 0; suns.update(p.x, g, p.z, -Math.sin(yaw), -Math.cos(yaw)); W.lampMap?.update(renderer, p.x, p.z);
-  PLANTS.eye.value.copy(cam.position); PLANTS.time.value = now; PLANTS.lod.value = W.phone ? 32 : W.quality < 1 ? 45 : 72; updateNear(p.x, p.z); W.lod(p.x, p.z); signs.update(p.x, p.z); const F = far; scene.fog.near = F * .22; scene.fog.far = F * 1.25; for (const t of W.tiles.values()) t.mesh.visible = save.q === 'high' || Math.hypot(t.x - cx, t.z - cz) < F; if (W.phone) for (const m of W.farTrees) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - cx, b.center.z - cz) < F * .75 + b.radius; }
+  PLANTS.eye.value.copy(cam.position); eye.copy(cam.position); cellFar.value = save.q === 'high' ? 1e9 : far; PLANTS.time.value = now; PLANTS.lod.value = W.phone ? 32 : W.quality < 1 ? 45 : 72; updateNear(p.x, p.z); W.lod(p.x, p.z); signs.update(p.x, p.z); const F = far; scene.fog.near = F * .22; scene.fog.far = F * 1.25; for (const t of W.tiles.values()) t.mesh.visible = save.q === 'high' || Math.hypot(t.x - cx, t.z - cz) < F; if (W.phone) for (const m of W.farTrees) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - cx, b.center.z - cz) < F * .75 + b.radius; }
   // set a little above the real lamps: asphalt throws light back at the driver, which plain shading leaves out
   for (const l of beams) { if (!lights || !me) { l.intensity = 0; continue; } const s = me.s, n = Math.sin(s.th), c = Math.cos(s.th), [w, h] = LAMP[s.kind] || LAMP.sti, x = l.k * w, X = l.k * (w + 2.6); l.intensity = save.time === 'night' ? 13 : save.time === 'sunset' ? 5.5 : 20; l.position.set(s.x - n * 2.3 + c * x, s.y + h + 1.2, s.z - c * 2.3 - n * x); l.target.position.set(s.x - n * 24 + c * X, s.y - .4 + s.pitch * 21, s.z - c * 24 - n * X); }
-  if (W.beam.visible) W.beam.rotation.y = now * .6; shopMark.position.set(shop.x + shop.nx, groundH(shop.x, shop.z) + 4.7 + Math.sin(now * 2) * .15, shop.z + shop.nz); shopMark.rotation.y = now * 1.5; W.tickBoats(now, p.x, p.z); { const A = me || seat; if (A?.model) mirrors(renderer, scene, cam, A.model, camMode === 1 && !(foot && !foot.ride) && W.quality >= 1 && !W.phone); } if (W.quality < 1 || noPost) renderer.render(scene, cam); else (post ||= new Post(renderer)).render(scene, cam, exposure, uni.night.value, save.time === 'sunset' ? 1 : 0, save.rush === false || calm || foot || mode !== 'play' || !me ? 0 : .3 * clamp(me.s.speed / 12 - .4, 0, 1));
+  if (W.beam.visible) W.beam.rotation.y = now * .6; shopMark.position.set(shop.x + shop.nx, groundH(shop.x, shop.z) + 4.7 + Math.sin(now * 2) * .15, shop.z + shop.nz); shopMark.rotation.y = now * 1.5; W.tickBoats(now, p.x, p.z); { const A = me || seat; if (A?.model) mirrors(renderer, scene, cam, A.model, camMode === 1 && !(foot && !foot.ride) && W.quality >= 1 && !W.phone); } if (W.phone && (W.quality < 1 || noPost)) renderer.render(scene, cam); else (post ||= new Post(renderer)).render(scene, cam, exposure, uni.night.value, save.time === 'sunset' ? 1 : 0, W.quality < 1 || save.rush === false || calm || foot || mode !== 'play' || !me ? 0 : .3 * clamp(me.s.speed / 12 - .4, 0, 1), W.quality < 1 || noPost);
   speedfx(renderer, camMode === 1, W.phone);
 }
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0), raw = t - last; last = t; if (openP === 'mapP' && !multi.on || document.hidden) return; if (mode === 'play' && !paused) { tick(dt); drawRoute(); hud(dt); } else now += dt * .5, uni.time.value = now; if (openP !== 'mapP') render(dt);
-  if (mode === 'play' && save.q === 'auto' && auto && raw < 400) { fT += raw; if (++fN >= 90) { if (fT / fN > (auto === 1 ? 24 : 36)) { auto = auto === 1 ? .5 : 0; setQuality(); } fT = fN = 0; } }
+  if (mode === 'play' && save.q === 'auto' && raw < 400) keepPace(raw);
 }
 
 // ---------- start
 const tickUI = () => new Promise(r => setTimeout(r, 16));
+renderer.debug.checkShaderErrors = location.hostname === 'localhost';
+// every shader is built before the start, several at a time where the browser can, instead of one after the other in the first pictures
+async function warm() {
+  const post0 = !W.phone || W.quality >= 1; if (post0) { post ||= new Post(renderer); post.resize(); renderer.setRenderTarget(post.rt); }
+  const all = renderer.compileAsync(scene, cam); renderer.setRenderTarget(null); await Promise.race([all.catch(() => 0), new Promise(r => setTimeout(r, 20000))]);
+}
 async function boot() {
   const bar = $('load').firstElementChild, st = (p, t) => { bar.style.width = p + '%'; $('start').textContent = t; return tickUI(); };
-  await loadData(f => { bar.style.width = f * 50 + '%'; }); await st(52, 'Raising the hills'); await Promise.all([loadSky(W.phone), loadTextures(W.phone), loadLeaves(W.phone)]); W.renderer = renderer; W.scene = scene; lowerShore(); groundMap(W); buildGround(scene); bayFloor(); await buildHills(scene, W); await st(62, 'Paving the streets'); buildRoads(scene); await st(72, 'Building 13,000 houses'); buildBuildings(scene); prepareLots(); buildStreets(scene); await st(84, 'Planting the palms'); buildProps(scene); buildFurniture(scene); buildLandmarks(scene); buildHarbour(scene); buildPits(scene); for (const q of PITS) PLACES.push([q.name, [q.x, q.z]]); signs = new Signs(scene); W.lampMap = new Lamps(W.lamps, W.shopWalls); await st(92, 'Warming up the engine');
+  const pics = Promise.all([loadSky(W.phone, save.time), loadTextures(W.phone), loadLeaves(W.phone)]); await loadData(f => { bar.style.width = f * 50 + '%'; }); await st(52, 'Raising the hills'); await pics; W.renderer = renderer; W.scene = scene; lowerShore(); groundMap(W); buildGround(scene); bayFloor(); await buildHills(scene, W); await st(62, 'Paving the streets'); buildRoads(scene); await st(72, 'Building 13,000 houses'); buildBuildings(scene); prepareLots(); buildStreets(scene); await st(84, 'Planting the palms'); buildProps(scene); buildFurniture(scene); buildLandmarks(scene); buildHarbour(scene); buildPits(scene); for (const q of PITS) PLACES.push([q.name, [q.x, q.z]]); signs = new Signs(scene); W.lampMap = new Lamps(W.lamps, W.shopWalls); await st(92, 'Warming up the engine');
   if (!RIDES[save.car]) save.car = 'sti'; colours(save.paint ||= {});
   tuner = makeTuneshop({ renderer, scene, save, store, calm, beep: snd.beep, fitted: snd.fitted, setColour, paintName, openPanel, closeP, sound: () => { snd.pauseAudio(false); snd.engine(800, 0, 0, 0, 0, false); }, done: (c, p) => { const o = wayOut(p); Object.assign(c.s, newState(c.kind, o.x, o.z, o.th)); poseCar(c); look.t = 0; camSnap = true; syncTouch(); drawTach(); if (c.s.spec.nos && !save.nosTip) { save.nosTip = 1; store(); toast(document.body.classList.contains('touch') ? 'Hold Nitro for the nitrous' : 'Hold Shift for the nitrous', 5); } } });
   $('pitGo').onclick = () => { const p = nearestPit(P().x, P().z); if (chal) endChal(); if (quest.on) quest.end(); job = null; closeP(); setGuide(p.name, p.x, p.z); }; $('pitJump').onclick = () => { const p = nearestPit(P().x, P().z); if (chal) endChal(); if (quest.on) quest.end('Quest cancelled'); closeP(); if (foot) backToCar(); jump(p.x, p.z); if (me) { const o = wayOut(p); Object.assign(me.s, newState(me.kind, o.x, o.z, o.th + Math.PI)); if (me.own) tuner.open(me, p); } }; hero = person(901, HERO); hero.visible = false; scene.add(hero);
@@ -397,8 +417,8 @@ async function boot() {
   multi = makeMulti({ tune: c => tuner.of(c.kind), colour: () => paintHex(save.car), scene, cam, save, store, toast, fmt, CH, chRoute, inp, beep: snd.beep, owns: k => Object.hasOwn(RIDES, k), model: k => Object.hasOwn(RIDES, k) ? ride(k) : null, me: () => me, foot: () => foot, inside: () => inside, cars: () => cars, pos: () => inside ? venue : P(), lights: () => lights, night: () => uni.night.value, chal: () => chal, endChal, openP: () => openP, openPanel, closeP, startRace: startChal, ball: () => ball?.pack() || null, horn: () => !!keys.KeyH, sounds: (L, n = 3) => { farCars = L.filter(q => q.s && SPECS[q.kind]).map(q => ({ ...q, red: SPECS[q.kind].red })); snd.others([...L, ...quest.heard()], n + 1); }, prepare: snd.prepare, inCab: () => camMode === 1 && mode === 'play', back: d => { const s = me.s, p = placeOnRoad(s.x + Math.sin(s.th) * d, s.z + Math.cos(s.th) * d, s.x, s.z); Object.assign(s, newState(s.kind, p.x, p.z, p.th)); camSnap = true; }, flow });
   radar = makeRadar({ scene, me: () => me, save, store, calm, snd });
   ball = makeBall({ scene, me: () => me, foot: () => foot, cars: () => cars, multi: () => multi, inside: () => inside, pos: P, night: () => uni.night.value, beep: snd.beep, bonk: snd.bonk });
-  buildLife(scene, { multi: () => multi.on ? multi : null, pos: P, me: () => me, foot: () => foot?.ride ? null : foot, inside: () => inside, cars: () => multi.on ? [...cars, ...multi.cars()] : cars, night: () => uni.night.value, cam: () => { const d = cam.getWorldDirection(v3); return { x: cam.position.x, z: cam.position.z, fx: d.x, fz: d.z }; } }); makeTraffic(flow()); makePeople(crowd()); for (const t of traffic) spawnTraffic(t, true); for (const p of people) spawnPerson(p, true); setTime(save.time); setQuality(); updateNear(me.s.x, me.s.z, true); resize(); window.claude?.hot?.snapshot?.(() => ({ x: (me || cars[0]).s.x, z: (me || cars[0]).s.z, th: (me || cars[0]).s.th }));
-  bar.style.width = '100%'; $('load').hidden = true; $('start').disabled = false; $('start').textContent = 'Drive'; $('start').focus({ focusVisible: false }); requestAnimationFrame(frame); setTimeout(() => snd.prepare(save.car), 300);
+  buildLife(scene, { multi: () => multi.on ? multi : null, pos: P, me: () => me, foot: () => foot?.ride ? null : foot, inside: () => inside, cars: () => multi.on ? [...cars, ...multi.cars()] : cars, night: () => uni.night.value, cam: () => { const d = cam.getWorldDirection(v3); return { x: cam.position.x, z: cam.position.z, fx: d.x, fz: d.z }; } }); gather(scene, m => m.userData.still); makeTraffic(flow()); makePeople(crowd()); for (const t of traffic) spawnTraffic(t, true); for (const p of people) spawnPerson(p, true); setTime(save.time); setQuality(); updateNear(me.s.x, me.s.z, true); resize(); window.claude?.hot?.snapshot?.(() => ({ x: (me || cars[0]).s.x, z: (me || cars[0]).s.z, th: (me || cars[0]).s.th }));
+  await warm(); bar.style.width = '100%'; $('load').hidden = true; $('start').disabled = false; $('start').textContent = 'Drive'; $('start').focus({ focusVisible: false }); requestAnimationFrame(frame); setTimeout(() => snd.prepare(save.car), 300);
 }
 $('start').onclick = () => { if (mode !== 'title') return; mode = 'play'; $('title').hidden = true; $('hud').hidden = false; if (isTouch) document.body.classList.add('touch'); syncTouch(); snd.startAudio(save.vol); camSnap = true; $('start').blur(); setTimeout(() => $('keys').style.opacity = 0, 14000); setInterval(store, 15000); };
 boot().catch(e => { console.error(e); $('start').textContent = 'The game could not load'; $('loadMsg').textContent = /WebGL/i.test(e.message) ? 'This browser has 3D graphics (WebGL) turned off.' : `Reload the page to try again. (${e.message})`; });

@@ -3,6 +3,11 @@
 import * as THREE from 'three';
 import { FILM } from './gfx.js';
 const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', V2 = () => ({ value: new THREE.Vector2() }), M4 = () => ({ value: new THREE.Matrix4() }), TX = () => ({ value: null });
+let own = null, page = null;
+export const stage = {
+  begin(r) { const s = r.getDrawingBufferSize(new THREE.Vector2()); if (!own || own.width !== s.x || own.height !== s.y) { own?.dispose(); own = new THREE.WebGLRenderTarget(s.x, s.y, { samples: 4 }); own.isXRRenderTarget = true; own.texture.colorSpace = THREE.SRGBColorSpace; own.texture.internalFormat = 'RGBA8'; } r.setRenderTarget(own); },     // the flag makes three.js finish the colours here as it does for the page
+  end(r) { r.setRenderTarget(null); if (!page) { const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'varying vec2 u;uniform sampler2D c;void main(){gl_FragColor=vec4(texture2D(c,u).rgb,1.);}', uniforms: { c: TX() }, depthTest: false, depthWrite: false, toneMapped: false }), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; page = { m, s: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) }; page.s.add(q); } page.m.uniforms.c.value = own.texture; r.render(page.s, page.cam); },
+};
 export class Post {
   constructor(r) {
     this.r = r; this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.scene = new THREE.Scene(); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene.add(this.quad); this.size = new THREE.Vector2(); this.prev = new THREE.Matrix4(); this.n = 0;
@@ -42,13 +47,13 @@ export class Post {
   }
   pass(m, t) { this.quad.material = m; this.r.setRenderTarget(t); this.r.render(this.scene, this.cam); }
   // blur: 0..1, how much of a frame the shutter is open
-  render(scene, cam, ex, night, warm, blur = 0) {
+  render(scene, cam, ex, night, warm, blur = 0, plain = false) {
     this.resize(); const r = this.r, sh = r.shadowMap.autoUpdate, { D } = this; r.setRenderTarget(this.rt); r.render(scene, cam); r.shadowMap.autoUpdate = false;
     D.d.value = this.rt.depthTexture; D.proj.value.copy(cam.projectionMatrix); D.inv.value.copy(cam.projectionMatrixInverse); D.nf.value.set(cam.near, cam.far);
-    this.pass(this.ao, this.a1); const b = this.blur.uniforms; b.a.value = this.a1.texture; b.dir.value.set(1, 0); this.pass(this.blur, this.a2); b.a.value = this.a2.texture; b.dir.value.set(0, 1); this.pass(this.blur, this.a1);
+    if (!plain) { this.pass(this.ao, this.a1); const b = this.blur.uniforms; b.a.value = this.a1.texture; b.dir.value.set(1, 0); this.pass(this.blur, this.a2); b.a.value = this.a2.texture; b.dir.value.set(0, 1); this.pass(this.blur, this.a1);
     const d = this.down.uniforms; let src = this.rt.texture, sw = this.size.x, sq = this.size.y; this.b.forEach((t, i) => { d.c.value = src; d.t.value.set(1 / sw, 1 / sq); d.first.value = i ? 0 : 1; this.pass(this.down, t); src = t.texture; sw = t.width; sq = t.height; });
-    const u = this.up.uniforms; for (let i = this.b.length - 2; i >= 0; i--) { const lo = i === this.b.length - 2 ? this.b[i + 1] : this.u[i + 1]; u.c.value = this.b[i].texture; u.b.value = lo.texture; u.t.value.set(1 / lo.width, 1 / lo.height); this.pass(this.up, this.u[i]); }
-    const f = this.fin.uniforms, vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); f.c.value = this.rt.textures[0]; f.g.value = this.rt.textures[1]; f.a.value = this.a1.texture; f.bl.value = this.u[0].texture; f.full.value.set(1 / this.size.x, 1 / this.size.y); f.ex.value = ex; f.night.value = night; f.warm.value = warm; f.mb.value = this.n++ ? blur : 0; f.back.value.copy(this.prev).multiply(new THREE.Matrix4().copy(vp).invert()); this.prev.copy(vp); this.pass(this.fin, this.out);
+    const u = this.up.uniforms; for (let i = this.b.length - 2; i >= 0; i--) { const lo = i === this.b.length - 2 ? this.b[i + 1] : this.u[i + 1]; u.c.value = this.b[i].texture; u.b.value = lo.texture; u.t.value.set(1 / lo.width, 1 / lo.height); this.pass(this.up, this.u[i]); } }
+    const f = this.fin.uniforms, vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); f.c.value = this.rt.textures[0]; f.g.value = this.rt.textures[1]; f.a.value = this.a1.texture; f.ao.value = plain ? 0 : 1; f.bl.value = plain ? this.rt.textures[0] : this.u[0].texture; f.full.value.set(1 / this.size.x, 1 / this.size.y); f.ex.value = ex; f.night.value = night; f.warm.value = warm; f.mb.value = this.n++ ? blur : 0; f.back.value.copy(this.prev).multiply(new THREE.Matrix4().copy(vp).invert()); this.prev.copy(vp); this.pass(this.fin, this.out);
     const a = this.aa.uniforms; a.c.value = this.out.texture; a.t.value.copy(f.full.value); this.pass(this.aa, null); r.shadowMap.autoUpdate = sh;
   }
 }

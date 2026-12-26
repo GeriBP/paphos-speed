@@ -1,11 +1,12 @@
 // Buildings: every wall carries real measurements (metres along, metres up), and the shader draws windows that are
 // really set back into it: reveals, frames, shutters, curtains, reflections, and rooms behind the shop windows.
 import * as THREE from 'three';
-import { W, Buf, rnd, groundH, hashWall, hitWalls, patch, col, ring } from './world.js';
+import { W, rnd, groundH, hashWall, hitWalls, patch, col, ring } from './world.js';
 import { Kit, C as KC, TX, inset, buildText } from './kit.js';
 import { REAL, CUSTOM, autoStyle, inZone, seen } from './real.js';
 import { GONE } from './sites.js';
 import { buildCustom, extras } from './custom.js';
+import { Wall, CITY, packed } from './cells.js';
 
 export const sky = { hor: { value: new THREE.Color('#c4dcea') }, top: { value: new THREE.Color('#2f74c4') }, sun: { value: new THREE.Vector3(0, 1, 0) } };
 const WALLS = { 0: ['#f1e8d6', '#f6f1e7', '#ecd9b6', '#e9c79c', '#f3dfc2', '#e2c49a', '#f0d2b4', '#e7e2d6'], 1: ['#f4eee1', '#efe3cb', '#e8d3ae', '#f7f3ea', '#e4c8a2', '#efd4b0', '#e9ddc8', '#f0e0c4', '#dfbf98'], 2: ['#ebe2d2', '#dcd3c5', '#f1eadc', '#cfc7ba', '#e2c9a2'], 3: ['#f6f0e4', '#efdcbc', '#f8f4ec', '#ecd2ac', '#f3e6cf'], 4: ['#cbc8c0', '#b9bdbf', '#d6cfc0'], 5: ['#dcc08c', '#d3b67e'], 6: ['#d8d8d4'] };
@@ -121,7 +122,7 @@ export function buildBuildings(scene) {
   const white = col('#f1efe9'), slab = col('#dcd8cf'), tileC = ['#b9623a', '#a95a3a', '#c4774a', '#b06a48'].map(col), roofC = ['#c9c4ba', '#bdb8ae', '#d6d2c8', '#b5a999'].map(col), grey = col('#8f9498'), iron = col('#2a2d31'), awn = AWN.map(col);
   const signs = new Map(); for (const s of W.signs) { const k = Math.floor(s[1] / 100) * 9973 + Math.floor(s[2] / 100); (signs.get(k) || signs.set(k, []).get(k)).push(s); }
   const onWall = (a, q, l) => { const out = [], seen = new Set(); for (let X = Math.floor((Math.min(a[0], q[0]) - 1) / 10); X <= Math.floor((Math.max(a[0], q[0]) + 1) / 10); X++) for (let Z = Math.floor((Math.min(a[1], q[1]) - 1) / 10); Z <= Math.floor((Math.max(a[1], q[1]) + 1) / 10); Z++) for (const s of signs.get(X * 9973 + Z) || []) { if (seen.has(s)) continue; seen.add(s); const x = s[1] / 10 - a[0], z = s[2] / 10 - a[1], ux = (q[0] - a[0]) / l, uz = (q[1] - a[1]) / l, t = x * ux + z * uz; if (t > 0 && t < l && Math.abs(x * uz - z * ux) < .22 && Math.sin(s[3] / 100) * uz - Math.cos(s[3] / 100) * ux > .8) out.push([t / l, s]); } return out; };
-  const late = [], HC = [-686, 1154], realQ = [], cheap = new Map(), fine = new Map(); const tile = (M, t, x, z) => { const k = Math.floor(x / t) + ',' + Math.floor(z / t); if (!M.has(k)) M.set(k, { b: new Buf(), x: (Math.floor(x / t) + .5) * t, z: (Math.floor(z / t) + .5) * t }); return M.get(k).b; };
+  const late = [], HC = [-686, 1154], realQ = [], cheap = new Map(), fine = new Map(); const tile = (M, t, x, z) => { const k = Math.floor(x / t) + ',' + Math.floor(z / t); if (!M.has(k)) M.set(k, { b: new Wall(M !== tiles), x: (Math.floor(x / t) + .5) * t, z: (Math.floor(z / t) + .5) * t }); return M.get(k).b; };
   W.buildings.forEach((b, bi) => {
     if (GONE.has(W.buildings.indexOf(b))) return; const kind = b[0], h = b[1] / 10, fl = b[2]; let p = ring(b.slice(3)); const n = p.length; if (n < 3) return; if (Math.hypot(p[0][0] + 1101, p[0][1] - 1369) < 26) return;   // the castle is modelled by hand
     let A = 0, cx = 0, cz = 0; for (let i = 0; i < n; i++) { const q = p[(i + 1) % n]; A += p[i][0] * q[1] - q[0] * p[i][1]; cx += p[i][0]; cz += p[i][1]; } cx /= n; cz /= n; if (A < 0) p.reverse(); A = Math.abs(A) / 2;
@@ -130,7 +131,7 @@ export function buildBuildings(scene) {
     wc = wc0; const hand = CUSTOM.has(bi), R0 = !hand && REAL[bi]; let S = R0, auto = false;
     if (!S && !hand && kind < 4 && A > 45 && inZone(cx, cz)) { let sh = false, vis = false; for (let i = 0; i < n; i++) { const a = p[i], q = p[(i + 1) % n], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l > 4) { if (onWall(a, q, l).length) sh = true; if (seen((a[0] + q[0]) / 2, (a[1] + q[1]) / 2)) vis = true; } } if (vis || sh) { S = autoStyle(bi, kind, Math.max(fl, kind === 0 ? 1 : 2), sh, A, cx, cz); auto = true; wc = col(S.wc); } }
     if (hand || S) { for (let i = 0; i < n; i++) hashWall(p[i], p[(i + 1) % n]); realQ.push({ bi, p, base, lo, hi, cx, cz, S, auto, hand, kind, h, fl, A }); if (!auto) return; }
-    if (!tiles.has(k)) tiles.set(k, { b: new Buf(), x: (Math.floor(cx / T) + .5) * T, z: (Math.floor(cz / T) + .5) * T }); const B = auto ? tile(cheap, 140, cx, cz) : tiles.get(k).b;
+    if (!tiles.has(k)) tiles.set(k, { b: new Wall(), x: (Math.floor(cx / T) + .5) * T, z: (Math.floor(cz / T) + .5) * T }); const B = auto ? tile(cheap, 140, cx, cz) : tiles.get(k).b;
     const pitched = kind === 0 && n === 4 && rnd(bi, 2) < .62 || kind === 5 && n <= 6, top = base + h, para = pitched || kind === 6 ? 0 : .75, y0 = kind === 6 ? top - .4 : lo - .6, seed = Math.min(.999, rnd(bi, 5)), fh = h / fl, F9 = [0, 0, 9, 0], fl2 = [fl, 0];
     const Q = (P, N, c, f, d) => B.quad(...P.map((w, i) => B.v(...w, ...N, c, f ? f[i] : F9, d || [1, 3, 1])));
     const walls = [];
@@ -206,10 +207,11 @@ export function buildBuildings(scene) {
     extras(K, q, S, { seen, inset });
   }
   buildCustom({ realQ, tile: (x, z) => tile(tiles, T, x, z), onWall, seen });
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaToCoverage: true, userData: { keep: true, n: 'if(abs(vN2.y)<.5&&gM<.5&&(vK.x<9.5||vK.x>39.5&&vK.x<41.5)){ float al=vW.x*vN2.z-vW.z*vN2.x,pd=length(cameraPosition-vW); vec2 pn=(texture2D(tWall,vec2(al,vW.y)*.42).gb-.5)*smoothstep(40.,8.,pd)+(texture2D(tWall,vec2(al,vW.y)*.071).gb-.5)*.6*smoothstep(120.,30.,pd); vec3 q=normalize(vN2)+vec3(vN2.z,0.,-vN2.x)*pn.x*.55+vec3(0.,1.,0.)*pn.y*.55; vec3 qv=normalize((viewMatrix*vec4(q,0.)).xyz); normal=dot(qv,normal)<0.?-qv:qv; }', u: { uHor: sky.hor, uTop: sky.top, uSun: sky.sun } } });
-  patch(mat, 'vF=fac.xy;vK=vec4(fac.zw,fad.xy);gFl=fad.z;vN2=normal;', BODY.replace('vN2.x*0.+gFl', 'gFl'), 'attribute vec4 fac;attribute vec3 fad;varying vec2 vF;varying vec3 vN2;flat varying vec4 vK;flat varying float gFl;', 'flat varying float gFl;' + HEAD, EMI);
-  for (const t of tiles.values()) { t.mesh = t.b.mesh(mat); t.b = null; t.mesh.castShadow = t.mesh.receiveShadow = true; scene.add(t.mesh); }
-  for (const [k, f] of fine) { const c = cheap.get(k); for (const t of [f, c]) { t.mesh = t.b.mesh(mat); t.b = null; t.mesh.castShadow = t.mesh.receiveShadow = true; scene.add(t.mesh); } W.fine.push({ x: f.x, z: f.z, f: f.mesh, c: c.mesh }); }
-  for (const [k, c] of cheap) if (!fine.has(k)) { c.mesh = c.b.mesh(mat); c.b = null; c.mesh.castShadow = c.mesh.receiveShadow = true; scene.add(c.mesh); }
+  const make = holes => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaToCoverage: holes, userData: { keep: true, n: 'if(abs(vN2.y)<.5&&gM<.5&&(vK.x<9.5||vK.x>39.5&&vK.x<41.5)){ float al=vW.x*vN2.z-vW.z*vN2.x,pd=length(cameraPosition-vW); vec2 pn=(texture2D(tWall,vec2(al,vW.y)*.42).gb-.5)*smoothstep(40.,8.,pd)+(texture2D(tWall,vec2(al,vW.y)*.071).gb-.5)*.6*smoothstep(120.,30.,pd); vec3 q=normalize(vN2)+vec3(vN2.z,0.,-vN2.x)*pn.x*.55+vec3(0.,1.,0.)*pn.y*.55; vec3 qv=normalize((viewMatrix*vec4(q,0.)).xyz); normal=dot(qv,normal)<0.?-qv:qv; }', u: { uHor: sky.hor, uTop: sky.top, uSun: sky.sun } } });
+  const dress = (m, frag) => packed(patch(m, 'vF=fac.xy;vK=vec4(fac.zw,fad.xy);gFl=fad.z;vN2=normal;', frag, 'attribute vec4 fac;attribute vec3 fad;varying vec2 vF;varying vec3 vN2;flat varying vec4 vK;flat varying float gFl;', 'flat varying float gFl;' + HEAD, EMI)), full = BODY.replace('vN2.x*0.+gFl', 'gFl');
+  CITY.begin(W.renderer, scene, dress(make(false), full.replaceAll('discard;', ';')), dress(make(true), full));
+  for (const t of tiles.values()) { t.mesh = t.b.mesh(); t.b = null; }
+  for (const [k, f] of fine) { const c = cheap.get(k); f.b.near = true; for (const t of [f, c]) { t.mesh = t.b.mesh(); t.b = null; } W.fine.push({ x: f.x, z: f.z, f: f.mesh, c: c.mesh }); }
+  for (const [k, c] of cheap) if (!fine.has(k)) { c.mesh = c.b.mesh(); c.b = null; } CITY.end();
   W.lod = (x, z) => { const R = 330 * (W.quality ?? 1); for (const t of W.fine) { const on = Math.abs(t.x - x) < R + 70 && Math.abs(t.z - z) < R + 70; t.f.visible = on; t.c.visible = !on; } }; W.lod(0, 1e6); buildText(scene);
 }

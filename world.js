@@ -9,6 +9,7 @@ import { TEX, TEXF } from './tex.js';
 import { mergeUV } from './district.js';
 import { plantTrees } from './trees.js';
 import { buildSea } from './sea.js';
+import { Crowd } from './cells.js';
 
 export const W = {};               // everything other modules need to know about the map
 // phones get a lighter city: a browser tab there may use far less memory than on a computer
@@ -166,7 +167,7 @@ class Buf {
   mesh(mat) {
     const g = new THREE.BufferGeometry(), at = (n, a, k, z) => g.setAttribute(n, new THREE.BufferAttribute(a.done(), k, z));
     at('position', this.p, 3); at('normal', this.n, 4, true); at('color', this.c, 4, true); if (this.f.length) at('fac', this.f, 4); if (this.d.length) at('fad', this.d, 3);
-    g.setIndex(new THREE.BufferAttribute(this.i.done(), 1)); g.computeBoundingSphere(); for (const k in g.attributes) g.attributes[k].onUpload(FREE); g.index.onUpload(FREE); this.p = this.n = this.c = this.f = this.d = this.i = null; const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; return m;
+    g.setIndex(new THREE.BufferAttribute(this.i.done(), 1)); g.computeBoundingSphere(); for (const k in g.attributes) g.attributes[k].onUpload(FREE); g.index.onUpload(FREE); this.p = this.n = this.c = this.f = this.d = this.i = null; const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.userData.still = true; return m;
   }
 }
 export const col = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -212,7 +213,7 @@ export function buildGround(scene) {
    vec3 soil=mix(c,vec3(.36,.293,.200),.55)*sd*(.74+.5*a3.r); float weed=smoothstep(.50,.66,a3.g*.6+b3.r*.4); vec3 fd=vn3(w*.0075+11.); weed=mix(weed,.15+.5*smoothstep(.35,.7,fd.g)+.25*(a3.g-.5),hi*.85); vec3 wd=texture2D(tGrass,w*.27).rgb*vec3(3.2,2.0,2.2); soil=mix(soil,wd*vec3(.60,.60,.46),weed*.62); soil*=(.82+.36*b3.g)*mix(1.,.80+.4*fd.r,hi);
    vec3 g1=texture2D(tGrass,w*.33).rgb,g2=texture2D(tGrass,w2*.083).rgb; vec3 gd=mix(g2,g1,.3+.45*nr)/vec3(.074,.125,.016); vec3 lawn=mix(vec3(.105,.165,.032),vec3(.20,.20,.06),smoothstep(.5,.72,a3.b*.55+b3.b*.45)); vec3 grass=mix(c*.75,lawn,.72)*mix(vec3(1.),gd,.8)*(.82+.36*b3.r);
    float wl=texture2D(tWall,w*.4).r; vec3 pav=c*(.80+.4*wl)*(.80+.24*a3.r+.18*b3.g); diffuseColor.rgb=mix(mix(soil,grass,gr),pav,man);`, '', 'uniform sampler2D uD,uK;float gr=0.,man=0.;');
-  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m);
+  const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.userData.still = true; m.renderOrder = 2.9; scene.add(m);
   buildSea(scene, W, groundH, isLand);
 }
 
@@ -288,12 +289,7 @@ export class Near {
   constructor(scene, geo, mat, items, R, cap, place, tint, shadow = true, r0 = 0) {
     Object.assign(this, { items, R, r0, place, tint, x: 1e9, z: 1e9, hash: new Map() });
     items.forEach((t, i) => { const k = Math.floor(t[0] / 100) * 1009 + Math.floor(t[1] / 100); (this.hash.get(k) || this.hash.set(k, []).get(k)).push(i); });
-    this.m = new THREE.InstancedMesh(geo, mat, cap); this.m.frustumCulled = false; this.m.castShadow = shadow; this.m.count = 0; this.cap = cap; this.live = []; geo.boundingSphere || geo.computeBoundingSphere(); if (shadow) this.trim(geo.boundingSphere); if (tint) this.m.setColorAt(0, TC.set('#fff')); scene.add(this.m);
-  }
-  // each shadow picture draws only as far down the list (nearest first) as something still falls into it
-  trim(ball) {
-    const m = this.m, v = new THREE.Vector3(); let all = 0; m.onAfterShadow = () => { m.count = all; };
-    m.onBeforeShadow = (r, o, cam, light) => { all = m.count; const E = light.matrixWorldInverse.elements, A = m.instanceMatrix.array, h = light.right; let n = all; for (; n > 0; n--) { const i = (n - 1) * 16, s = Math.hypot(A[i], A[i + 1], A[i + 2]) * 1.25; v.copy(ball.center).applyMatrix4(IM.fromArray(A, i)); const q = h + ball.radius * s; if (Math.abs(E[0] * v.x + E[4] * v.y + E[8] * v.z + E[12]) < q && Math.abs(E[1] * v.x + E[5] * v.y + E[9] * v.z + E[13]) < q) break; } m.count = n; };
+    this.m = new THREE.InstancedMesh(geo, mat, 1); this.crowd = new Crowd(this.m, cap, !!tint); this.crowd.start(W.renderer.getContext()); this.crowd.show(shadow); this.m.count = 0; this.cap = cap; this.live = []; scene.add(this.m);
   }
   update(x, z, force) {
     if (!force && Math.hypot(x - this.x, z - this.z) < 25) return false; this.x = x; this.z = z;
@@ -302,8 +298,8 @@ export class Near {
       const t = this.items[id]; if (t.gone) continue; const D = Math.hypot(t[0] - x, t[1] - z); if (D > R || D < this.r0) continue;
       near.push([D, id]);
     }
-    near.sort((a, b) => a[0] - b[0]); let n = Math.min(near.length, this.cap); near.length = n; near.forEach(([, id], i) => { const t = this.items[id]; this.place(DUMMY, t, id); DUMMY.updateMatrix(); this.m.setMatrixAt(i, DUMMY.matrix); if (this.tint) this.m.setColorAt(i, TC.set(this.tint(t, id))); this.live.push(t); });
-    this.m.count = n; this.m.instanceMatrix.needsUpdate = true; if (this.m.instanceColor) this.m.instanceColor.needsUpdate = true; return true;
+    near.sort((a, b) => a[0] - b[0]); let n = Math.min(near.length, this.cap); near.length = n; near.forEach(([, id], i) => { const t = this.items[id]; this.place(DUMMY, t, id); DUMMY.updateMatrix(); this.crowd.set(i, DUMMY.matrix, this.tint && TC.set(this.tint(t, id))); this.live.push(t); });
+    this.m.count = this.crowd.n = n; return true;
   }
 }
 export const CARC = ['#f1f1ee', '#e9e9e6', '#c9ccd0', '#8d9299', '#3b3e44', '#a3232a', '#27466f', '#d8d3c4', '#5c6b52', '#f4f4f2'];
@@ -356,10 +352,10 @@ W.lamps = lamps;
     W.near.push(new Near(scene, W.blobGeo, W.blobMat, W.parked.map(q => [q[0] / 10, q[1] / 10, -q[2] / 100 - Math.PI / 2]), 90, 300, (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + .05, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); }, null, false)); }
   // parked cars
   W.makeCarMat = paint;
-  W.kindGeo = { bus: vehicle('bus'), taxi: vehicle('taxi') }; W.parkedNear = [];
+  W.kindGeo = { bus: vehicle('bus'), taxi: vehicle('taxi') }; W.kindFar = { bus: vehicle('bus', true), taxi: vehicle('taxi', true) }; W.parkedNear = [];
   const nt = j => rnd(j, 7) < .55 ? 5 : 0;                              // more than half of the small cars are Notes
   KINDN.forEach((k, i) => { W.kindGeo[k] = vehicle(k); const cm = paint(k); const L = W.parked.map((q, j) => Object.assign([q[0] / 10, q[1] / 10, -q[2] / 100 - Math.PI / 2 + (j % 2) * Math.PI, [nt(j), nt(j), nt(j), 3, 1, 1, 2, rnd(j, 5) < .5 ? 4 : 3][q[3] % 8]], { id: j, color: CARC[Math.floor(rnd(j, 6) * CARC.length)] })).filter(q => q[3] === i).map(q => { if (k === 'van') q.color = '#ecebe6'; return q; }), pl = (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + .05, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); };
-    const n = new Near(scene, W.kindGeo[k], cm, L, 34, 60, pl, q => q.color), f = new Near(scene, vehicle(k, true), cm, L, 230, 400, pl, q => q.color, true, 34); W.near.push(n, f); W.parkedNear.push(n, f); });
+    const n = new Near(scene, W.kindGeo[k], cm, L, 34, 60, pl, q => q.color), f = new Near(scene, W.kindFar[k] = vehicle(k, true), cm, L, 230, 400, pl, q => q.color, true, 34); W.near.push(n, f); W.parkedNear.push(n, f); });
 }
 export function updateNear(x, z, force) { for (const n of W.near) n.update(x, z, force); }
 

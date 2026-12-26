@@ -7,6 +7,7 @@ import { RIDES, tints } from './garage.js';
 import { PARTS, SLIDES, LOOKS, WHEELC, VINYLC, NEONC, BARS, stock, clean, price, worth, specOf, figures, lookOf } from './tune.js';
 import { dress, glowU } from './dress.js';
 import { wrench } from './pits.js';
+import { stage } from './post.js';
 export const CASH = 75000;                                                // what everybody starts with: enough to build one car completely
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), euro = n => '€' + Math.round(n).toLocaleString('en-GB'), $ = i => document.getElementById(i);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };
@@ -103,9 +104,9 @@ export function makeTuneshop(G) {
     m.pose(Object.assign(fake, newState(car.kind, 0, 0, 0), { steer: (['wh', 'brk', 'tyr'].includes(cat) ? -.4 : 0), rpm: 900 }), { wheel: 0, brake: false, hand: 0, lights: true, gear: 1, inside: false }); m.driver.group.visible = false; car.g.visible = true; car.g.position.set(0, .02, 0); car.g.rotation.set(0, 0, 0); m.body.rotation.set(Math.sin(kick * 14) * kick * .011, 0, Math.sin(kick * 11) * kick * .009);
     if (idle > 5 && !cat && !G.calm) turn.a += dt * .16; const a = V.a + turn.a, hh = clamp(V.h + turn.h, .06, 1.25), box = $('tuneA').getBoundingClientRect(), tall = w < h, fw = tall ? w : w - box.right, fh = tall ? box.top : h, asp = fw / fh, d = V.d * turn.d * clamp(1.75 / asp, 1, 2.1);
     cam.aspect = w / h; cam.fov = 34 * (tall ? Math.min(1.9, h / fh) : 1); const cx = tall ? w / 2 : box.right + fw / 2, cy = tall ? fh * .54 : h * .46; cam.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h); cam.position.set(Math.sin(a) * Math.cos(hh) * d, .25 + Math.sin(hh) * d + V.y * .4, V.z + Math.cos(a) * Math.cos(hh) * d); const rr = Math.hypot(cam.position.x, cam.position.z); if (rr > 11) { cam.position.x *= 11 / rr; cam.position.z *= 11 / rr; } cam.position.y = Math.min(5.3, cam.position.y); cam.lookAt(0, V.y, V.z); cam.updateProjectionMatrix();
-    R.toneMappingExposure = 1; glowU.k.value = 1; const sh = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
+    R.toneMappingExposure = 1; glowU.k.value = 1; const sh = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; if (!W.phone) stage.begin(R);
     // the floor is polished: first the car upside down, then the half-clear floor over it
-    if (!W.phone && W.quality >= 1) { for (const o of [room, floor, ring, shade]) o.visible = false; car.g.scale.y = -1; car.g.position.y = -.02; R.render(S, cam); car.g.scale.y = 1; car.g.position.y = .02; for (const o of [room, floor, ring, shade]) o.visible = true; R.autoClear = false; R.clearDepth(); R.render(S, cam); R.autoClear = true; } else R.render(S, cam); R.shadowMap.autoUpdate = sh;
+    if (!W.phone && W.quality >= 1) { for (const o of [room, floor, ring, shade]) o.visible = false; car.g.scale.y = -1; car.g.position.y = -.02; R.render(S, cam); car.g.scale.y = 1; car.g.position.y = .02; for (const o of [room, floor, ring, shade]) o.visible = true; R.autoClear = false; R.clearDepth(); R.render(S, cam); R.autoClear = true; } else R.render(S, cam); if (!W.phone) stage.end(R); R.shadowMap.autoUpdate = sh;
   };
   Object.defineProperty(M, 'state', { get: () => ({ t, tab, cat, pit, car }) }); M.pick = pick; M.fit = fit; M.tab = i => { tab = i; pick(null); }; M.peek = peek; return M;
 }
