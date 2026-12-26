@@ -22,7 +22,7 @@ export const SPECS = {
 };
 const torque = (T, r) => { let i = 1; while (i < T.length - 1 && r > T[i][0]) i++; const a = T[i - 1], b = T[i]; return lerp(a[1], b[1], clamp((r - a[0]) / (b[0] - a[0]), 0, 1)); };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, G = 9.81;
-export function newState(kind, x, z, th) { return { kind, x, z, th, wx: 0, wz: 0, r: 0, steer: 0, gear: 0, rpm: 850, boost: 0, shift: 0, y: floorH(x, z, level(x, z)) + .17, pitch: 0, roll: 0, bp: 0, br: 0, bvp: 0, bvr: 0, spin: 0, skid: 0, slip: 0, hit: 0, road: null, onRoad: true, vx: 0, load: 0, back: false, pw: 0, dn: 0, ws: 0, wash: 0, spinF: 0, spinR: 0, hot: 0 }; }
+export function newState(kind, x, z, th) { return { kind, x, z, th, wx: 0, wz: 0, speed: 0, r: 0, steer: 0, gear: 0, rpm: 850, boost: 0, shift: 0, y: floorH(x, z, level(x, z)) + .17, pitch: 0, roll: 0, bp: 0, br: 0, bvp: 0, bvr: 0, spin: 0, skid: 0, slip: 0, hit: 0, road: null, onRoad: true, vx: 0, load: 0, back: false, pw: 0, dn: 0, ws: 0, wash: 0, spinF: 0, spinR: 0, hot: 0 }; }
 
 // manual gears (inp.manual): Q and E, the buttons or a gamepad; d is -1 or 1. Below first comes reverse (s.back), only below CREEP. false: that gear is not possible now
 export const CREEP = 5 / 3.6;

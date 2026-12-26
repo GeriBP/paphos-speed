@@ -60,7 +60,7 @@ function farCar(set) {
   return { set, v: voice(ac, set, air), air, pan, skid, horn, load: 0, end() { const t = ac.currentTime; for (const g of [this.v.g, skid, horn]) g.gain.setTargetAtTime(0, t, .08); setTimeout(() => { this.v.stop(); src.forEach(s => s.stop()); pan.disconnect(); }, 600); } };
 }
 export function others(list, max = 5) {
-  if (!ac || !o.nb) return; const t = ac.currentTime, L = list.filter(q => q.d < REACH).sort((a, b) => a.d - b.d).slice(0, max), keep = new Set();
+  if (!ac || !o.nb) return; const t = ac.currentTime, L = list.filter(q => q.d < REACH && isFinite(q.pan)).sort((a, b) => a.d - b.d).slice(0, max), keep = new Set();
   for (const q of L) {
     const set = setOf(q.kind); if (!SETS[set]?.done) { if (!SETS[set]) build(set); continue; } let c = far.get(q.id); if (c && c.set !== set) { c.end(); c = null; } if (!c) far.set(q.id, c = farCar(set)); keep.add(q.id);
     const g = clamp((REACH - q.d) / 50, 0, 1) / (1 + (q.d / 14) ** 1.4), dop = 343 / (343 + clamp(q.away || 0, -90, 90)); c.load += (clamp(q.load, 0, 1) - c.load) * .2; c.v.play(t, q.rpm * dop, c.load, loud(set, q.rpm, c.load) * (1 + .22 * (q.exh || 0)) * g, .06);
