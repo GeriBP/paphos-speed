@@ -27,12 +27,30 @@ const JOKES = [
 ];
 const BYE = ['¡Hasta la vista! Yo nadar.', '¡Tschüss! Digo… ¡adiós!', '¡Tú venir mañana! Agua muy buena, chistes también.'];
 
+// the water round a swimmer: spray where the hands go in, froth at the feet, a lacy trail and the two crests that spread behind. Local -z is ahead
+function wake() {
+  const m = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false }), u = m.userData.u = { uS: { value: new THREE.Vector4() }, uT2: { value: 0 } };
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = 'varying vec2 vL,vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position.xz; vG=(modelMatrix*vec4(position,1.)).xz;');
+    s.fragmentShader = `varying vec2 vL,vG; uniform vec4 uS; uniform float uT2;
+      float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f*=f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y); }\n` + s.fragmentShader.replace('#include <color_fragment>', `
+      { vec2 p=vL; vec2 q=vG+vec2(n2(vG*2.+uT2*.5),n2(vG*2.+9.-uT2*.4))*.35; float fine=n2(q*17.),lace=smoothstep(.20,.03,abs(n2(q*4.6)-.5))*.65+smoothstep(.17,.02,abs(n2(q*9.3+4.)-.5))*.55,ax=abs(p.x);
+        float l=length((p-vec2(-.33,-.62))*vec2(1.,.75)),r=length((p-vec2(.33,-.62))*vec2(1.,.75)),k=length((p-vec2(0.,1.08))*vec2(1.25,.8)),body=length(p*vec2(1.9,.72));
+        float froth=uS.x*smoothstep(.36,.04,l)+uS.y*smoothstep(.36,.04,r)+uS.z*1.15*smoothstep(.42,.05,k); froth*=.45+.9*fine;
+        float z=p.y-1.,tr=uS.z*smoothstep(0.,.25,z)*exp(-max(z,0.)*.62)*smoothstep(.20+.13*z,.04,ax+.12*(fine-.5)); froth+=tr*lace*1.5+.35*uS.z*lace*smoothstep(.75,.45,body);
+        float R=(1.-uS.w)*3.; float b=length(p); froth+=uS.w*(lace*1.3+.5*fine)*smoothstep(R+.7,R*.6,b)+uS.w*uS.w*smoothstep(.30,.0,abs(b-R));
+        float y=p.y+.75,d=ax-.24-.36*y,wv=y>0.?sin(d*15.)*exp(-d*d*9.)*exp(-y*.40)*smoothstep(0.,.35,y):0.; wv+=.5*sin((ax*.9+p.y*.5)*13.-uT2*5.)*smoothstep(1.7,.4,body)*smoothstep(.3,.6,body); wv*=step(.01,uS.z);
+        float f=clamp(froth,0.,1.); f=smoothstep(.18,.85,f); float w=clamp(abs(wv),0.,1.)*.42; vec3 wc=wv>0.?vec3(.42,.60,.66):vec3(.01,.06,.09);
+        diffuseColor=vec4(mix(wc,vec3(.86,.90,.92),f/(f+w+1e-3)),max(f*.92,w)*smoothstep(3.4,2.6,ax)*smoothstep(6.2,4.6,p.y)); if(diffuseColor.a<.004)discard; }`); };
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(7, 9.4).rotateX(-PI / 2).translate(0, 0, 1.6), m); o.renderOrder = 2; return o;
+}
+
 export function makeQuests(G) {
   const Q = base(G), curve = new THREE.CatmullRomCurve3(LOOP.map(q => { const p = R(...q); return new THREE.Vector3(p[0], 0, p[1]); }), true), len = curve.getLength(), stand = R(...SPOT), top = R(...TOP), foot0 = R(...LADDER), edge = R(...EDGE), splash = R(...SPLASH), v = new THREE.Vector3();
   let A = null, talkB = null, said = -1, met = 0, bye = 0;
 
   function build() {
-    Q.build(); const g = person(902, LOOK), foam = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, opacity: .55, depthWrite: false }); g.rotation.order = 'YXZ'; for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CircleGeometry(1, 12).rotateX(-PI / 2), m); f.renderOrder = 2; foam.add(f); } G.scene.add(g, foam);
+    Q.build(); const g = person(902, LOOK), foam = wake(); g.rotation.order = 'YXZ'; G.scene.add(g, foam);
     A = { g, foam, B: g.userData.bones, mode: 'swim', u: 0, x: 0, z: 0, y: SEA, th: 0, pitch: -PI / 2, ph: 0, t: 0, away: 0 }; curve.getPointAt(0, v); A.x = v.x; A.z = v.z;
     talkB = makeBubble(G, 'pab', 'Pablo');
   }
@@ -66,7 +84,7 @@ export function makeQuests(G) {
     else if (A.mode === 'stand') { if (p) turn(Math.atan2(A.x - p.x, A.z - p.z), dt, 3); show(dt); A.away = d > 34 ? A.away + dt : 0; if (A.away > 1.5) { A.away = 0; A.mode = 'leave'; } }
     else if (A.mode === 'dive') { const k = Math.min(1, A.t / .95); clear(); for (const n of [0, 1]) r(ARM + n).x = 2.9 * Math.min(1, k * 3); A.x = edge[0] + (splash[0] - edge[0]) * k; A.z = edge[1] + (splash[1] - edge[1]) * k; A.pitch = -PI * .62 * Math.min(1, k * 1.25); A.y = DECK + 2.6 * k * (1 - k) * 1.6 + (SEA - .1 - DECK) * k; if (k >= 1) { A.mode = 'swim'; A.ph = 0; near1(); A.burst = 1; G.beep(140, .1); } }
     const lie = -Math.sin(A.pitch), f = [-Math.sin(A.th), -Math.cos(A.th)], back = .95 * Math.max(0, lie); A.g.position.set(A.x - f[0] * back, A.y, A.z - f[1] * back); A.g.rotation.set(A.pitch, A.th, 0);
-    A.burst = Math.max(0, (A.burst || 0) - dt * .9); A.foam.visible = wet || A.burst > 0; if (A.foam.visible) A.foam.children.forEach((q, i) => { const k = i < 2 ? Math.max(0, -Math.sin(A.ph + i * PI + .6)) : .6 + .4 * Math.sin(A.ph * 3 + i * 2), s = i < 2 ? (i ? 1 : -1) * .3 : (i === 2 ? .12 : -.12), o = i < 2 ? .62 : -.98 - .3 * (i - 2), e = 1 + A.burst * 4; q.position.set(A.x + f[0] * o - f[1] * s, SEA + .06 + i * .004, A.z + f[1] * o + f[0] * s); q.scale.set((.05 + k * .16) * e, 1, (.05 + k * .2) * e); });
+    A.burst = Math.max(0, (A.burst || 0) - dt * .9); A.foam.visible = wet || A.burst > 0; if (A.foam.visible) { const u = A.foam.material.userData.u; A.foam.position.set(A.x, SEA + .06, A.z); A.foam.rotation.y = A.th; u.uS.value.set(Math.max(0, -Math.sin(A.ph + .6)), Math.max(0, Math.sin(A.ph + .6)), wet ? .7 + .3 * Math.sin(A.ph * 3) : 0, A.burst); u.uT2.value = G.now(); }
   }
   function near1() { let b = 0, bd = 1e9; for (let i = 0; i < 40; i++) { curve.getPointAt(i / 40, v); const d = hyp(v.x - A.x, v.z - A.z); if (d < bd) { bd = d; b = i / 40; } } A.u = b; }   // back into the round at its nearest point
   return Object.create(Q, Object.getOwnPropertyDescriptors({ build, update, action, get pablo() { return { A, stand, JOKES, talkB }; } }));
