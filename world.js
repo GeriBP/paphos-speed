@@ -289,19 +289,21 @@ export function hitWalls(x, z, r, y) {                                // push a 
 const DUMMY = new THREE.Object3D(), TC = new THREE.Color();
 const IM = new THREE.Matrix4();
 export class Near {
-  constructor(scene, geo, mat, items, R, cap, place, tint, shadow = true, r0 = 0) {
-    Object.assign(this, { items, R, r0, place, tint, x: 1e9, z: 1e9, hash: new Map() });
+  // far, D: a simpler model for beyond D metres, chosen anew for every picture
+  constructor(scene, geo, mat, items, R, cap, place, tint, shadow = true, far = null, D = 0) {
+    Object.assign(this, { items, R, place, tint, x: 1e9, z: 1e9, hash: new Map() });
     items.forEach((t, i) => { const k = Math.floor(t[0] / 100) * 1009 + Math.floor(t[1] / 100); (this.hash.get(k) || this.hash.set(k, []).get(k)).push(i); });
-    this.m = new THREE.InstancedMesh(geo, mat, 1); this.crowd = new Crowd(this.m, cap, !!tint); this.crowd.start(W.renderer.getContext()); this.crowd.show(shadow); this.m.count = 0; this.cap = cap; this.live = []; scene.add(this.m);
+    this.m = new THREE.InstancedMesh(geo, mat, 1); this.crowd = new Crowd(this.m, cap, !!tint, far, D); this.crowd.start(W.renderer.getContext()); this.crowd.show(shadow); this.m.count = 0; this.cap = cap; this.live = []; scene.add(this.m);
   }
   update(x, z, force) {
-    if (!force && Math.hypot(x - this.x, z - this.z) < 25) return false; this.x = x; this.z = z;
-    const R = this.fn ? this.fn() : this.R * (W.quality ?? 1), c = Math.ceil(R / 100), X = Math.floor(x / 100), Z = Math.floor(z / 100); const near = []; this.live.length = 0;
+    const R = this.fn ? this.fn() : this.R * (this.full ? 1 : W.quality ?? 1), step = this.fn ? 25 : Math.min(25, R * .1); if (!force && Math.hypot(x - this.x, z - this.z) < step) return false; this.x = x; this.z = z;
+    const c = Math.ceil(R / 100), X = Math.floor(x / 100), Z = Math.floor(z / 100); const near = []; this.live.length = 0;
     for (let i = -c; i <= c; i++) for (let j = -c; j <= c; j++) for (const id of this.hash.get((X + i) * 1009 + Z + j) || []) {
-      const t = this.items[id]; if (t.gone) continue; const D = Math.hypot(t[0] - x, t[1] - z); if (D > R || D < this.r0) continue;
+      const t = this.items[id]; if (t.gone) continue; const D = Math.hypot(t[0] - x, t[1] - z); if (D > R) continue;
       near.push([D, id]);
     }
-    near.sort((a, b) => a[0] - b[0]); let n = Math.min(near.length, this.cap); near.length = n; near.forEach(([, id], i) => { const t = this.items[id]; this.place(DUMMY, t, id); DUMMY.updateMatrix(); this.crowd.set(i, DUMMY.matrix, this.tint && TC.set(this.tint(t, id))); this.live.push(t); });
+    // 14: the camera stands behind the player, and the list may be a few pictures late
+    near.sort((a, b) => a[0] - b[0]); let n = Math.min(near.length, this.cap); if (!this.fn) this.crowd.F = (near.length > n ? near[n][0] : R) - step - 14; near.length = n; near.forEach(([, id], i) => { const t = this.items[id]; this.place(DUMMY, t, id); DUMMY.updateMatrix(); this.crowd.set(i, DUMMY.matrix, this.tint && TC.set(this.tint(t, id))); this.live.push(t); });
     this.m.count = this.crowd.n = n; return true;
   }
 }
@@ -352,18 +354,19 @@ W.lamps = lamps;
   W.near.push(new Near(scene, hg, V(), W.heaters.map(h => [h[0], h[2], h[1]]), 330, 1800, (d, q) => { d.position.set(q[0], q[2], q[1]); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); }));
   W.parked = W.parked.filter(q => offRoad(q[0] / 10, q[1] / 10) > 0);
   // painted bays under parked cars
-  W.near.push(new Near(scene, merge([[new THREE.PlaneGeometry(.1, 4.9).rotateX(-Math.PI / 2), '#e9e8e2', at(-1.25, 0, 0)], [new THREE.PlaneGeometry(.1, 4.9).rotateX(-Math.PI / 2), '#e9e8e2', at(1.25, 0, 0)]]), V({ polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -20 }), W.parked.map(q => [q[0] / 10, q[1] / 10, -q[2] / 100 - Math.PI / 2]), 160, 700, (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + .05, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); }, null, false));
+  W.near.push(new Near(scene, merge([[new THREE.PlaneGeometry(.1, 4.9).rotateX(-Math.PI / 2), '#e9e8e2', at(-1.25, 0, 0)], [new THREE.PlaneGeometry(.1, 4.9).rotateX(-Math.PI / 2), '#e9e8e2', at(1.25, 0, 0)]]), V({ polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -20 }), W.parked.map(q => [q[0] / 10, q[1] / 10, -q[2] / 100 - Math.PI / 2]), W.phone ? 230 : 300, 700, (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + .05, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); }, null, false));
   // soft dark patch where a car meets the ground
   { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgba(0,0,0,.075)'; for (let i = 0; i < 14; i++) { x.beginPath(); x.roundRect(4 + i * 1.35, 4 + i * 1.35, 56 - i * 2.7, 120 - i * 2.7, 14 - i * .7); x.fill(); } W.blobMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x0a0d14, transparent: true, opacity: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -40 }); W.blobGeo = new THREE.PlaneGeometry(3.1, 6.3).rotateX(-Math.PI / 2).translate(0, .03, 0);
-    W.near.push(new Near(scene, W.blobGeo, W.blobMat, W.parked.map(q => [q[0] / 10, q[1] / 10, -q[2] / 100 - Math.PI / 2]), 90, 300, (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + .05, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); }, null, false)); }
+    W.near.push(new Near(scene, W.blobGeo, W.blobMat, W.parked.map(q => [q[0] / 10, q[1] / 10, -q[2] / 100 - Math.PI / 2]), W.phone ? 130 : 200, 400, (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + .05, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); }, null, false)); }
   // parked cars
   W.makeCarMat = paint;
   W.kindGeo = { bus: vehicle('bus'), taxi: vehicle('taxi') }; W.kindFar = { bus: vehicle('bus', true), taxi: vehicle('taxi', true) }; W.parkedNear = [];
   const nt = j => rnd(j, 7) < .55 ? 5 : 0;                              // more than half of the small cars are Notes
   KINDN.forEach((k, i) => { W.kindGeo[k] = vehicle(k); const cm = paint(k); const L = W.parked.map((q, j) => Object.assign([q[0] / 10, q[1] / 10, -q[2] / 100 - Math.PI / 2 + (j % 2) * Math.PI, [nt(j), nt(j), nt(j), 3, 1, 1, 2, rnd(j, 5) < .5 ? 4 : 3][q[3] % 8]], { id: j, color: CARC[Math.floor(rnd(j, 6) * CARC.length)] })).filter(q => q[3] === i).map(q => { if (k === 'van') q.color = '#ecebe6'; return q; }), pl = (d, q) => { d.position.set(q[0], groundH(q[0], q[1]) + .05, q[1]); d.rotation.set(0, q[2], 0); d.scale.set(1, 1, 1); };
-    const n = new Near(scene, W.kindGeo[k], cm, L, 34, 60, pl, q => q.color), f = new Near(scene, W.kindFar[k] = vehicle(k, true), cm, L, 230, 400, pl, q => q.color, true, 34); W.near.push(n, f); W.parkedNear.push(n, f); });
+    const n = new Near(scene, W.kindGeo[k], cm, L, W.phone ? 270 : 460, 400, pl, q => q.color, true, W.kindFar[k] = vehicle(k, true), W.phone ? 42 : 70); n.full = true; W.near.push(n); W.parkedNear.push(n); });
 }
-export function updateNear(x, z, force) { for (const n of W.near) n.update(x, z, force); }
+// a few lists for each picture, so that no picture has to wait for all of them; after a jump all at once
+export function updateNear(x, z, force) { let k = 0; for (const n of W.near) { const far = Math.hypot(x - n.x, z - n.z) > 60; if (n.update(x, z, force) && !far && !force && ++k > 7) break; } }
 
 // ---------- shop signs with the real names, drawn as you get close
 const SC = ['#b23a2e', '#1d5fa8', '#2f3e55', '#6b4a2d', '#1f7a5c'];

@@ -132,12 +132,12 @@ export function makeMulti(G) {
     const P = G.pos(); for (const t of traffic) {
       const o = t.net; if (!o || o.no || o.x === undefined) { t.e = null; t.g.visible = false; continue; }
       if (t.kx || t.kz) { hits.push([++hitSeq, t.id, r2(t.kx), r2(t.kz), r2(Math.max(0, t.stun)), performance.now()]); o.ex += t.kx * .06; o.ez += t.kz * .06; t.kx = t.kz = t.stun = 0; }
-      settle(o, ahead(o, net.clk() - o.t), dt, 8); t.e = 1; t.x = o.X; t.z = o.Z; t.th = o.T; t.v = o.v; const d = Math.hypot(t.x - P.x, t.z - P.z), g = t.g; g.visible = d < (W.phone ? 230 : 380); if (!g.visible) continue;
+      settle(o, ahead(o, net.clk() - o.t), dt, 8); t.e = 1; t.x = o.X; t.z = o.Z; t.th = o.T; t.v = o.v; const d = Math.hypot(t.x - P.x, t.z - P.z), g = t.g; g.visible = d < (W.phone ? 340 : 440); if (!g.visible) continue;
       const L = t.wb, fx = -Math.sin(t.th), fz = -Math.cos(t.th), y0 = levelOf(t.x, t.z, t.th, g.position.y), a = floorH(t.x + fx * L, t.z + fz * L, y0), b = floorH(t.x - fx * L, t.z - fz * L, y0); g.position.set(t.x, (a + b) / 2 + .165, t.z); g.rotation.set(Math.atan2(a - b, 2 * L), t.th, 0); t.spin += t.v * dt / .32; const u = g.material.userData.u; if (u) { u.spin.value = t.spin % 6.28319; u.steer.value = o.st; u.lamp.value.set(G.night() > .25 ? 1 : 0, o.f & 1 ? 1 : 0, o.f & 2 ? 1 : 0, o.f & 4 ? 1 : 0); }
     }
   };
   const spots = () => [G.pos(), ...[...R.values()].filter(p => p.x !== undefined)];
-  M.anchor = i => { const S = spots(); return S[i % S.length]; };          // traffic is shared out between the players
+  M.spots = spots; M.anchor = i => { const S = spots(); return S[i % S.length]; };          // traffic is shared out between the players
   M.dist = (x, z) => { let d = 1e9; for (const q of spots()) d = Math.min(d, Math.hypot(q.x - x, q.z - z)); return d; };
   M.flow = n => !net ? n : host ? Math.min(W.phone ? 24 : 40, Math.round(n * (1 + .25 * R.size))) : traffic.length;
 

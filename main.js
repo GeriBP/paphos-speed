@@ -112,7 +112,7 @@ function poseCar(c) {
 
 function along(e, s) { let i = 1; const c = e.cum; while (i < c.length - 1 && c[i] < s) i++; const a = e.p[i - 1], b = e.p[i], l = c[i] - c[i - 1] || 1, t = (s - c[i - 1]) / l; return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l }; }
 const angd = (a, b) => { let d = (b - a) % 6.28319; return d > 3.14159 ? d - 6.28319 : d < -3.14159 ? d + 6.28319 : d; };
-const flow = () => { const n = Math.round(save.traffic / 3 * (W.phone ? .55 : 1)); return multi ? multi.flow(n) : n; }, crowd = () => save.traffic ? Math.round((save.traffic > 24 ? 46 : 34) * (W.quality < 1 ? .55 : 1)) : W.phone ? 8 : 12;
+const flow = () => { const n = Math.round(save.traffic / 3 * (W.phone ? .55 : 1)); return multi ? multi.flow(n) : n; }, crowd = () => save.traffic ? Math.round((save.traffic > 24 ? 62 : 46) * (W.phone ? .42 : W.quality < 1 ? .55 : 1)) : W.phone ? 8 : 12;
 function collideCars() {
   if (!me) return; const s = me.s, f = [-Math.sin(s.th), -Math.cos(s.th)];
   const push = (x, z, th, hit, bus) => { const g = [-Math.sin(th), -Math.cos(th)]; for (const a of [-1.2, 0, 1.2]) for (const b of bus ? [-4.6, -3, -1.5, 0, 1.5, 3, 4.6] : [-1.2, 0, 1.2]) { const dx = s.x + f[0] * a - x - g[0] * b, dz = s.z + f[1] * a - z - g[1] * b, d = Math.hypot(dx, dz) || .01; if (d < 1.78) { const nx = dx / d, nz = dz / d; s.x += nx * (1.78 - d) * .6; s.z += nz * (1.78 - d) * .6; hit(nx, nz); return; } } };
