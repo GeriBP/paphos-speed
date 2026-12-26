@@ -45,7 +45,8 @@ export function buildSea(scene, W, groundH, isLand) {
    vec3 N=normalize(vec3(-sl.x,1.,-sl.y)); float nv=max(dot(N,E),0.);
    // under water: sand, then turquoise, then dark blue; dark fields of sea grass and rock
    float dep=.25+sd*.07+max(0.,sd-60.)*.05+calm*3.5; dep*=.7+.6*n3.b; float bed=smoothstep(.47,.60,vn3(w*.016+7.).r*.62+n3.g*.38)*smoothstep(8.,30.,sd)*(1.-calm); vec3 sand=mix(vec3(.50,.42,.29),vec3(.055,.065,.04),bed*.88);
-   vec2 q=w*.42+sl*2.; float net=texture2D(tWater,q*.21+T*.013).b-texture2D(tWater,q.yx*.17-T*.016).b; net=pow(1.-min(1.,abs(net)*5.),3.); sand*=.82+.9*net*exp(-dep*.5)*k2;
+   vec2 q=w*.42+(a+b)*.5; float net=texture2D(tWater,q*.21+T*.013,3.2).b-texture2D(tWater,q.yx*.17-T*.016,3.2).b; net=pow(1.-min(1.,abs(net)*6.),2.5)*smoothstep(.12,.6,gSun.y)*(1.-uNight);   // bent by the big waves only: the small ones would tear the light net into a maze
+   sand*=.86+.8*net*exp(-dep*.5)*k2;
    float path=dep*(1.+1./max(.35,nv+.25)); vec3 tr=exp(-path*vec3(.48,.105,.080)); vec3 deep=mix(vec3(.004,.030,.066),vec3(.008,.078,.108),exp(-dep*.16)); deep=mix(deep,vec3(.012,.055,.06),calm*.7);
    vec3 body=sand*tr+deep*(1.-tr); body+=vec3(.0,.035,.035)*max(0.,cr)*sw;
    // foam: lines of breaking swell, lace that drifts behind them, and the edge at the rocks
