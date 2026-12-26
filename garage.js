@@ -52,6 +52,8 @@ function paint(q) {
       #endif`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { vec3 sc=mix(vec3(1.),dot(gSunC,vec3(.2126,.7152,.0722))/max(gSunC,vec3(1e-3)),.55*(1.-gAir.y)); sc=min(sc,vec3(3.)); reflectedLight.directDiffuse*=sc; reflectedLight.directSpecular*=mix(vec3(1.),sc,.7); }   // a low orange sun would turn grey paint to bronze: the eye corrects for that`); };
 }
+// takes a car that is no longer driven out of memory; it is built again when it is chosen again
+export function forget(kind) { const m = built[kind]; if (!m) return; delete built[kind]; m.group.traverse(o => { o.geometry?.dispose(); for (const q of [].concat(o.material || [])) for (const k in q) if (q[k]?.isTexture && q[k] !== q.envMap) q[k].dispose(); }); }
 export const ride = kind => { if (!built[kind]) { built[kind] = build(kind); repaint(kind); } return built[kind]; };
 
 // the picker: one card per car, used on the start screen and in the game

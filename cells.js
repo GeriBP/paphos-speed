@@ -71,7 +71,7 @@ export class Cells extends THREE.Mesh {
     }
     const n = S.length / W1; if (ord.length < n) ord = new Float64Array(n); let m = 0; const add = (i, d) => { ord[m++] = Math.floor(d * 16) * 65536 + i; };       // distance and number in one figure, so that they sort fast
     for (let b = 0; b < B.length; b += 7) {
-      if (!seen(B, b)) continue; const d = persp ? dist(B, b) : 0; if (d > far) continue; if (d > SPLIT) { if (B[b + 6] >= 0) add(B[b + 6], d); continue; }
+      if (!seen(B, b)) continue; const d = persp ? dist(B, b) : 0; if (d > far) continue; if (d > SPLIT && CITY.whole) { if (B[b + 6] >= 0) add(B[b + 6], d); continue; }
       for (let i = B[b + 4], q = B[b + 5]; i < q; i++) { if (own[i].visible && seen(S, i * W1)) add(i, persp ? dist(S, i * W1) : 0); }
     }
     const L = ord.subarray(0, m); if (persp) L.sort();
@@ -81,7 +81,7 @@ export class Cells extends THREE.Mesh {
 }
 
 // ---------- the facades, gathered into meshes of at most a million corners
-export const CITY = { on: [], mats: null, gl: null, scene: null, nv: 0, ni: 0, rows: [[], []], own: [[], []], far: [[], []], box: [[], []], MV: 1 << 20, MI: 5 << 20,
+export const CITY = { whole: true, on: [], mats: null, gl: null, scene: null, nv: 0, ni: 0, rows: [[], []], own: [[], []], far: [[], []], box: [[], []], MV: 1 << 20, MI: 5 << 20,
   begin(renderer, scene, solid, cut) { this.r = renderer; this.gl = renderer.getContext(); this.scene = scene; this.mats = [solid, cut]; this.P = new Int16Array(this.MV * 4); this.M = new Int8Array(this.MV * 4); this.U = new Float32Array(this.MV * 2); this.X = new Uint32Array(this.MI); this.nv = this.ni = 0; },
   add(b) {
     const h = { visible: true, castShadow: true, receiveShadow: true }; if (!b.nt) return h; if (this.nv + b.n > this.MV || this.ni + b.nt * 3 > this.MI) this.flush(); if (b.n > this.MV || b.nt * 3 > this.MI) { this.MV = Math.max(this.MV, b.n); this.MI = Math.max(this.MI, b.nt * 3); this.begin(this.r, this.scene, ...this.mats); }
@@ -96,7 +96,7 @@ export const CITY = { on: [], mats: null, gl: null, scene: null, nv: 0, ni: 0, r
     // cells sorted into blocks, and the second list of indices for blocks far away
     let n2 = 0; const lists = [0, 1].map(c => {
       const R = this.rows[c], O = this.own[c], F = this.far[c], Q = this.box[c], key = R.map(q => Math.floor(q[0] / BLOCK) * 4096 + Math.floor(q[2] / BLOCK)), by = R.map((_, i) => i).sort((a, b) => key[a] - key[b] || a - b), rows = by.map(i => R[i]), own = by.map(i => O[i]), blocks = [], coarse = [];
-      for (let a = 0; a < by.length;) { let e = a, q = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; const parts = []; for (; e < by.length && key[by[e]] === key[by[a]]; e++) { const w = Q[by[e]]; for (let k = 0; k < 3; k++) { q[k] = Math.min(q[k], w[k]); q[k + 3] = Math.max(q[k + 3], w[k + 3]); } if (F[by[e]] && R[by[e]][4 + THICK] > 0) parts.push(R[by[e]]); }
+      for (let a = 0; a < by.length;) { let e = a, q = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; const parts = []; for (; e < by.length && key[by[e]] === key[by[a]]; e++) { const w = Q[by[e]]; for (let k = 0; k < 3; k++) { q[k] = Math.min(q[k], w[k]); q[k + 3] = Math.max(q[k + 3], w[k + 3]); } if (this.whole && F[by[e]] && R[by[e]][4 + THICK] > 0) parts.push(R[by[e]]); }
         const ball = [(q[0] + q[3]) / 2, (q[1] + q[4]) / 2, (q[2] + q[5]) / 2, Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]) / 2 + .01]; blocks.push([...ball, a, e, parts.length ? rows.length + coarse.length : -1]); if (parts.length) { coarse.push({ ball, parts }); for (const w of parts) n2 += w[4 + THICK]; } a = e; }
       return { rows, own, blocks, coarse };
     });
@@ -133,7 +133,7 @@ export function gather(scene, pickable, size = 330) {
     for (const m of L) {
       m.updateMatrixWorld(true); const g = m.geometry, p = g.attributes.position, n = p.count, same = m.matrixWorld.equals(I4); for (const k in A) A[k].array.set(g.attributes[k].array.subarray(0, n * A[k].itemSize), v0 * A[k].itemSize);
       if (!same) { const q = A.position, nn = A.normal; N3.getNormalMatrix(m.matrixWorld); for (let i = v0; i < v0 + n; i++) { V.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld); q.setXYZ(i, V.x, V.y, V.z); if (nn) { V.fromBufferAttribute(nn, i).applyNormalMatrix(N3); nn.setXYZ(i, V.x, V.y, V.z); } } }
-      const P = A.position.array, ix = g.index?.array, nt = (ix ? ix.length : n) / 3, cm = new Map(), C = [], w = new Uint32Array(nt); for (let t = 0; t < nt; t++) { const a = (ix ? ix[t * 3] : t * 3) + v0, b = (ix ? ix[t * 3 + 1] : t * 3 + 1) + v0, c = (ix ? ix[t * 3 + 2] : t * 3 + 2) + v0, k = Math.floor((P[a * 3] + P[b * 3] + P[c * 3]) / 3 / size) * 65536 + Math.floor((P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3 / size); let i = cm.get(k); if (i === undefined) { cm.set(k, i = C.length); C.push([1e9, 1e9, 1e9, -1e9, -1e9, -1e9, 0]); } const q = C[i]; q[6]++; w[t] = i; for (const j of [a, b, c]) for (let e = 0; e < 3; e++) { const v = P[j * 3 + e]; if (v < q[e]) q[e] = v; if (v > q[e + 3]) q[e + 3] = v; } }
+      const P = A.position.array, ix = g.index?.array, nt = (ix ? ix.length : n) / 3, cm = new Map(), C = [], w = new Uint32Array(nt); for (let t = 0; t < nt; t++) { const a = (ix ? ix[t * 3] : t * 3) + v0, b = (ix ? ix[t * 3 + 1] : t * 3 + 1) + v0, c = (ix ? ix[t * 3 + 2] : t * 3 + 2) + v0, k = Math.floor((P[a * 3] + P[b * 3] + P[c * 3]) / 3 / size) * 65536 + Math.floor((P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3 / size); let i = cm.get(k); if (i === undefined) { cm.set(k, i = C.length); C.push([1e9, 1e9, 1e9, -1e9, -1e9, -1e9, 0]); } const q = C[i]; q[6]++; w[t] = i; for (let h = 0; h < 3; h++) { const j = (h ? h > 1 ? c : b : a) * 3; for (let e = 0; e < 3; e++) { const v = P[j + e]; if (v < q[e]) q[e] = v; if (v > q[e + 3]) q[e + 3] = v; } } }
       let s = i0 / 3; const to = []; C.map((q, i) => i).sort((a, b) => curve(C[a]) - curve(C[b])).forEach(i => { const q = C[i], a = s; s += q[6]; rows.push([(q[0] + q[3]) / 2, (q[1] + q[4]) / 2, (q[2] + q[5]) / 2, Math.hypot(q[3] - q[0], q[4] - q[1], q[5] - q[2]) / 2 + .05, a, ...Array(NC).fill(q[6])]); to[i] = a; }); for (let t = 0; t < nt; t++) { const o = to[w[t]]++ * 3; for (let e = 0; e < 3; e++) X[o + e] = (ix ? ix[t * 3 + e] : t * 3 + e) + v0; } v0 += n; i0 += nt * 3; scene.remove(m); if (!m.userData.shared) g.dispose(); gone++;
     }
     const g = new THREE.BufferGeometry(); for (const k in A) { g.setAttribute(k, A[k]); A[k].onUpload(FREE); } g.setIndex(new THREE.BufferAttribute(X, 1)); g.index.onUpload(FREE); const m = new Cells(g, unbatch(L[0].material)); m.customDepthMaterial = plainDepth; m.castShadow = L[0].castShadow; m.receiveShadow = L[0].receiveShadow; m.renderOrder = L[0].renderOrder; m.list(rows, []); scene.add(m); CITY.on.push(m);
@@ -177,11 +177,11 @@ function slim(g, cell) {
   const A = g.attributes, p = A.position, n = A.normal, c = A.color, ix = g.index, N = p.count, to = new Uint32Array(N), seen = new Map(), spots = new Map(), from = [], S = [], I = [], done = new Set(), q = v => Math.round(v / cell) + 512;
   for (let i = 0; i < N; i++) {
     const s = ((Math.floor(p.getX(i) / cell) + 512) * 1024 + q(p.getY(i))) * 1024 + q(p.getZ(i)); let o = spots.get(s); if (!o) spots.set(s, o = { k: spots.size, n: 0, v: [0, 0, 0, 0, 0, 0] });
-    o.n++; [p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)].forEach((x, j) => { o.v[j] += x; });
+    o.n++; const v = o.v; v[0] += p.getX(i); v[1] += p.getY(i); v[2] += p.getZ(i); v[3] += n.getX(i); v[4] += n.getY(i); v[5] += n.getZ(i);
     const k = s * 1000 + Math.min(9, c.getX(i) * 9 | 0) * 100 + Math.min(9, c.getY(i) * 9 | 0) * 10 + Math.min(9, c.getZ(i) * 9 | 0); let t = seen.get(k); if (t === undefined) { seen.set(k, t = from.length); from.push(i); S.push(o); } to[i] = t;
   }
   for (let i = 0, m = ix ? ix.count : N; i < m; i += 3) {
-    const [a, b, d] = [0, 1, 2].map(j => to[ix ? ix.getX(i + j) : i + j]), X = S[a].k, Y = S[b].k, Z = S[d].k; if (X === Y || Y === Z || X === Z) continue;
+    const a = to[ix ? ix.getX(i) : i], b = to[ix ? ix.getX(i + 1) : i + 1], d = to[ix ? ix.getX(i + 2) : i + 2], X = S[a].k, Y = S[b].k, Z = S[d].k; if (X === Y || Y === Z || X === Z) continue;
     const k = X < Y && X < Z ? [X, Y, Z] : Y < Z ? [Y, Z, X] : [Z, X, Y], key = (k[0] * 131072 + k[1]) * 131072 + k[2]; if (done.has(key)) continue; done.add(key); I.push(a, b, d);
   }
   const o = new THREE.BufferGeometry(); for (const k in A) { const w = A[k].itemSize, T = new A[k].array.constructor(from.length * w), B = new THREE.BufferAttribute(T, w, A[k].normalized); from.forEach((f, i) => { for (let j = 0; j < w; j++) B.setComponent(i, j, A[k].getComponent(f, j)); }); o.setAttribute(k, B); }

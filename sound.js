@@ -9,7 +9,7 @@ const buf = (A, x) => { const b = A.createBuffer(1, x.length, RATE); b.getChanne
 
 // a playing engine: all loops run in step and only their loudness changes
 export function voice(A, set, to) {
-  const S = build(set, true), g = A.createGain(), t = A.currentTime + .02; g.gain.value = 0; g.connect(to); const L = S.L.map(q => { const s = A.createBufferSource(), v = A.createGain(); s.buffer = q.buf ||= buf(A, q.data); s.loop = true; v.gain.value = 0; s.connect(v).connect(g); s.start(t); return { ...q, s, v }; });
+  const S = build(set, true), g = A.createGain(), t = A.currentTime + .02; g.gain.value = 0; g.connect(to); const L = S.L.map(q => { const s = A.createBufferSource(), v = A.createGain(); if (!q.buf) { q.buf = buf(A, q.data); q.data = null; } s.buffer = q.buf; s.loop = true; v.gain.value = 0; s.connect(v).connect(g); s.start(t); return { ...q, s, v }; });
   return { set, g, stop() { for (const q of L) { q.s.stop(); q.v.disconnect(); } g.disconnect(); }, play(t, rpm, load, vol, ease = .03) {
     const x = clamp(rpm, 500, 9200); let k = 0; while (k < LEVELS.length - 2 && x > LEVELS[k + 1]) k++; const f = clamp(Math.log(x / LEVELS[k]) / Math.log(LEVELS[k + 1] / LEVELS[k]), 0, 1);
     for (const q of L) { q.s.playbackRate.setTargetAtTime(x / q.rpm, t, ease); q.v.gain.setTargetAtTime((q.k === k ? 1 - f : q.k === k + 1 ? f : 0) * (q.on ? load : 1 - load), t, ease); } g.gain.setTargetAtTime(vol, t, Math.min(.05, ease * 1.7));

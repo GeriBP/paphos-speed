@@ -8,17 +8,26 @@ const curve = K => z => { if (z <= K[0][0]) return K[0][1]; for (let i = 1; i < 
 const smooth = K => { const f = curve(K); return z => (f(z - .05) + f(z) * 2 + f(z + .05)) / 4; };
 
 // Split normals wherever two faces meet at more than `deg`: this is what gives panels a crisp edge.
+// These helpers run hundreds of times for one car, so they work in typed arrays: with small objects one car left up to 1.7 GB of rubbish, and an iPhone closes the page for that.
 export function crease(g, deg = 24) {
-  g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, n = p.count, F = [], M = new Map(), c = Math.cos(deg * Math.PI / 180), a = new V3(), b = new V3(), d = new V3();
-  for (let i = 0; i < n; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); d.fromBufferAttribute(p, i + 2).sub(a); F.push(b.clone().cross(d)); }
-  const key = i => `${Math.round(p.getX(i) * 4000)},${Math.round(p.getY(i) * 4000)},${Math.round(p.getZ(i) * 4000)}`;
-  for (let i = 0; i < n; i++) { const k = key(i); (M.get(k) || M.set(k, []).get(k)).push(F[Math.floor(i / 3)]); }
-  const N = new Float32Array(n * 3), U = F.map(f => f.clone().normalize());
-  for (const L of M.values()) L.forEach(f => f.u ||= f.clone().normalize());
-  for (let i = 0; i < n; i++) { const u = U[Math.floor(i / 3)]; a.set(0, 0, 0); for (const f of M.get(key(i))) if (f.u.dot(u) > c) a.add(f); a.normalize(); N[i * 3] = a.x; N[i * 3 + 1] = a.y; N[i * 3 + 2] = a.z; }
+  g = g.index ? g.toNonIndexed() : g; const P = g.attributes.position.array, n = g.attributes.position.count, nf = n / 3, F = new Float64Array(n), U = new Float64Array(n), id = new Int32Array(n), next = new Int32Array(n).fill(-1), head = new Int32Array(n), tail = new Int32Array(n), M = new Map(), c = Math.cos(deg * Math.PI / 180), N = new Float32Array(n * 3);
+  for (let f = 0; f < nf; f++) {
+    const o = f * 9, k = f * 3, bx = P[o + 3] - P[o], by = P[o + 4] - P[o + 1], bz = P[o + 5] - P[o + 2], dx = P[o + 6] - P[o], dy = P[o + 7] - P[o + 1], dz = P[o + 8] - P[o + 2], x = by * dz - bz * dy, y = bz * dx - bx * dz, z = bx * dy - by * dx, l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    F[k] = x; F[k + 1] = y; F[k + 2] = z; U[k] = x * l; U[k + 1] = y * l; U[k + 2] = z * l;
+  }
+  // corners in the same quarter of a millimetre belong together; the key holds up to 16 m either way
+  for (let i = 0, m = 0; i < n; i++) { const o = i * 3, k = ((Math.round(P[o] * 4000) + 65536) * 131072 + Math.round(P[o + 1] * 4000) + 65536) * 131072 + Math.round(P[o + 2] * 4000) + 65536; let q = M.get(k); if (q === undefined) { M.set(k, q = m++); head[q] = i; } else next[tail[q]] = i; tail[q] = i; id[i] = q; }
+  for (let i = 0; i < n; i++) {
+    const k = i - i % 3, ux = U[k], uy = U[k + 1], uz = U[k + 2]; let x = 0, y = 0, z = 0; for (let j = head[id[i]]; j >= 0; j = next[j]) { const q = j - j % 3; if (U[q] * ux + U[q + 1] * uy + U[q + 2] * uz > c) { x += F[q]; y += F[q + 1]; z += F[q + 2]; } }
+    const l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1), o = i * 3; N[o] = x * l; N[o + 1] = y * l; N[o + 2] = z * l;
+  }
   g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.deleteAttribute('uv'); return g;
 }
-function sheet(rows, pick) { const P = [], n = rows[0].length; for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { if (pick && !pick(i, j)) continue; const a = rows[i][j], b = rows[i][j + 1], c = rows[i + 1][j], d = rows[i + 1][j + 1]; P.push(...a, ...b, ...c, ...b, ...d, ...c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g; }
+function sheet(rows, pick) {
+  const n = rows[0].length, P = new Float32Array((rows.length - 1) * (n - 1) * 18); let o = 0; const put = q => { P[o++] = q[0]; P[o++] = q[1]; P[o++] = q[2]; };
+  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++) { if (pick && !pick(i, j)) continue; const a = rows[i][j], b = rows[i][j + 1], c = rows[i + 1][j], d = rows[i + 1][j + 1]; put(a); put(b); put(c); put(b); put(d); put(c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(o === P.length ? P : P.slice(0, o), 3)); g.computeVertexNormals(); return g;
+}
 // the arrays are copied, not spread into push(): Safari allows only about 65,000 arguments in one call
 const join = L => { const G = L.map(([g, m]) => { g = g.index ? g.toNonIndexed() : g.clone(); if (m) g.applyMatrix4(m); return g.attributes; }), out = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) { const a = new Float32Array(G.reduce((n, q) => n + q[k].array.length, 0)); let o = 0; for (const q of G) { a.set(q[k].array, o); o += q[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(a, 3)); } return out; };
 // a box with chamfered edges, so every trim part catches the light
@@ -52,25 +61,40 @@ const into = (F, p) => { const x = p[0] - F.o.x, y = p[1] - F.o.y, z = p[2] - F.
 const out = (F, [a, b, d]) => [F.o.x + F.u.x * a + F.v.x * b + F.n.x * d, F.o.y + F.u.y * a + F.v.y * b + F.n.y * d, F.o.z + F.u.z * a + F.v.z * b + F.n.z * d];
 const ccw = P => { let a = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; }); return a < 0 ? [...P].reverse() : P; };
 const outline = (F, pts) => ccw(pts.map(p => into(F, p).slice(0, 2)));
+// room for the two halves of a cut, used again by every cut: corners of 6 numbers (place, normal)
+const HALF = [0, 1].map(() => ({ a: new Float32Array(6 * 4096), n: 0 })), POLY = [0, 1, 2].map(() => new Float64Array(9 * 64));
+const half = h => { const n = h.n / 6, P = new Float32Array(n * 3), N = new Float32Array(n * 3), a = h.a; for (let i = 0, o = 0, k = 0; i < n; i++, o += 3, k += 6) { P[o] = a[k]; P[o + 1] = a[k + 1]; P[o + 2] = a[k + 2]; N[o] = a[k + 3]; N[o + 1] = a[k + 4]; N[o + 2] = a[k + 5]; } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return q; };
+function fan(h, S, n) {                                 // a convex piece of n corners as triangles
+  if (h.n + (n - 2) * 18 > h.a.length) { const b = new Float32Array(h.a.length * 2); b.set(h.a.subarray(0, h.n)); h.a = b; }
+  const a = h.a; let o = h.n; for (let k = 1; k < n - 1; k++) for (let e = 0; e < 3; e++) { const q = (e ? k + e - 1 : 0) * 9; for (let j = 3; j < 9; j++) a[o++] = S[q + j]; } h.n = o;
+}
 function cut(g, F, poly, range = .22) {
-  const p = g.attributes.position, m = g.attributes.normal, O = [[], []], I = [[], []], xs = poly.map(q => q[0]), ys = poly.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const emit = (T, S) => { for (let k = 1; k < S.length - 1; k++) for (const q of [S[0], S[k], S[k + 1]]) { T[0].push(q[3], q[4], q[5]); T[1].push(q[6], q[7], q[8]); } };
+  const p = g.attributes.position, P = p.array, N = g.attributes.normal.array, [O, I] = HALF, m = poly.length, { o: fo, u, v, n: w } = F; O.n = I.n = 0; let x0 = 1e99, x1 = -1e99, y0 = 1e99, y1 = -1e99; for (const [x, y] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   for (let i = 0; i < p.count; i += 3) {
-    let S = [0, 1, 2].map(k => { const w = [p.getX(i + k), p.getY(i + k), p.getZ(i + k)]; return [...into(F, w), ...w, m.getX(i + k), m.getY(i + k), m.getZ(i + k)]; });
-    if (S.every(q => q[0] < x0) || S.every(q => q[0] > x1) || S.every(q => q[1] < y0) || S.every(q => q[1] > y1) || S.every(q => Math.abs(q[2]) > range)) { emit(O, S); continue; }
-    for (let e = 0; e < poly.length && S.length > 2; e++) {
-      const a = poly[e], b = poly[(e + 1) % poly.length], f = q => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]), A = [], B = [];
-      for (let k = 0; k < S.length; k++) { const q = S[k], r = S[(k + 1) % S.length], fq = f(q), fr = f(r); (fq >= 0 ? A : B).push(q); if (fq >= 0 !== fr >= 0) { const t = fq / (fq - fr), c = q.map((v, j) => lerp(v, r[j], t)); A.push(c); B.push(c); } }
-      if (B.length > 2) emit(O, B); S = A;
+    let [S, A, B] = POLY, n = 3; for (let k = 0; k < 3; k++) { const q = (i + k) * 3, o = k * 9, x = P[q] - fo.x, y = P[q + 1] - fo.y, z = P[q + 2] - fo.z; S[o] = x * u.x + y * u.y + z * u.z; S[o + 1] = x * v.x + y * v.y + z * v.z; S[o + 2] = x * w.x + y * w.y + z * w.z; S[o + 3] = P[q]; S[o + 4] = P[q + 1]; S[o + 5] = P[q + 2]; S[o + 6] = N[q]; S[o + 7] = N[q + 1]; S[o + 8] = N[q + 2]; }
+    if (S[0] < x0 && S[9] < x0 && S[18] < x0 || S[0] > x1 && S[9] > x1 && S[18] > x1 || S[1] < y0 && S[10] < y0 && S[19] < y0 || S[1] > y1 && S[10] > y1 && S[19] > y1 || Math.abs(S[2]) > range && Math.abs(S[11]) > range && Math.abs(S[20]) > range) { fan(O, S, 3); continue; }
+    for (let e = 0; e < m && n > 2; e++) {
+      const a = poly[e], b = poly[(e + 1) % m], ex = b[0] - a[0], ey = b[1] - a[1]; let na = 0, nb = 0;
+      for (let k = 0; k < n; k++) {
+        const q = k * 9, r = (k + 1) % n * 9, fq = ex * (S[q + 1] - a[1]) - ey * (S[q] - a[0]), fr = ex * (S[r + 1] - a[1]) - ey * (S[r] - a[0]); if (fq >= 0) { for (let j = 0; j < 9; j++) A[na * 9 + j] = S[q + j]; na++; } else { for (let j = 0; j < 9; j++) B[nb * 9 + j] = S[q + j]; nb++; }
+        if (fq >= 0 !== fr >= 0) { const t = fq / (fq - fr); for (let j = 0; j < 9; j++) A[na * 9 + j] = B[nb * 9 + j] = S[q + j] + (S[r + j] - S[q + j]) * t; na++; nb++; }
+      }
+      if (nb > 2) fan(O, B, nb); const s = S; S = A; A = s; n = na;
     }
-    if (S.length > 2) emit(I, S);
+    if (n > 2) fan(I, S, n);
   }
-  return [O, I].map(([P, N]) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return q; });
+  return [half(O), half(I)];
 }
 // depth of the surface below a point of the frame
 function probe(g, F, range = .22) {
-  const p = g.attributes.position, T = []; for (let i = 0; i < p.count; i += 3) { const t = [0, 1, 2].map(k => into(F, [p.getX(i + k), p.getY(i + k), p.getZ(i + k)])); if (t.some(q => Math.abs(q[2]) < range)) T.push(t); }
-  return (a, b) => { let best = null, near = 1e9, nd = 0; for (const [A, B, C] of T) { const D = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]); if (Math.abs(D) < 1e-10) continue; const u = ((B[1] - C[1]) * (a - C[0]) + (C[0] - B[0]) * (b - C[1])) / D, v = ((C[1] - A[1]) * (a - C[0]) + (A[0] - C[0]) * (b - C[1])) / D, w = 1 - u - v; if (u > -1e-4 && v > -1e-4 && w > -1e-4) { const d = u * A[2] + v * B[2] + w * C[2]; if (best === null || d > best) best = d; } else { const e = (A[0] - a) ** 2 + (A[1] - b) ** 2; if (e < near) { near = e; nd = A[2]; } } } return best === null ? nd : best; };
+  const p = g.attributes.position, P = p.array, { o, u, v, n: w } = F, deep = i => Math.abs((P[i] - o.x) * w.x + (P[i + 1] - o.y) * w.y + (P[i + 2] - o.z) * w.z) < range; let n = 0; for (let i = 0; i < p.count * 3; i += 9) if (deep(i) || deep(i + 3) || deep(i + 6)) n++;
+  const T = new Float64Array(n * 9); for (let i = 0, k = 0; i < p.count * 3; i += 9) if (deep(i) || deep(i + 3) || deep(i + 6)) for (let j = i; j < i + 9; j += 3) { const x = P[j] - o.x, y = P[j + 1] - o.y, z = P[j + 2] - o.z; T[k++] = x * u.x + y * u.y + z * u.z; T[k++] = x * v.x + y * v.y + z * v.z; T[k++] = x * w.x + y * w.y + z * w.z; }
+  return (a, b) => {
+    let best = null, near = 1e9, nd = 0; for (let i = 0; i < T.length; i += 9) {
+      const Ax = T[i], Ay = T[i + 1], Bx = T[i + 3], By = T[i + 4], Cx = T[i + 6], Cy = T[i + 7], D = (By - Cy) * (Ax - Cx) + (Cx - Bx) * (Ay - Cy); if (Math.abs(D) < 1e-10) continue; const U = ((By - Cy) * (a - Cx) + (Cx - Bx) * (b - Cy)) / D, V = ((Cy - Ay) * (a - Cx) + (Ax - Cx) * (b - Cy)) / D, W = 1 - U - V;
+      if (U > -1e-4 && V > -1e-4 && W > -1e-4) { const d = U * T[i + 2] + V * T[i + 5] + W * T[i + 8]; if (best === null || d > best) best = d; } else { const e = (Ax - a) ** 2 + (Ay - b) ** 2; if (e < near) { near = e; nd = T[i + 2]; } }
+    } return best === null ? nd : best;
+  };
 }
 const subdiv = (P, l = .02) => P.flatMap((p, i) => { const q = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / l)); return Array.from({ length: n }, (_, k) => [lerp(p[0], q[0], k / n), lerp(p[1], q[1], k / n)]); });
 const normals2 = P => P.map((p, i) => { const n = P.length, a = P[(i + n - 1) % n], b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; });
