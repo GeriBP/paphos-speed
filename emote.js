@@ -1,7 +1,8 @@
 // Emotes for people on foot. An emote is a function of time only, so a friend's screen shows the same movement from just its number and its start.
 // Poses are written as places (hips, feet, hands) and the limbs are bent to reach them, so that feet and hands stay where they are put.
 import * as THREE from 'three';
-import { SPINE, HEAD, ARM, FORE, THIGH, SHIN, FOOT } from './folk.js';
+import { hand } from './blob.js';
+import { GRIP, SPINE, HEAD, ARM, FORE, THIGH, SHIN, FOOT } from './folk.js';
 
 const V3 = THREE.Vector3, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, step = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, { sin, cos, PI } = Math;
 
@@ -15,6 +16,7 @@ export const EMOTES = [
   { n: 'Clap', dur: 3.2, go: .3, end: .35, pose: clap },
   { n: 'Push-ups', dur: 0, go: 1.5, end: 1.1, low: true, track: [stand, crouch, plank] },
   { n: 'Sit down', dur: 0, go: 1.4, end: 1.1, low: true, track: [stand, squat, sit] },
+  { n: 'Legionary', dur: 4.7, go: .3, end: .4, fist: true, pose: legion },
 ];
 // how far into the emote the body is, 0 standing to 1; null once it is over. stop: the age at which it was cut short, or null
 export function depth(e, age, stop) { const at = stop ?? (e.dur && age > e.dur ? e.dur : null), out = at === null || age < at ? 0 : age - at, k = clamp((at === null ? age : Math.min(age, at)) / e.go, 0, 1) - out / e.end; return out && k <= 0 ? null : clamp(k, 0, 1); }
@@ -44,6 +46,12 @@ function dance(t) {                                                        // a 
 function clap(t) {
   const c = Math.abs(sin(t * 10.5)), g = .022 + .15 * c;
   return pose({ hip: [-.01 - .012 * (1 - c), 0], chest: [.04 + .02 * c, sin(t * 2.6) * .06, 0], head: [-.05, sin(t * 2.6) * .08, sin(t * 1.9) * .06], hands: [[-g, 1.27, .33, 0], [g, 1.29, .33, 0]], elbow: [[-.5, -1, -.4], [.5, -1, -.4]] });
+}
+// a Roman soldier: two thumps of the fist on the chest, a small bow, then an imaginary sword held up. The hand is a fist and the elbow stays bent
+// in every frame, on purpose: a straight arm with an open hand would be read as the Nazi salute. Keep it so.
+function legion(t) {
+  const hit = a => step(a - .22, a - .1, t) * (1 - step(a - .07, a, t)), off = hit(.5) + hit(1.0), jolt = [.5, 1].reduce((s, a) => s + (t > a ? Math.exp(-(t - a) * 9) : 0), 0), bow = step(1.25, 1.65, t) * (1 - step(1.95, 2.35, t)), up = step(2.3, 2.75, t) * (1 - step(4.05, 4.5, t)), out = 4 * up * (1 - up), b = sin((t - 2.75) * 2.2) * up;
+  return pose({ hip: [-.008 - .012 * bow, -.03 * bow], tilt: [.05 * bow, 0, 0], chest: [.16 * bow - .05 * up + .025 * jolt, .06 * up, 0], head: [.3 * bow - .13 * up + .03 * jolt, -.12 * up, 0], hands: [[-.215, 1.0, .06, .3], [mix(-.045 + .07 * off, .4, up) + .05 * out, mix(1.27, 1.71 + b * .012, up), mix(.158 + .14 * off, .12, up) + .08 * out, .1]], elbow: [[-1, -.1, -.55], [1, mix(-.55, -.8, up), mix(-.1, .05, up)]] });
 }
 function squat() { return pose({ hip: [-.6, -.22], tilt: [.45, 0, 0], chest: [.35, 0, 0], head: [-.3, 0, 0], feet: [[-.12, A0 + .03, .1, -.25], [.12, A0 + .03, .1, -.25]], world: true, hands: [[-.3, .3, .1, 0], [.33, .11, -.4, 0]] }); }
 function crouch() { return pose({ hip: [-.5, -.32], tilt: [1.0, 0, 0], chest: [.35, 0, 0], head: [-.55, 0, 0], feet: [[-.1, .13, -.35, -.7], [.1, .13, -.35, -.7]], world: true, hands: [[-.27, .11, .32, 0], [.27, .11, .32, 0]], elbow: [[-1, 0, -.6], [1, 0, -.6]] }); }
@@ -89,18 +97,29 @@ function things() {
   return thing = { towel: join(T), shades: join(S), mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -30 }), dark: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .18 }) };
 }
 
+// the same body with its right hand closed: everything but the open hand, plus a fist in the colour of the skin
+const fists = new WeakMap();
+function closed(g) {
+  if (fists.has(g)) return fists.get(g); const A = g.attributes, n = A.position.count, H = hand(true), [cx, cy] = GRIP(1), C = A.color.itemSize, open = i => A.skinIndex.getX(i) === FORE + 1 && A.skinWeight.getX(i) > .99 && A.position.getY(i) < .862, I = []; let skin = null; for (let i = 0; i < n && !skin; i++) if (open(i) && A.position.getY(i) < .8) skin = [A.color.getX(i), A.color.getY(i), A.color.getZ(i)];
+  for (let i = 0; i < g.index.count; i += 3) { const t = [0, 1, 2].map(j => g.index.getX(i + j)); if (!t.every(open)) I.push(...t); } for (const i of H.I) I.push(i + n);
+  const o = new THREE.BufferGeometry(), put = (name, size, f) => { const a = A[name].array, b = new a.constructor(a.length + H.P.length * size); b.set(a); H.P.forEach((p, i) => b.set(f(p, i), a.length + i * size)); o.setAttribute(name, new THREE.BufferAttribute(b, size, A[name].normalized)); };
+  put('position', 3, p => [cx + p[0], cy + p[1], p[2]]); put('normal', 3, (p, i) => H.N[i]); put('color', C, (p, i) => { const k = H.k[i], c = skin.map((v, j) => k > 0 ? mix(v, 1, .1) : k < 0 ? v * [.86, .74, .7][j] : v); return C === 4 ? [...c, 1] : c; }); put('skinIndex', 4, () => [FORE + 1, 0, 0, 0]); put('skinWeight', 4, () => [1, 0, 0, 0]);
+  o.setIndex(I); o.boundingSphere = g.boundingSphere; fists.set(g, o); return o;
+}
+function grab(body, o, on) { const m = body.children[0]; if (on === !!o.open) return; if (on) { o.open = m.geometry; m.geometry = closed(o.open); } else { m.geometry = o.open; o.open = null; } }
+
 // pose a body over whatever it is doing. ground(x, z) gives the height of the ground, or null inside a room. Returns how low the body is, 0 to 1
 const own = new WeakMap(), G = Array.from({ length: 13 }, () => new THREE.Quaternion());
 export function act(body, i, age, stop, ground) {
   const e = EMOTES[i], k = e ? depth(e, age, stop) : null; if (k === null) { rest(body); return 0; } const B = body.userData.bones, J = body.userData.joints; let o = own.get(body); if (!o) own.set(body, o = {}); o.on = true;
   for (const j of [SHIN, SHIN + 1, FOOT, FOOT + 1]) B[j].rotation.y = B[j].rotation.z = 0; let p, w, low = 0;
   if (e.low) { const n = e.track.length - 1, f = Math.min(k * n, n - 1e-6), q = Math.floor(f), t = age - e.go, A = settle(e.track[q](t), J), C = settle(e.track[q + 1](t), J), m = step(0, 1, f - q); p = {}; for (const z of ['hip', 'tilt', 'chest', 'head', 'feet', 'hands', 'elbow']) p[z] = blend(A[z], C[z], m); w = step(0, .1, k); low = step(.15, .9, k); } else { p = e.pose(age); w = step(0, 1, k); }
-  solve(p, J, G); B.forEach((q, j) => q.quaternion.slerp(G[j], w)); B[0].position.set(0, mix(B[0].position.y, J[0][1] + p.hip[0], w), -p.hip[1] * w);
+  grab(body, o, !!e.fist && w > .3); solve(p, J, G); B.forEach((q, j) => q.quaternion.slerp(G[j], w)); B[0].position.set(0, mix(B[0].position.y, J[0][1] + p.hip[0], w), -p.hip[1] * w);
   if (low && ground) { const s = sin(body.rotation.y), c = cos(body.rotation.y), x = body.position.x, z = body.position.z, h = (r, f) => ground(x + c * r - s * f, z - s * r - c * f), F = h(0, .8), K = h(0, -.8), L = h(-.35, 0), R = h(.35, 0), up = Math.max(0, ...[-.45, 0, .45].map(q => h(0, q) - mix(K, F, q / 1.6 + .5))), m = body.position.y; body.rotation.order = 'YXZ'; body.rotation.x = Math.atan2(F - K, 1.6) * low; body.rotation.z = Math.atan2(R - L, .7) * low; body.position.y = mix(m, (F + K) / 2 + up + (e.towel ? .03 : .015), low); }
   if (e.towel) { const T = things(); if (!o.towel) { o.towel = new THREE.Mesh(T.towel, T.mat); o.towel.receiveShadow = true; body.add(o.towel); o.shades = new THREE.Mesh(T.shades, T.dark); B[HEAD].add(o.shades); } o.towel.visible = k > .02; o.towel.scale.z = Math.max(.02, step(.02, .4, k)); o.towel.position.set(0, .03, -1); o.shades.visible = k > .72; } else if (o.towel) o.towel.visible = o.shades.visible = false;
   return low;
 }
-export function rest(body) { const o = own.get(body); if (!o?.on) return; o.on = false; if (o.towel) o.towel.visible = o.shades.visible = false; const B = body.userData.bones; B[0].position.x = B[0].position.z = 0; for (const j of [SHIN, SHIN + 1, FOOT, FOOT + 1]) B[j].rotation.y = B[j].rotation.z = 0; body.rotation.x = body.rotation.z = 0; }
+export function rest(body) { const o = own.get(body); if (!o?.on) return; o.on = false; grab(body, o, false); if (o.towel) o.towel.visible = o.shades.visible = false; const B = body.userData.bones; B[0].position.x = B[0].position.z = 0; for (const j of [SHIN, SHIN + 1, FOOT, FOOT + 1]) B[j].rotation.y = B[j].rotation.z = 0; body.rotation.x = body.rotation.z = 0; }
 
 // ---------- the player's own emotes: starting, stopping, the camera that comes round to the front, and the list on the screen
 const angd = (a, b) => { let d = (b - a) % 6.28319; return d > PI ? d - 6.28319 : d < -PI ? d + 6.28319 : d; };
