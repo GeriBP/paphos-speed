@@ -37,7 +37,7 @@ uniform vec3 fogColor; varying float vFogDepth; uniform float fogNear,fogFar;
 #endif
 vec3 airOver(vec3 c,vec3 p){ float d=length(p); vec3 v=p/max(d,.001); float y0=max(cameraPosition.y,0.),dy=p.y,H=900.; float k=abs(dy)>1.?H*(1.-exp(-max(dy,-y0)/H))/dy:1.; float m=d*exp(-y0/H)*k*gAir.x; vec3 T=exp(-m*vec3(2.3e-5,3.1e-5,4.9e-5)); vec3 s=skyL(vec3(v.x,.012,v.z)); return c*T+s*(1.-T); }
 // light of the street lamps, from a picture of the ground around the player
-vec3 lampLight(vec3 w,vec3 n){ if(gAir.y<.2)return vec3(0.); vec2 u=(w.xz-gLampR.xy)*gLampR.z; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec3(0.); vec4 q=texture2D(gLamp,vec2(u.x,1.-u.y)); float h=w.y-texture2D(gGround,(w.xz-gGrid.xy)*gGrid.zw).r; vec3 e=vec3(0.); if(q.r>.0001){ vec3 L=normalize(vec3(q.g/q.r,max(.08,(7.-h)/9.),q.b/q.r)); e+=vec3(1.,.82,.6)*q.r*(max(dot(n,L),0.)*1.25+.12)*(1.-smoothstep(4.5,9.,h)); } e+=vec3(1.,.72,.42)*q.a*(.35+.35*max(n.y,0.)+.3)*(1.-smoothstep(1.5,5.,h)); vec2 ed=smoothstep(vec2(0.),vec2(.09),u)*smoothstep(vec2(0.),vec2(.09),1.-u); return e*gLampR.w*ed.x*ed.y; }`;
+vec3 lampLight(vec3 w,vec3 n){ if(gAir.y<.2)return vec3(0.); vec2 u=(w.xz-gLampR.xy)*gLampR.z; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec3(0.); vec4 q=texture2D(gLamp,vec2(u.x,1.-u.y)); float h=w.y-texture2D(gGround,(w.xz-gGrid.xy)*gGrid.zw).r; vec3 e=vec3(0.); if(q.r>.0001){ vec3 L=normalize(vec3(q.g/q.r,max(.08,(7.-h)/9.),q.b/q.r)); e+=vec3(1.,.76,.48)*q.r*(max(dot(n,L),0.)*1.25+.12)*(1.-smoothstep(4.5,9.,h)); } e+=vec3(1.,.72,.42)*q.a*(.35+.35*max(n.y,0.)+.3)*(1.-smoothstep(1.5,5.,h)); vec2 ed=smoothstep(vec2(0.),vec2(.09),u)*smoothstep(vec2(0.),vec2(.09),1.-u); return e*gLampR.w*ed.x*ed.y; }`;
 C.fog_fragment = '';
 C.opaque_fragment = `#ifdef OPAQUE
 diffuseColor.a = 1.0;
@@ -108,14 +108,20 @@ export async function loadSky(phone) {
   SK.phone = phone;
 }
 const cloudImage = k => imgs[k] ||= new Promise(r => { const i = new Image(); i.onload = () => { if (!SK.phone) return r(i); const c = document.createElement('canvas'); c.width = 2048; c.height = i.height * 2048 / i.width; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); r(c); }; i.onerror = () => r(null); i.src = `./clouds_${k}.webp`; });
+// art direction on top of the computed skies. sky: colour of the open sky high up, sun and cloud: tints, fill: strength of the sky light and how grey it is, ex: exposure
+const LOOK = {
+  day: { sky: [1.02, 1.2, 1.42], sun: [1, 1.01, 1.06], cloud: [1, 1, 1.02], fill: 1.42, grey: .55, ex: .88, lamps: 0, add: 1 },
+  sunset: { sky: [1.02, 1.05, 1.1], sun: [1, 1.13, 1.75], cloud: [.92, .96, 1.5], fill: 2.9, grey: .25, ex: .98, lamps: .16, add: 1 },
+  night: { sky: [1.25, .98, .68], sun: [.66, .66, .66], cloud: [.42, .42, .40], fill: 1.0, grey: .3, ex: 2.6, lamps: .55, add: 2.2 },
+};
 // time of day k: fills every shared value; resolves when the clouds are in
 export function useSky(k, probe) {
-  const s = SK[k], t = s.tint; for (let i = 0; i < LUT * LUT; i++) for (let c = 0; c < 3; c++) skyData[i * 4 + c] = THREE.DataUtils.toHalfFloat(THREE.DataUtils.fromHalfFloat(s.data[i * 3 + c]) * t[c] + s.add[c] * Math.exp(-Math.floor(i / LUT) / 34)); skyTex.needsUpdate = true;
-  U.gSun.value.set(...s.dir); U.gSunC.value.set(s.sun[0] * t[0], s.sun[1] * t[1], s.sun[2] * t[2]); U.gAir.value.x = s.air; U.gAir.value.y = s.night; U.gAir.value.w = 0; U.gPeak.value.set(s.peak * t[0], s.peak * t[1], s.peak * t[2], 1); U.gLampR.value.w = s.lamps;
-  probe.sh.coefficients.forEach((v, i) => v.set(...s.sh[i].map((q, c) => q * t[c] * s.fill)));
+  const s = SK[k], t = s.tint, K = LOOK[k]; for (let i = 0; i < LUT * LUT; i++) for (let c = 0, hi = Math.min(1, i / LUT / LUT / .4); c < 3; c++) skyData[i * 4 + c] = THREE.DataUtils.toHalfFloat(THREE.DataUtils.fromHalfFloat(s.data[i * 3 + c]) * t[c] * (1 + (K.sky[c] - 1) * hi) + K.add * s.add[c] * Math.exp(-Math.floor(i / LUT) / 34)); skyTex.needsUpdate = true;
+  U.gSun.value.set(...s.dir); U.gSunC.value.set(...s.sun.map((v, c) => v * t[c] * K.sun[c])); U.gAir.value.x = s.air; U.gAir.value.y = s.night; U.gAir.value.w = 0; U.gPeak.value.set(...t.map((v, c) => s.peak * v * K.cloud[c]), 1); U.gLampR.value.w = K.lamps;
+  probe.sh.coefficients.forEach((v, i) => { const q = s.sh[i].map((q, c) => q * t[c] * K.fill), l = q[0] * .3 + q[1] * .59 + q[2] * .11; v.set(...q.map(x => x + (l - x) * K.grey)); });
   return cloudImage(k).then(i => { if (!i || useSky.k !== k) return false; cloudTex.image = i; cloudTex.needsUpdate = true; U.gAir.value.w = 1; return true; });
 }
-export const sky = k => SK[k];
+export const sky = k => Object.assign(SK[k], { ex: LOOK[k].ex });
 export function groundMap(W) { groundTex.image = { data: W.H, width: W.nx, height: W.nz }; groundTex.format = THREE.RedFormat; groundTex.type = THREE.FloatType; groundTex.minFilter = groundTex.magFilter = THREE.NearestFilter; groundTex.needsUpdate = true; U.gGrid.value.set(W.gx0 - W.G / 2, W.gz0 - W.G / 2, 1 / (W.nx * W.G), 1 / (W.nz * W.G)); }
 
 // ---------- sun shadows

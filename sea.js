@@ -50,7 +50,8 @@ export function buildSea(scene, W, groundH, isLand) {
    vec3 body=sand*tr+deep*(1.-tr); body+=vec3(.0,.035,.035)*max(0.,cr)*sw;
    // foam: lines of breaking swell, lace that drifts behind them, and the edge at the rocks
    float lace=smoothstep(.42,.64,vn(w*.55+to*T*.12+n4.rg)*.55+vn(w*1.7-T*.05)*.45),fine=vn3(w*2.7+n4.gb*.6).g; float brk=smoothstep(.62,.98,cr+.25*(n4.r-.5))*smoothstep(30.,5.,sd+wob*.4)*smoothstep(.40,.60,n3.g+.10); float trail=smoothstep(-.9,.6,cr)*smoothstep(20.,2.,sd)*.55; float rim=smoothstep(4.2,.4,sd+(n4.g-.5)*5.+sin(T*.7+wob)*.8);
-   float foam=clamp((brk*1.25+trail*lace*lace*.7+rim*(.35+lace))*(.55+.8*smoothstep(.35,.62,fine)),0.,1.)*(1.-calm*.93);
+   vec2 fq=w*.9+to*T*.10+(n4.rg-.5)*1.6; float cell=abs(vn(fq)-.5)+.6*abs(vn(fq*2.3+3.1)-.5)+.35*abs(vn(fq*5.1+7.7)-.5),web=smoothstep(.26,.05,cell); float cov=clamp(brk*1.35+trail*lace*.55+rim*.95,0.,1.);
+   float foam=clamp(smoothstep(1.-cov,1.35-cov*.75,web*.55+fine*.38+cov*.28)*smoothstep(0.,.12,cov)*mix(.75,1.,web),0.,1.)*(1.-calm*.93); foam=mix(foam,cov*(.35+.4*lace)*(1.-calm*.93),smoothstep(60.,260.,D));
    diffuseColor.rgb=mix(body,vec3(.80,.84,.86),foam*.92);
    // mirrored sky; far away the many small slopes lift the mirrored spot up the sky
    float rough=1.-k2; float F=.02+.98*pow(1.-max(nv,.02),5.)*(1.-.45*rough); vec3 R=reflect(-E,N); R.y=abs(R.y)+.16*rough; R=normalize(R); vec3 mir=skyL(R)*(1.-.18*rough); { vec4 cq=cloudL(normalize(R+vec3(0.,.02,0.))); mir=mix(mir,min(cq.rgb,vec3(1.6))+mir*(1.-cq.a),.6*(1.-.8*rough)); }

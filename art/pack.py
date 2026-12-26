@@ -10,6 +10,6 @@ J = {}
 for k, s in SET.items():
     j = json.load(open(f'{src}/{k}.sky.json')); L = np.fromfile(f'{src}/{k}.sky.f32', 'f4').reshape(128, 128, 3)
     C = np.fromfile(f'{src}/{k}.cloud.rgba', 'u1'); W = 4096 if C.size == 4096 * 768 * 4 else 2048; C = C.reshape(-1, W, 4)
-    I = np.concatenate([C[..., :3], np.repeat(C[..., 3:], 3, 2)]); Image.fromarray(I).save(f'{out}/clouds_{k}.webp', quality=86, method=5)
+    I = np.concatenate([C[..., :3], np.repeat(C[..., 3:], 3, 2)]); Image.fromarray(I).save(f'{out}/clouds_{k}.webp', quality=95, method=6, use_sharp_yuv=True)
     J[k] = {**j, **s, 'lut': base64.b64encode(L.astype('<f2').tobytes()).decode()}
 json.dump(J, open(f'{out}/sky.json', 'w'))

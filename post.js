@@ -24,13 +24,13 @@ export class Post {
       void main(){ vec4 G=texture2D(g,u); vec3 m; float z=texture2D(d,u).x;
       vec2 vel=vec2(0.); if(mb>0.&&G.y<.5){ vec4 w=back*vec4(u*2.-1.,z*2.-1.,1.); vel=(u-(w.xy/w.w*.5+.5))*mb; float l=length(vel); vel*=min(1.,.03/max(l,1e-5)); }
       if(length(vel/full)>1.2){ float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5; vec3 s=vec3(0.); float w=0.; for(int i=0;i<9;i++){ vec2 p=u+vel*((float(i)+j)/8.-.5); float k=1.-step(.5,texture2D(g,p).y); k=max(k,i==4?1.:0.); s+=min(texture2D(c,p).rgb,vec3(12.))*k; w+=k; } m=s/w; } else m=texture2D(c,u).rgb;
-      m=max(m,0.); float o=mix(1.,texture2D(a,u).x,ao); o=mix(o,1.,G.x*.82); vec3 k=mix(vec3(.10,.115,.15),vec3(1.),o); m*=k;
-      vec3 b=texture2D(bl,u).rgb; m=mix(m,b,mix(.045,.085,night)); m*=ex; vec2 q=u-.5; m*=1.-dot(q,q)*.34;
+      m=max(m,0.); float o=mix(1.,texture2D(a,u).x,ao); o=mix(o,1.,G.x*.82); vec3 k=mix(vec3(.12,.12,.13),vec3(1.),o); m*=k;
+      vec3 b=texture2D(bl,u).rgb; m=mix(m,b,mix(.045,.085,night)); m*=ex; vec2 q=u-.5; m*=1.-dot(q,q)*.2;
       m=filmic(m); float l=dot(m,vec3(.2126,.7152,.0722)); m=mix(m,m*vec3(1.02,1.,.97)+vec3(0.,.001,.004)*(1.-l),1.-night); m=pow(max(m,0.),vec3(1./2.2)); gl_FragColor=vec4(m,dot(m,vec3(.299,.587,.114))); }`, { ...D, c: TX(), a: TX(), g: TX(), bl: TX(), full: V2(), back: M4(), ex: { value: 1 }, night: { value: 0 }, ao: { value: 1 }, mb: { value: 0 }, warm: { value: 0 } });
     // smooth the steps that are left on bright edges (after FXAA by T. Lottes), then a touch of sharpness
-    this.aa = S(`varying vec2 u;uniform sampler2D c;uniform vec2 t;void main(){vec4 m=texture2D(c,u);float n=texture2D(c,u+vec2(0.,t.y)).a,s=texture2D(c,u-vec2(0.,t.y)).a,e=texture2D(c,u+vec2(t.x,0.)).a,w=texture2D(c,u-vec2(t.x,0.)).a,hi=max(m.a,max(max(n,s),max(e,w))),lo=min(m.a,min(min(n,s),min(e,w))),r=hi-lo;vec3 o=m.rgb;
-      if(r>max(.04,hi*.13)){float a=texture2D(c,u+vec2(-t.x,t.y)).a,b=texture2D(c,u+t).a,f=texture2D(c,u-t).a,g=texture2D(c,u+vec2(t.x,-t.y)).a;vec2 dr=vec2(-((a+b)-(f+g)),(a+f)-(b+g));float k=max((a+b+f+g)*.03125,.0078125),q=1./(min(abs(dr.x),abs(dr.y))+k);dr=clamp(dr*q,-8.,8.)*t;vec3 A=.5*(texture2D(c,u+dr*(1./3.-.5)).rgb+texture2D(c,u+dr*(2./3.-.5)).rgb),B=A*.5+.25*(texture2D(c,u-dr*.5).rgb+texture2D(c,u+dr*.5).rgb);float L=dot(B,vec3(.299,.587,.114));o=(L<lo||L>hi)?A:B;}
-      else{float av=(n+s+e+w)*.25;o*=1.+clamp((m.a-av)*.55,-.05,.05)/max(m.a,.05);}
+    this.aa = S(`varying vec2 u;uniform sampler2D c;uniform vec2 t;void main(){vec4 m=texture2D(c,u);float n=texture2D(c,u+vec2(0.,t.y)).a,s=texture2D(c,u-vec2(0.,t.y)).a,e=texture2D(c,u+vec2(t.x,0.)).a,w=texture2D(c,u-vec2(t.x,0.)).a,hi=max(m.a,max(max(n,s),max(e,w))),lo=min(m.a,min(min(n,s),min(e,w))),r=hi-lo,th=max(.04,hi*.13);vec3 o=m.rgb;
+      if(r>th){float a=texture2D(c,u+vec2(-t.x,t.y)).a,b=texture2D(c,u+t).a,f=texture2D(c,u-t).a,g=texture2D(c,u+vec2(t.x,-t.y)).a;vec2 dr=vec2(-((a+b)-(f+g)),(a+f)-(b+g));float k=max((a+b+f+g)*.03125,.0078125),q=1./(min(abs(dr.x),abs(dr.y))+k);dr=clamp(dr*q,-8.,8.)*t;vec3 A=.5*(texture2D(c,u+dr*(1./3.-.5)).rgb+texture2D(c,u+dr*(2./3.-.5)).rgb),B=A*.5+.25*(texture2D(c,u-dr*.5).rgb+texture2D(c,u+dr*.5).rgb);float L=dot(B,vec3(.299,.587,.114));o=mix(o,(L<lo||L>hi)?A:B,smoothstep(1.,1.7,r/th));}
+      else{float av=(n+s+e+w)*.25;o*=1.+clamp((m.a-av)*.45,-.04,.04)*(1.-smoothstep(.35,1.,r/th))/max(m.a,.05);}
       o+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;gl_FragColor=vec4(o,1.);}`, { c: TX(), t: V2() });
   }
   resize() {
