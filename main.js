@@ -414,7 +414,7 @@ async function warm() {
   scene.traverseVisible(o => { if (lines(o) && (o.isSprite || !o.frustumCulled || view.intersectsObject(o))) seen.push(o); }); prepare(seen); await built(10000);
 }
 async function furnish() {
-  await nap(1500); const rest = [], done = new Set(); scene.traverse(o => { if (lines(o) && !Array.isArray(o.material) && !done.has(o.material)) { done.add(o.material); rest.push(o); } }); for (let i = 0; i < rest.length; i += 6) { prepare(rest.slice(i, i + 6)); await nap(40); }
+  await nap(1500); const rest = [], done = new Set(); scene.traverse(o => { if (lines(o) && !Array.isArray(o.material) && !done.has(o.material)) { done.add(o.material); rest.push(o); } }); for (let i = 0; i < rest.length; i += 3) { prepare(rest.slice(i, i + 3)); await built(1500); }   // a few at a time, so that a small processor keeps cores for driving
   const poor = CITY.mats, walls = CITY.on.filter(m => poor.includes(m.material)), rich = m => CITY.rich[poor.indexOf(m.material)]; await built(30000);
   prepare(walls.map(m => Object.create(m, { material: { value: rich(m) } }))); if (await built(120000)) for (const m of walls) m.material = rich(m);
 }
