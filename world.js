@@ -307,12 +307,14 @@ export class Near {
 }
 export const CARC = ['#f1f1ee', '#e9e9e6', '#c9ccd0', '#8d9299', '#3b3e44', '#a3232a', '#27466f', '#d8d3c4', '#5c6b52', '#f4f4f2'];
 export const KINDN = ['hatch', 'suv', 'pickup', 'sedan', 'van', 'tnote'];
-// what stands where, seen from above, 2 or 4 m to the pixel. red: inside a building, green: something paved or a wall close by, blue: near homes
+// what stands where, seen from above, 2 or 4 m to the pixel. red: inside a building, green: something paved or a wall close by, blue: near homes. Answers 1 inside, 2 paved, 4 near homes, 8 paved or kept (lawns, pools)
 function siteMask() {
   const m = W.phone ? 4 : 2.5, x0 = W.gx0, z0 = W.gz0, w = Math.ceil((W.nx - 1) * W.G / m), h = Math.ceil((W.nz - 1) * W.G / m), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d', { willReadFrequently: true }), path = p => { c.beginPath(); p.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); }, B = W.buildings.map(b => ring(b.slice(3)));
   c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.setTransform(1 / m, 0, 0, 1 / m, -x0 / m, -z0 / m); c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; c.fillStyle = '#00f'; for (const p of B) c.fillRect(p[0][0] - 28, p[0][1] - 28, 56, 56);
   c.fillStyle = c.strokeStyle = '#0f0'; for (const a of W.areas) if ([5, 6, 7, 8, 9, 10, 11].includes(a[0])) { path(ring(a.slice(1))); c.lineWidth = 3; c.closePath(); c.fill(); c.stroke(); } for (const e of W.edges) { path(e.p); c.lineWidth = e.w + (e.c <= 4 ? 7 : 3.5); c.stroke(); } for (const p of B) { path(p); c.closePath(); c.lineWidth = 3.4; c.stroke(); }
-  c.fillStyle = '#f00'; for (const p of B) { path(p); c.closePath(); c.fill(); } const d = c.getImageData(0, 0, w, h).data; cv.width = 1; return (x, z) => { const i = Math.floor((x - x0) / m), j = Math.floor((z - z0) / m); if (i < 0 || j < 0 || i >= w || j >= h) return 3; const k = (j * w + i) * 4; return (d[k] > 200 ? 1 : 0) + (d[k + 1] > 90 ? 2 : 0) + (d[k + 2] > 120 ? 4 : 0); };
+  // a faint green, too weak to count as paved: watered lawns and the surrounds of pools, where nothing grows wild
+  c.fillStyle = c.strokeStyle = '#001800'; for (const i in HOTELS) if (B[i]) { path(B[i]); c.closePath(); c.lineWidth = 48; c.stroke(); } for (const a of W.areas) if (a[0] === 1 || a[0] === 10) { path(ring(a.slice(1))); c.closePath(); if (a[0] === 1) c.fill(); else { c.lineWidth = 16; c.stroke(); } }
+  c.fillStyle = '#f00'; for (const p of B) { path(p); c.closePath(); c.fill(); } const d = c.getImageData(0, 0, w, h).data; cv.width = 1; return (x, z) => { const i = Math.floor((x - x0) / m), j = Math.floor((z - z0) / m); if (i < 0 || j < 0 || i >= w || j >= h) return 3; const k = (j * w + i) * 4; return (d[k] > 200 ? 1 : 0) + (d[k + 1] > 90 ? 2 : 0) + (d[k + 2] > 120 ? 4 : 0) + (d[k + 1] > 14 ? 8 : 0); };
 }
 // trees and bushes in gardens, yards and on open land, which the map does not know: [x, z, kind]
 function gardens(have, site) {
