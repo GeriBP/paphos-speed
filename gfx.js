@@ -68,7 +68,7 @@ if(diffuseColor.a>.999)gl_FragColor.a=2.-gDirect+gStick*2.;
 { const s = C.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )'); if (a < 0 || b < a) throw new Error('gfx: lights');
   // headlight beams: whoever stands close and upright in the beam would be burnt white, so near surfaces that face it get less; the road, lit at a low angle, keeps all of it
   const beam = 'getSpotLightInfo( spotLight, geometryPosition, directLight );'; if (!s.includes(beam)) throw new Error('gfx: beam');
-  C.lights_fragment_begin = s.slice(0, a).replace(beam, beam + '\n\t\tdirectLight.color *= 1. - .68 * smoothstep( .10, .7, dot( geometryNormal, directLight.direction ) ) * smoothstep( 34., 6., distance( spotLight.position, geometryPosition ) );') + `#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
+  C.lights_fragment_begin = s.slice(0, a).replace(beam, beam + '\n\t\tdirectLight.color *= 1. - .74 * smoothstep( .10, .7, dot( geometryNormal, directLight.direction ) ) * smoothstep( 66., 9., distance( spotLight.position, geometryPosition ) );') + `#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
   { getDirectionalLightInfo( directionalLights[ 0 ], directLight );
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
   #ifdef LEAF

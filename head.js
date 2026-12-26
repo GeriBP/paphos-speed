@@ -40,7 +40,7 @@ export function head(B, o) {
     put(P, I, (k, i, p) => {
       const x = p[0], y = p[1] - HY, a = Math.abs(x), f = p[2] < -.03 ? 1 : 0; k.copy(skin); if (!f) { if (y < -.09) k.multiplyScalar(.86); return; }
       k.lerp(red, .13 * G(a - .043, .017) * G(y + .02, .016) + .09 * G(x, .012) * G(y + .018, .009)); k.multiplyScalar(1 - .16 * G(a - .029, .015) * G(y - .012, .009) - .13 * G(a - .016, .005) * G(y - .01, .009) - .1 * G(x, .018) * G(y + .076, .004) - .12 * step(-.094, -.112, y));
-      if (o.stubble) k.lerp(beard, o.stubble * Math.max(step(-.05, -.07, y) , step(.045, .06, a) * step(.0, -.03, y), G(y + .043, .006) * step(.03, .02, a)) * step(-.115, -.1, y));
+      if (o.stubble) k.lerp(beard, o.stubble * Math.max(step(-.05, -.07, y) , step(.045, .06, a) * step(.0, -.03, y), G(y + .0415, .0062) * step(.034, .022, a) * (a < .004 ? .6 : 1)) * step(-.115, -.1, y));
       const c = lipY(t, x), w = Math.sqrt(Math.max(0, 1 - (x / .0245) ** 2)), up = c + w * (.0068 + .0022 * G(a - .0065, .004)) * mix(.8, 1.1, t.lips - .5), lo = c - w * .0098 * mix(.75, 1.15, t.lips - .5); k.lerp(lip, step(.0014, -.0008, Math.max(y - up, lo - y)) * (w > .05 ? 1 : 0)); k.lerp(dark, .75 * G(y - c, .0013) * step(.0265, .021, a));
       k.lerp(dark, .85 * G(a - .0062 * t.wide, .0032) * G(y + .0264, .0019) + .22 * G(a - .0185 * t.wide, .003) * G(y + .02, .006));
     }, 1); }
