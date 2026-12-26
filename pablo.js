@@ -1,8 +1,8 @@
 // Pablo: always at the municipal baths, swimming his rounds off the platform. Walk up to the platform and he climbs out for a chat, in his own Spanish.
 // He is a surprise: no map, list or guide names him.
-// Wraps the quests like pelican.js does, so that the E key, the panel and the menus go on working.
+// Wraps the quests like the races do, so that the E key, the panel and the menus go on working.
 import * as THREE from 'three';
-import { makeQuests as base } from './pelican.js';
+import { makeQuests as base } from './boss.js';
 import { W } from './world.js';
 import { R } from './bay.js';
 import { makeBubble } from './bubble.js';
