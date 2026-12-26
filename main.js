@@ -371,7 +371,7 @@ function underCars() {
   for (const c of W.rivals) put(c.g, c.kind); if (me && !me.s.air) put(me.g, me.s.kind); for (const t of traffic) put(t.g, t.k); for (const c of multi.cars()) put(c.g, c.kind); for (const p of people) if (n < 159 && p.g.visible) blobs.setMatrixAt(n++, BM.compose(p.g.position, p.g.quaternion, BS.set(.25, 1, .125))); if (foot && !foot.ride && !inside && hero.visible) blobs.setMatrixAt(n++, BM.compose(hero.position, hero.quaternion, BS.set(.25, 1, .125))); blobs.count = n; blobs.instanceMatrix.needsUpdate = true;
 }
 function render(dt) {
-  if (tuner?.on) return tuner.render(dt); glowU.k.value = .3 + .7 * uni.night.value; showPits(P().x, P().z, far);
+  if (tuner?.on) return tuner.render(dt); glowU.k.value = .16 + .42 * uni.night.value; showPits(P().x, P().z, far);
   underCars();
   camera(dt); const p = inside ? venue : P(), cx = cam.position.x, cz = cam.position.z; sky.position.copy(cam.position); const g = groundH(p.x, p.z), yaw = foot ? look.yaw : camMode === 0 && me ? camYaw + look.yaw : me?.s.th ?? 0; suns.update(p.x, g, p.z, -Math.sin(yaw), -Math.cos(yaw)); W.lampMap?.update(renderer, p.x, p.z);
   PLANTS.eye.value.copy(cam.position); PLANTS.time.value = now; PLANTS.lod.value = W.phone ? 32 : W.quality < 1 ? 45 : 72; updateNear(p.x, p.z); W.lod(p.x, p.z); signs.update(p.x, p.z); const F = far; scene.fog.near = F * .22; scene.fog.far = F * 1.25; for (const t of W.tiles.values()) t.mesh.visible = save.q === 'high' || Math.hypot(t.x - cx, t.z - cz) < F; if (W.phone) for (const m of W.farTrees) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - cx, b.center.z - cz) < F * .75 + b.radius; }
