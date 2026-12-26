@@ -2,6 +2,7 @@
 // Everything is measured along the wall (s), up from the building's base (y) and out from the wall (o), in metres.
 import * as THREE from 'three';
 import { W, drop, rnd, groundH, hitWalls, col } from './world.js';
+import { crease } from './sti.js';
 
 const soft = c => { const m = Math.max(...c); if (m < .3) return c; const l = c[0] * .3 + c[1] * .59 + c[2] * .11; return c.map(v => l + (v - l) * .8); };  // tone mapping adds saturation: take some out of the paints
 export const C = new Proxy({}, { get: (t, k) => t[k] || (t[k] = soft(col(k))) });
@@ -130,4 +131,12 @@ export function buildText(scene) {
   }
   const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); G.setIndex(I);
   const tx = drop(new THREE.CanvasTexture(cv), cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; W.txMat = new THREE.MeshLambertMaterial({ map: tx, alphaTest: .45, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0 }); const m = new THREE.Mesh(G, W.txMat); m.frustumCulled = false; scene.add(m);
+}
+// a boulder worn by the sea: a ball cut by a few blunt planes, then dented. Smooth where it is worn, crisp only at the sharp cuts
+export function boulder(detail, seed, deg = 38) {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, h = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7 + seed * 74.7) * 43758.5453; return s - Math.floor(s); }, v = new THREE.Vector3(), cut = [];
+  for (let i = 0; i < 9; i++) { const y = h(i, 1) * 1.7 - .7, a = h(i, 2) * 6.283, r = Math.sqrt(Math.max(0, 1 - y * y)); cut.push([new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a)).normalize(), .62 + h(i, 3) * .26]); }
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); let r = 1; for (const [n, d] of cut) { const c = v.dot(n); if (c > .05) r = Math.min(r, d / c); }
+    r *= 1 + .07 * Math.sin(v.x * 4.1 + seed) * Math.sin(v.z * 3.7 + seed * 2.3) + .035 * Math.sin(v.x * 9.3 + v.y * 7.1 + seed) * Math.sin(v.z * 8.9 - v.y * 5.3); p.setXYZ(i, v.x * r, v.y * r, v.z * r); }
+  g.deleteAttribute('normal'); g.deleteAttribute('uv'); return crease(g, deg);
 }

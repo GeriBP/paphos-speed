@@ -3,7 +3,7 @@
 // the stepped terraces, the pebble beach, the changing rooms, and the buildings behind: Alea, Caffè Nero, the apartments and Tea for Two.
 import * as THREE from 'three';
 import { W, rnd, groundH, inPoly, hashWall, isLand } from './world.js';
-import { C, ccw, inset } from './kit.js';
+import { C, ccw, inset, boulder } from './kit.js';
 import { REAL, CUSTOM } from './real.js';
 
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, hyp = Math.hypot;
@@ -148,7 +148,7 @@ export function bay({ Q, kit, tile, palm, lawn }) {
     // two flagpoles on the wave floor and one by the platforms
     for (const [p, c] of [[P(30, 7.2), '#2a66c4'], [P(31.6, 7.2), '#f0c23c'], [R(12, 5), '#2a66c4']]) { const h = y(...p); K2.beam([p[0], h, p[1]], [p[0], h + 6.4, p[1]], .045, white); const F = K2.at(p[0] + .72, p[1], 0, 1.4, h); for (const d of [1, -1]) K2.q(F, [[0, 5.2, 0], [0, 6.2, 0], [1.4, 6.1, .12 * d], [1.4, 5.15, .12 * d]], [0, 0, d], C[c], 40); }
     // rocks, brown and worn flat, wherever the sea meets the shore
-    const rock = new THREE.IcosahedronGeometry(1, 1), rp = rock.attributes.position; for (let i = 0; i < rp.count; i++) { const s = .72 + .42 * rnd(Math.round(rp.getX(i) * 40) + 9, Math.round(rp.getY(i) * 40) + Math.round(rp.getZ(i) * 40) * 7); rp.setXYZ(i, rp.getX(i) * s, rp.getY(i) * s, rp.getZ(i) * s); } rock.computeVertexNormals(); let k = 0; const rocks = (n, f, size, k0 = K) => { for (let i = 0; i < n; i++) { const j = ++k, [x, z] = f(i, rnd(j, 1), rnd(j, 2)), s = size * (.55 + rnd(j, 3) * .9); G(k0, rock, M4(x, .1 + s * .12 + rnd(j, 5) * .2, z, rnd(j, 6) * .4, rnd(j, 7) * 6, rnd(j, 8) * .4, s * 1.45, s * .4, s * 1.1), ['#8d7350', '#a08459', '#75603f', '#b39a6d'][j % 4], 55); } };
+    const rock = [1, 2, 3, 4].map(i => boulder(2, i)); let k = 0; const rocks = (n, f, size, k0 = K) => { for (let i = 0; i < n; i++) { const j = ++k, [x, z] = f(i, rnd(j, 1), rnd(j, 2)), s = size * (.55 + rnd(j, 3) * .9); G(k0, rock[j % 4], M4(x, .1 + s * .12 + rnd(j, 5) * .2, z, rnd(j, 6) * .4, rnd(j, 7) * 6, rnd(j, 8) * .4, s * 1.45, s * .52, s * 1.1), ['#8b7a60', '#9c8a6b', '#74664f', '#aa9a7a'][(j >> 2) % 4], 55); } };
     rocks(9, (i, a, b) => R(-1 + a * 15, 13 + b * 2.5), 2.3); rocks(6, (i, a, b) => R(-13 + a * 5, 11 + b * 3), 2);
     rocks(26, (i, a, b) => R(-10 + a * 29, 10.6 + b * 2.6), 1.25); rocks(12, (i, a, b) => R(-46.5 - a * 5, 5.5 + b * 5), 1.35); rocks(14, (i, a, b) => R(25 + a * 14, 13.6 + b * 2), .95); rocks(34, (i, a, b) => P(37 + a * 26, -1 - b * 3.4), .9, K2); rocks(16, (i, a, b) => P(6 + a * 24, -7 - b * 3 + Math.abs(a - .5) * 7), .7, K2);
     rocks(80, (i, a, b) => [-257.5 + b * 10.5, 1191 + a * 37], 1.7, K2); rocks(26, (i, a, b) => [-262 + b * 6, 1190 + a * 34], 1.1, K2);
