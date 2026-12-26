@@ -111,8 +111,8 @@ const cloudImage = k => imgs[k] ||= new Promise(r => { const i = new Image(); i.
 // art direction on top of the computed skies. sky: colour of the open sky high up, sun and cloud: tints, fill: strength of the sky light and how grey it is, ex: exposure
 const LOOK = {
   day: { sky: [1.02, 1.2, 1.42], sun: [1, 1.01, 1.06], cloud: [1, 1, 1.02], fill: 1.42, grey: .55, ex: .88, lamps: 0, add: 1 },
-  sunset: { sky: [1.02, 1.05, 1.1], sun: [1, 1.13, 1.75], cloud: [.92, .96, 1.5], fill: 2.9, grey: .25, ex: .98, lamps: .16, add: 1 },
-  night: { sky: [1.25, .98, .68], sun: [.66, .66, .66], cloud: [.42, .42, .40], fill: 1.0, grey: .3, ex: 2.6, lamps: .36, add: 2.2 },
+  sunset: { sky: [1.02, 1.05, 1.1], sun: [1, 1.13, 1.75], cloud: [.92, .96, 1.5], fill: 2.9, grey: .25, ex: .98, lamps: .4, add: 1 },
+  night: { sky: [1.25, .98, .68], sun: [.66, .66, .66], cloud: [.42, .42, .40], fill: 1.0, grey: .3, ex: 2.6, lamps: 1.8, add: 2.2 },
 };
 // time of day k: fills every shared value; resolves when the clouds are in
 export function useSky(k, probe) {

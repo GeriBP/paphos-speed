@@ -344,7 +344,7 @@ W.lamps = lamps;
   const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gx = gc.getContext('2d'), gr = gx.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, 'rgba(255,226,180,1)'); gr.addColorStop(.07, 'rgba(255,214,150,.75)'); gr.addColorStop(.2, 'rgba(255,190,110,.16)'); gr.addColorStop(.5, 'rgba(255,180,100,.04)'); gr.addColorStop(1, 'rgba(255,170,90,0)'); gx.fillStyle = gr; gx.fillRect(0, 0, 128, 128);
   const pool = new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2).translate(0, .03, -2.4), bulb = new THREE.PlaneGeometry(1.5, 1.5).translate(0, 6.95, -1.9), bulb2 = bulb.clone().translate(0, 0, 1.9).rotateY(Math.PI / 2).translate(0, 0, -1.9);
   W.glow = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: .55, fog: false }); W.glowTex = W.glow.map;
-  W.glowN = [pool, bulb, bulb2].map(g => { const n = new Near(scene, g, W.glow, lamps, 330, 700, lp, null, false); W.near.push(n); return n; });
+  W.glowN = [bulb, bulb2].map(g => { const n = new Near(scene, g, W.glow, lamps, 330, 700, lp, null, false); W.near.push(n); return n; });
   // rooftop solar water heaters, on almost every roof in Cyprus
   const hg = merge([[new THREE.BoxGeometry(1.9, .06, 1.3), '#1d2b3d', at(0, .75, .3, .7)], [cyl(.28, .28, 1.7, 10).rotateZ(Math.PI / 2), '#e9eaea', at(0, 1.45, -.4)], [new THREE.BoxGeometry(.06, 1.4, .06), '#9aa', at(-.7, .7, -.4)], [new THREE.BoxGeometry(.06, 1.4, .06), '#9aa', at(.7, .7, -.4)]]);
   W.near.push(new Near(scene, hg, V(), W.heaters.map(h => [h[0], h[2], h[1]]), 330, 1800, (d, q) => { d.position.set(q[0], q[2], q[1]); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); }));

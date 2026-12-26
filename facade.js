@@ -80,7 +80,7 @@ const REALK = `if(kd>39.5){ vec3 c=diffuseColor.rgb; float al=vW.x*.71+vW.z*.71,
  else if(kd<53.5){ c=mix(vec3(.05,.42,.52),vec3(.35,.8,.85),vn(vW.xz*1.6+uTime*.5)*.6); vec3 wn=normalize(vec3((texture2D(tWater,vW.xz*.23+uTime*.02).rg-.5)*.22,1.).xzy); vec3 rf=mirror(V,wn); float Fw=.02+.9*pow(1.-max(-dot(V,wn),.05),5.); float net=pow(1.-min(1.,abs(texture2D(tWater,vW.xz*.12+uTime*.011).b-texture2D(tWater,vW.zx*.10-uTime*.013).b)*5.),3.); c=vec3(.07,.40,.50)*(.8+.7*net); gE=rf*Fw+vec3(.0,.10,.13)*uNight; }
  else if(kd>54.5){ c*=.55+.5*vn(vec2(al*1.1,vW.y*2.2))+.35*vn(vec2(al*4.,vW.y*5.)); }
  else { float a=vn(vW.xz*.4),b=vn(vW.xz*9.),gg=smoothstep(.0,.06,c.g-max(c.r,c.b)); if(gg>0.){ vec3 gt=mix(texture2D(tGrass,vW.xz*.33).rgb,texture2D(tGrass,vec2(vW.x*.8-vW.z*.6,vW.x*.6+vW.z*.8)*.083).rgb,.4)/vec3(.074,.125,.016); c=mix(c,mix(vec3(.105,.165,.032),vec3(.17,.19,.055),a)*mix(vec3(1.),gt,.8),gg*(abs(N.y)>.5?1.:.6)); } c*=.72+.3*a+.3*b*lod+.15*(1.-lod); }
- diffuseColor.rgb=c;
+ diffuseColor.rgb=clamp(c,0.,1.); gE=clamp(gE,0.,40.);
 } else `;
 const EMI = `totalEmissiveRadiance+=gE; if(uNight>.01)totalEmissiveRadiance+=gM*uNight*step(.5,gSeed)*mix(vec3(1.,.72,.38),vec3(.85,.9,1.),step(.92,gSeed))*(.05+gSeed*.16)*glow(vF,gSeed);`;
 const BODY = BODY0.replace('REALHOOK', REALK);
