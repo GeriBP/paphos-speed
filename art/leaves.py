@@ -42,19 +42,20 @@ def branch(C, n_side, leafl, leafw, cols, spread=1., per=11, twig=(96, 82, 64), 
 C = Cell(0, 0, 512, 512); branch(C, 15, 34, 10, [(74, 98, 44), (86, 108, 48), (66, 88, 42), (104, 122, 56)], per=13); C.done()                                   # ficus, carob
 C = Cell(512, 0, 512, 512); branch(C, 13, 40, 13, [(80, 106, 46), (92, 116, 50), (70, 94, 42), (118, 134, 60)], per=11, spread=1.1); C.done()                   # broad leaves
 C = Cell(1024, 0, 512, 512); branch(C, 14, 31, 3.6, [(118, 128, 98), (132, 141, 112), (98, 110, 80), (158, 164, 140)], per=14, pair=True, droop=.4, rib=False); C.done()   # olive
-def needles(C, cols, n_side=15, l=30, dens=15):
-    w, h = C.w, C.h
-    for L in range(3):
-        br = [.5, .8, 1.08][L]
-        for i in range(n_side + 1):
-            t = (i + R.random()) / (n_side + 1); y0 = h * (.96 - .72 * t); sd = R.choice((-1, 1)); a = -math.pi / 2 + sd * (1.15 - .75 * t) + R.normal(0, .15) if i else -math.pi / 2; ln = h * (.36 * math.sin(math.pi * (.25 + .6 * t)) + .05) if i else h * .8; X, Y = w * .5, y0 if i else h * .96; m = 9; q = [(X, Y)]
-            for k in range(m): a += R.normal(0, .07); X += math.cos(a) * ln / m; Y += math.sin(a) * ln / m; q.append((X, Y))
-            C.line(q, [v * (.6 + .25 * L) for v in (92, 76, 58)], 2)
-            for k in range(1, m + 1):
-                for j in range(dens if k > m * .3 else dens // 3):
-                    b = math.atan2(q[k][1] - q[k - 1][1], q[k][0] - q[k - 1][0]) + R.uniform(-1.15, 1.15); s = R.random(); p = (q[k - 1][0] + (q[k][0] - q[k - 1][0]) * s, q[k - 1][1] + (q[k][1] - q[k - 1][1]) * s); f = l * R.uniform(.6, 1.1); e = (p[0] + math.cos(b) * f, p[1] + math.sin(b) * f)
-                    if 4 < e[0] < w - 4 and 4 < e[1] < h - 4: C.line([p, e], [v * br * R.uniform(.72, 1.2) for v in cols[R.integers(len(cols))]], 1.5)
-C = Cell(1536, 0, 512, 512); needles(C, [(76, 98, 50), (88, 110, 56), (66, 86, 46), (104, 122, 66)]); C.done()                                                     # pine
+def needles(C, cols, n=64):
+    # Paphos pine: bare twigs that end in round tufts of fine needles, dark ones behind, light ones in front
+    w, h = C.w, C.h; T = []
+    for i in range(n):
+        t = (i + .5) / n; a = -math.pi / 2 + (R.random() - .5) * 2.5; r = h * .425 * math.sqrt(R.uniform(.04, 1.)); T.append((w * .5 + math.cos(a) * r * 1.12, h * .56 + math.sin(a) * r + (h * .16 if i % 3 == 0 else 0), a, t))
+    C.line([(w * .5, h * .97), (w * .503, h * .75), (w * .5, h * .45)], (62, 50, 38), 3)
+    for x, y, a, t in T: q = h * (.94 - .44 * R.random() ** .8); q = max(q, min(h * .9, y + h * .06)); C.line([(w * .5, q), (w * .5 + (x - w * .5) * .5, q + (y - q) * .38), (x, y)], [v * (.5 + .4 * t) for v in (104, 84, 64)], 1.6)   # twigs leave the stem at different heights
+    for x, y, a, t in T:
+        sz = R.uniform(30, 52); up = R.uniform(-.35, .35) + a; m = 46;   # open tufts: from afar a full one melts into a solid blob
+        tone = R.uniform(.86, 1.12)
+        for j in range(m):
+            q = j / m; b = up + R.normal(0, .72); l = sz * R.uniform(.55, 1.15); k = R.uniform(0, .5); px, py = x - math.cos(up) * 22 * k, y - math.sin(up) * 22 * k; c = cols[R.integers(len(cols))]; v = (.42 + .62 * t) * (.62 + .55 * q) * tone; ex, ey = px + math.cos(b) * l, py + math.sin(b) * l + l * .06
+            if 4 < ex < w - 4 and 4 < ey < h - 4: mx, my = px + (ex - px) * .5, py + (ey - py) * .5; C.line([(px, py), (mx, my)], [g * v * .82 for g in c], 1.7); C.line([(mx, my), (ex, ey)], [g * v * 1.12 for g in c], 1.25)
+C = Cell(1536, 0, 512, 512); needles(C, [(82, 97, 60), (95, 109, 70), (72, 86, 56), (112, 121, 82)]); C.done()                                                     # pine
 C = Cell(0, 512, 512, 512)                                                                                                                                          # cypress: scaly upright sprays
 for L in range(3):
     for i in range(26):
