@@ -8,6 +8,7 @@ import { traffic, makeTraffic, lifeClock, adoptTraffic } from './life.js';
 import { mix, isHex, bright } from './mixer.js';
 import { pack, unpack } from './tune.js';
 import { dress, undress } from './dress.js';
+import { readLap } from './circuit.js';
 import { Net, MAX, available, cleanCode, cleanName, num, enc, dec } from './net.js';
 
 const $ = i => document.getElementById(i), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
@@ -63,7 +64,7 @@ export function makeMulti(G) {
 
   // ---------- what the others say
   function readPeer(p, q) {
-    const d = q.presence; if (d === p.last) return; p.last = d; const name = cleanName(d.n), sl = isHex(d.c) ? d.c : TINT[0].paint; p.j = num(d.j, 0, 1e15); p.h = num(d.h, 0, 1e15); if (d.m !== p.code) { p.look = unpack(d.m); p.code = d.m; for (const v of p.cars.values()) wear(p, v); }
+    const d = q.presence; if (d === p.last) return; p.last = d; const name = cleanName(d.n), sl = isHex(d.c) ? d.c : TINT[0].paint; p.lap = readLap(d.l); p.j = num(d.j, 0, 1e15); p.h = num(d.h, 0, 1e15); if (d.m !== p.code) { p.look = unpack(d.m); p.code = d.m; for (const v of p.cars.values()) wear(p, v); }
     if (name !== p.name || sl !== p.slot) { p.name = name; p.slot = sl; if (p.tag) { G.scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); } p.tag = tag(name, look(sl).ui); p.tag.visible = false; G.scene.add(p.tag); }
     if (Array.isArray(d.r)) p.race = { id: num(d.r[0], 0, 1e15), gate: num(d.r[1], 0, 999), left: num(d.r[2], 0, 1e6), t: d.r[3] === null ? null : num(d.r[3], 0, 1e5), out: !!d.r[4] }; else p.race = null;
     p.ask = Array.isArray(d.q) ? [num(d.q[0], 0, 1e15), num(d.q[1], 0, 1e9), num(d.q[2], 0, 999) | 0] : null; p.reply = Array.isArray(d.a) ? [num(d.a[0], 0, 1e15), num(d.a[1], 0, 2) | 0] : null; const v = d.v, ride = Array.isArray(v) && typeof v[0] === 'string' ? [v[0].slice(0, 64), num(v[1], 0, NOCAR - 1) | 0] : null, was = p.ride?.[0] === net.me; if (ride?.[0] === net.me !== was && p.seen) G.toast(was ? `${p.name} got out` : `${p.name} got in with you`); p.ride = ride; p.seen = 1; p.b = d.b; p.gone = Array.isArray(d.g) ? d.g.slice(0, 12).filter(Number.isInteger) : [];
@@ -198,7 +199,7 @@ export function makeMulti(G) {
   function send() {
     const me = G.me(), f = G.foot(), C = G.cars(), hex = c => c.model ? '1c4590' : c.g.material.color.getHexString(), at = c => C.indexOf(c), t = r3(net.clk()); let s; const sit = f?.ride && G.pos();
     if (sit) s = [t, NOCAR, '', '', r2(sit.x), r2(sit.z), r3(angd(0, sit.th)), 0, 0, 0, 0, FOOT | RIDE]; else if (f) { const v = G.inside() ? 0 : f.v, d = f.dir ?? f.th, p = G.pos(); s = [t, NOCAR, '', '', r2(p.x), r2(p.z), r3(angd(0, f.th)), r2(-Math.sin(d) * v), r2(-Math.cos(d) * v), 0, 0, FOOT]; } else { const q = me.s; s = [t, at(me), me.kind, hex(me), r2(q.x), r2(q.z), r3(angd(0, q.th)), r2(q.wx), r2(q.wz), r2(q.r), r3(q.steer), (G.inp.brake > .1 && q.vx > .5 || G.inp.hand ? BRAKE : 0) | (G.lights() ? LIGHTS : 0) | (G.horn() ? HORN : 0) | (q.nosOn > .3 ? NOS : 0), Math.round((q.rpm || 0) / 20), Math.round(clamp(q.load || 0, 0, 1) * 10), Math.round(clamp(q.skid || 0, 0, 1) * 10)]; }
-    const o = C.filter(c => c !== me).slice(-4).map(c => [at(c), c.kind, hex(c), r2(c.s.x), r2(c.s.z), r3(angd(0, c.s.th))]), m = { s, o, p: net.raw(), c: slot, v: f?.ride || null, g: C.map(c => c.pid).filter(Number.isInteger).slice(-12), q: ask, a: reply, r: mine ? [mine.id, mine.gate, mine.left, mine.t, mine.out ? 1 : 0] : null, b: G.ball() }, T = performance.now(); hits = hits.filter(h => T - h[5] < 1200).slice(-8); m.k = hits.length ? hits.map(h => h.slice(0, 5)) : null; { const c = C.find(c => c.own); m.m = c ? pack(G.tune(c)) : null; }
+    const o = C.filter(c => c !== me).slice(-4).map(c => [at(c), c.kind, hex(c), r2(c.s.x), r2(c.s.z), r3(angd(0, c.s.th))]), m = { s, o, p: net.raw(), c: slot, v: f?.ride || null, g: C.map(c => c.pid).filter(Number.isInteger).slice(-12), q: ask, a: reply, r: mine ? [mine.id, mine.gate, mine.left, mine.t, mine.out ? 1 : 0] : null, b: G.ball(), l: G.lap() }, T = performance.now(); hits = hits.filter(h => T - h[5] < 1200).slice(-8); m.k = hits.length ? hits.map(h => h.slice(0, 5)) : null; { const c = C.find(c => c.own); m.m = c ? pack(G.tune(c)) : null; }
     if (host) { m.H = t; m.e = net.echoes(R.keys()); if (seq % 2 === 0) m.T = [t, packTraffic(), r3(lifeClock())]; m.R = race ? { k: race.k, c: race.c, by: race.by, end: race.end, t0: race.t0, g: race.g, n: race.n, z: race.z } : null; } seq++; net.set(m);
   }
   M.update = dt => {

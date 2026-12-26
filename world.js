@@ -246,15 +246,15 @@ function cut(p, cum, a, b) { const at = d => { let i = 1; while (i < cum.length 
 export { cut, Buf };
 export function buildRoads(scene) {   // asphalt vertices carry: metres along the street, 0..1 across it, its width, 1 (0 on junctions)
   const T = 700, tiles = new Map(), get = (x, z) => { const k = Math.floor(x / T) + ',' + Math.floor(z / T); if (!tiles.has(k)) tiles.set(k, [new Buf(), new Buf(), new Buf(), new Buf()]); return tiles.get(k); };
-  const asphalt = col('#6f6f70'), serv = col('#787672'), track = col('#a78f68'), walk = col('#aaa39c'), foot = col('#c2b393'), white = col('#e9e8e4');
+  const asphalt = col('#6f6f70'), serv = col('#787672'), track = col('#a78f68'), race = col('#4c4d50'), walk = col('#aaa39c'), foot = col('#c2b393'), white = col('#e9e8e4');
   const disc = (b, x, z, r, up, c, f) => { const m = b.v(x, HH(x, z) + up, z, 0, 1, 0, c, f); let l = -1; for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI * 2, X = x + Math.sin(a) * r, Z = z + Math.cos(a) * r, v = b.v(X, HH(X, Z) + up, Z, 0, 1, 0, c, f); if (i) b.i.push(m, l, v); l = v; } }, NOF = [0, .5, 0, 0];
   const nodeW = new Float32Array(W.nodes.length / 2);
   for (const e of W.edges) if (e.c <= 7) { nodeW[e.a] = Math.max(nodeW[e.a], e.w); nodeW[e.b] = Math.max(nodeW[e.b], e.w); }
   for (const e of W.edges) {
     const m = e.p[e.p.length >> 1], [sw, as, mk, ft] = get(m[0], m[1]), c = e.c, D = W.inDist(m[0], m[1]), walks = c <= 5 && !D && !e.hw; if (D && c >= 9 || W.paved?.(e)) continue; HH = e.deck ? onDeck : W.base ? (x, z) => Math.min(groundH(x, z), W.base(x, z)) : groundH;   // under the raised terraces, not up on them
     if (c === 9 && inPoly(CORE, ...m)) continue; if (c >= 9 && inPoly(KTIMA, ...m)) { for (const q of outside(e.p)) ribbon(ft, q, e.w, .06, foot); continue; }
-    if (c >= 8) { ribbon(ft, e.p, e.w, .06, c === 8 ? track : foot); continue; }
-    const cc = c === 7 ? serv : asphalt; { const wd = e.w + (D && c <= 5 ? 1.7 : 0); ribbon(as, e.p, wd, ROAD_UP + (7 - c) * .003 + (e.i % 4) * .0012, cc, 0, wd); }
+    if (c >= 8) { for (const q of e.parts || [e.p]) ribbon(ft, q, e.w, .06, c === 8 ? track : foot); continue; }
+    const cc = e.track === 1 ? race : c === 7 ? serv : asphalt; { const wd = e.w + (D && c <= 5 ? 1.7 : 0); ribbon(as, e.p, wd, ROAD_UP + (7 - c) * .003 + (e.i % 4) * .0012, cc, 0, wd); }
     for (const n of [e.a, e.b]) { const x = W.nodes[n * 2] / 10, z = W.nodes[n * 2 + 1] / 10; disc(as, x, z, e.w / 2, ROAD_UP - .006, cc, NOF); if (walks) disc(sw, x, z, e.w / 2 + 1.5, .048, walk, NOF); }
     if (walks) ribbon(sw, e.p, e.w + 3, .05 + (e.i % 6) * .0014, walk, 0, e.w + 3);   // each at its own height, or two crossing pavements would flicker
     if (c <= 4 && e.len > 14) {
@@ -333,7 +333,7 @@ export function buildProps(scene) {
   W.near = []; const V = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o });
   const cyl = (a, b, h, s = 6) => new THREE.CylinderGeometry(a, b, h, s, 1, true), ico = r => new THREE.IcosahedronGeometry(r, 1);
   const lump = (r, s) => { const g = ico(r), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = .8 + .4 * rnd(Math.round(p.getX(i) * 50) + s, Math.round(p.getY(i) * 50) + Math.round(p.getZ(i) * 50) * 3); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; };
-  { const site = siteMap(), L = W.trees.map(q => [q[0] / 10, q[1] / 10, q[2], q[3]]).filter(q => q[3] || offRoad(q[0], q[1]) > .3 && !(site(q[0], q[1]) & 1)); const T = plantTrees(scene, W.renderer, [...L, ...gardens(L, site)], { Near, y: groundH, rnd, phone: W.phone }); W.near.push(...T); W.farTrees = T.far; }
+  { const site = siteMap(), L = W.trees.map(q => [q[0] / 10, q[1] / 10, q[2], q[3]]).filter(q => q[3] || offRoad(q[0], q[1]) > .3 && !(site(q[0], q[1]) & 1)); const T = plantTrees(scene, W.renderer, [...L, ...gardens(L, site)].filter(q => !W.raceway?.(q[0], q[1])), { Near, y: groundH, rnd, phone: W.phone }); W.near.push(...T); W.farTrees = T.far; }
   // street lamps
   // each one stands on the pavement behind the kerb: spots that fall on another carriageway or a junction move across the street or are left out
   const lamps = [], lampAt = new Map(), cell = (x, z) => Math.floor(x / 12) * 10007 + Math.floor(z / 12), crowded = (x, z) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of lampAt.get(cell(x + i * 12, z + j * 12)) || []) if (Math.hypot(q[0] - x, q[1] - z) < 12) return true; return false; };

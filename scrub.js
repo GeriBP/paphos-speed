@@ -1,6 +1,7 @@
 // Dry grass on open plots: tufts of real blades round the player, straw with some green, moving a little in the wind.
 // Kept in blocks of 12 m that are worked out once and then remembered; the blades shrink into the ground before the edge, so nothing pops up.
 import * as THREE from 'three';
+import { parkClear } from './park.js';
 import { PITS } from './pits.js';
 import { W, Near, patch, groundH, isLand, offRoad, rnd } from './world.js';
 const B = 12, CELL = .8, FAR = 44;
@@ -12,7 +13,7 @@ const paved = (x, z) => W.up(x, z) > .06 || W.up(x + .25, z) > .06 || W.up(x - .
 const SET = new Set(), spot = (x, z) => Math.floor(x) * 100003 + Math.floor(z);
 
 // paved by hand, so unknown to the maps: garages with their forecourts, the church yard in Konia, the letters at the harbour [x, z, radius]
-const CLEAR = [...PITS.map(p => [p.x, p.z, 13]), [3518, -2092, 25], [-304, 1108, 17], [3606, -2103.4, 2.6], [3611, -2103.9, 2.8]], clear = (x, z) => CLEAR.some(c => (x - c[0]) ** 2 + (z - c[1]) ** 2 < c[2] * c[2]);
+const CLEAR = [parkClear, ...PITS.map(p => [p.x, p.z, 13]), [3518, -2092, 25], [-304, 1108, 17], [3606, -2103.4, 2.6], [3611, -2103.9, 2.8]], clear = (x, z) => CLEAR.some(c => (x - c[0]) ** 2 + (z - c[1]) ** 2 < c[2] * c[2]);
 
 function tuft(seed) {
   const P = [], N = [], C = [], I = [], r = k => rnd(seed * 97 + k, 11 + k % 7);
