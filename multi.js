@@ -8,6 +8,7 @@ import { traffic, makeTraffic, lifeClock, adoptTraffic } from './life.js';
 import { mix, isHex, bright } from './mixer.js';
 import { pack, unpack } from './tune.js';
 import { dress, undress } from './dress.js';
+import { bare } from './mirror.js';
 import { readLap } from './circuit.js';
 import { act, rest, EMOTES } from './emote.js';
 import { Net, MAX, available, cleanCode, cleanName, num, enc, dec } from './net.js';
@@ -39,7 +40,7 @@ export function makeMulti(G) {
   function detailed(kind, tint) {                                         // a copy of the player's own model: same shapes, own paint, wheels and lights
     const src = G.model(kind); if (!src?.wheels || !src.group) return null; const worn = src.v?.dress?.L; if (worn) undress(src.v); /* the copy starts from the standard car: your own parts come off for a moment */ const D = src.driver?.group, home = D?.parent, away = home ? home.children.filter(o => o === D || o.userData.rider) : []; for (const o of away) home.remove(o); const g = src.group.clone(true), a = [], b = []; src.group.traverse(o => a.push(o)); g.traverse(o => b.push(o)); for (const o of away) home.add(o); if (worn) dress(src.v, worn);
     const to = o => b[a.indexOf(o)], own = new Map(); for (const k of ['paint', 'tail', 'bulb']) if (src.mats?.[k]) { const m = src.mats[k].clone(); m.onBeforeCompile = src.mats[k].onBeforeCompile; m.customProgramCacheKey = src.mats[k].customProgramCacheKey; own.set(src.mats[k], m); } b.forEach(o => { if (own.has(o.material)) o.material = own.get(o.material); });
-    const v = { g, own: [...own.values()], paint: own.get(src.mats?.paint), tail: own.get(src.mats?.tail), bulb: own.get(src.mats?.bulb), body: to(src.body), wheels: src.wheels.map(w => ({ ...w, steer: to(w.steer), spin: to(w.spin) })) }; if (src.glassG) { v.glass = to(src.glassG); v.glass.visible = true; } if (src.pop) v.pop = { up: 0, angle: src.pop.angle, pods: src.pop.pods.map(to), lamps: src.pop.lamps.map(to), shut: src.pop.shut.map(to) }; v.paint?.color.set(tint); v.body.rotation.set(0, 0, 0); g.visible = true;
+    const v = { g, own: [...own.values()], paint: own.get(src.mats?.paint), tail: own.get(src.mats?.tail), bulb: own.get(src.mats?.bulb), body: to(src.body), wheels: src.wheels.map(w => ({ ...w, steer: to(w.steer), spin: to(w.spin) })) }; if (src.glassG) { v.glass = to(src.glassG); v.glass.visible = true; } v.mirrors = (src.mirrors || []).map(o => { const m = to(o); if (m) m.material = bare(o); return m; }).filter(Boolean); if (src.pop) v.pop = { up: 0, angle: src.pop.angle, pods: src.pop.pods.map(to), lamps: src.pop.lamps.map(to), shut: src.pop.shut.map(to) }; v.paint?.color.set(tint); v.body.rotation.set(0, 0, 0); g.visible = true;
     if (src.cab && src.column && src.eye) { const column = to(src.column); v.eye = src.eye; v.sit = { ...src, cab: to(src.cab), column }; v.rim = column.children.find(o => o.isGroup); if (!W.phone) v.driver = makeDriver(v.sit); } return v;
   }
   // the parts that this player has fitted, from the short code that arrives with everything else
@@ -101,7 +102,7 @@ export function makeMulti(G) {
   };
   M.seat = ride => {                                                      // the car you ride in, as this screen shows it
     const p = net && R.get(ride[0]), v = p?.cars.get(ride[1]); if (!v?.set) return null; const o = p.st, on = drives(p) && o.i === ride[1] && awake(p), n = v.near;
-    return { s: Object.assign(v.s, { pitch: v.rx, roll: v.rz, bp: 0, br: 0, hit: 0 }), g: v.g, kind: v.kind, name: p.name, on, rpm: on ? o.rpm : 0, load: on ? o.load : 0, skid: on ? o.skid : 0, model: n?.eye ? { eye: [-n.eye[0], n.eye[1], n.eye[2]], body: n.body } : null, taken: [...R.values()].some(q => same(q.ride, ride) && (q.j < net.j || q.j === net.j && q.id < net.me)) };
+    return { s: Object.assign(v.s, { pitch: v.rx, roll: v.rz, bp: 0, br: 0, hit: 0 }), g: v.g, kind: v.kind, name: p.name, on, rpm: on ? o.rpm : 0, load: on ? o.load : 0, skid: on ? o.skid : 0, model: n?.eye ? { eye: [-n.eye[0], n.eye[1], n.eye[2]], body: n.body, group: n.g, mirrors: n.mirrors } : null, taken: [...R.values()].some(q => same(q.ride, ride) && (q.j < net.j || q.j === net.j && q.id < net.me)) };
   };
   function unseat(id) { const q = riders.get(id); if (!q) return; riders.delete(id); q.body.group.parent?.remove(q.body.group); q.body.group.traverse(o => o.skeleton?.dispose()); }
   function showRiders(dt) {

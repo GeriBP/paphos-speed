@@ -1,13 +1,14 @@
 // The car's mirrors: the street behind is drawn once into a small wide picture, and each mirror shows the part of it that the driver would see there.
 import * as THREE from 'three';
-let rt = null, cam, turn = 0; const V = new THREE.Vector3(), E = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3(), Q = new THREE.Quaternion(), U = { t: { value: null }, vp: { value: new THREE.Matrix4() } }, plain = new Map();
+let rt = null, cam, turn = 0; const V = new THREE.Vector3(), E = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3(), Q = new THREE.Quaternion(), U = { t: { value: null }, vp: { value: new THREE.Matrix4() } }, plain = new WeakMap();
+export const bare = o => plain.get(o)?.[0] || o.material;                   // the painted glass of a mirror, for a copy of the car
 const glass = () => new THREE.ShaderMaterial({ uniforms: { ...U, n: { value: [new THREE.Vector3(), new THREE.Vector3()] } }, side: THREE.DoubleSide, toneMapped: false,
   vertexShader: 'varying vec3 w;varying float sd;void main(){sd=position.x;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
   fragmentShader: `varying vec3 w;uniform sampler2D t;uniform mat4 vp;uniform vec3 n[2];varying float sd;
     void main(){ vec3 d=reflect(normalize(w-cameraPosition),sd<0.?n[0]:n[1]); vec4 q=vp*vec4(d,0.); vec2 p=q.xy/q.w*.5+.5; gl_FragColor=vec4(texture2D(t,clamp(p,.002,.998)).rgb*vec3(.80,.84,.86),3.); }` });
 // before the main picture; on: the driver's own view, on a machine that can afford it
 export function mirrors(r, scene, eye, model, on) {
-  for (const o of model.mirrors) { if (!plain.has(o)) plain.set(o, [o.material, null]); const p = plain.get(o); o.material = on ? p[1] ||= glass() : p[0]; }
+  if (!model.mirrors) return; for (const o of model.mirrors) { if (!plain.has(o)) plain.set(o, [o.material, null]); const p = plain.get(o); o.material = on ? p[1] ||= glass() : p[0]; }
   if (!on || !model.mirrors.length) return;
   if (!rt) { rt = new THREE.WebGLRenderTarget(768, 256, { type: THREE.HalfFloatType, samples: 4 }); cam = new THREE.PerspectiveCamera(24, 3, .5, 1500); U.t.value = rt.texture; }
   const g = model.group; g.updateWorldMatrix(true, true); g.getWorldQuaternion(Q); B.set(0, .02, 1).applyQuaternion(Q).normalize(); cam.position.set(0, 1.15, 1.6).applyMatrix4(g.matrixWorld);
