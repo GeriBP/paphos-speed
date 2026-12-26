@@ -346,7 +346,7 @@ function updSmoke(dt) {
 antilag.init(scene, v => snd.bang(v)); let farCars = [];
 // one beam per headlamp: how far each lamp sits from the middle of the car, and its height
 const LAMP = { sti: [.59, .63], cayman: [.59, .67], s2000: [.58, .57], mx5: [.52, .7], colt: [.53, .68], prado: [.59, .93], note: [.52, .76], evo: [.45, .61], gc8: [.53, .61] };
-const beams = [-1, 1].map(k => { const l = new THREE.SpotLight(0xffecd0, 0, 75, .33, 1, .85); l.k = k; scene.add(l, l.target); return l; });
+const beams = [-1, 1].map(k => { const l = new THREE.SpotLight(0xffecd0, 0, 130, .37, 1, .45); l.k = k; scene.add(l, l.target); return l; });
 
 // ---------- main loop
 let last = 0, fT = 0, fN = 0; const H = 1 / 120;
@@ -368,7 +368,8 @@ function render(dt) {
   underCars();
   camera(dt); const p = inside ? venue : P(), cx = cam.position.x, cz = cam.position.z; sky.position.copy(cam.position); const g = groundH(p.x, p.z), yaw = foot ? look.yaw : camMode === 0 && me ? camYaw + look.yaw : me?.s.th ?? 0; suns.update(p.x, g, p.z, -Math.sin(yaw), -Math.cos(yaw)); W.lampMap?.update(renderer, p.x, p.z);
   PLANTS.eye.value.copy(cam.position); PLANTS.time.value = now; PLANTS.lod.value = W.phone ? 32 : W.quality < 1 ? 45 : 72; updateNear(p.x, p.z); W.lod(p.x, p.z); signs.update(p.x, p.z); const F = far; scene.fog.near = F * .22; scene.fog.far = F * 1.25; for (const t of W.tiles.values()) t.mesh.visible = save.q === 'high' || Math.hypot(t.x - cx, t.z - cz) < F; if (W.phone) for (const m of W.farTrees) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - cx, b.center.z - cz) < F * .75 + b.radius; }
-  for (const l of beams) { if (!lights || !me) { l.intensity = 0; continue; } const s = me.s, n = Math.sin(s.th), c = Math.cos(s.th), [w, h] = LAMP[s.kind] || LAMP.sti, x = l.k * w, X = l.k * (w + 2.6); l.intensity = save.time === 'night' ? 26 : save.time === 'sunset' ? 11 : 40; l.position.set(s.x - n * 2.3 + c * x, s.y + h, s.z - c * 2.3 - n * x); l.target.position.set(s.x - n * 18 + c * X, s.y - .4 + s.pitch * 15, s.z - c * 18 - n * X); }
+  // set a little above the real lamps: asphalt throws light back at the driver, which plain shading leaves out
+  for (const l of beams) { if (!lights || !me) { l.intensity = 0; continue; } const s = me.s, n = Math.sin(s.th), c = Math.cos(s.th), [w, h] = LAMP[s.kind] || LAMP.sti, x = l.k * w, X = l.k * (w + 2.6); l.intensity = save.time === 'night' ? 13 : save.time === 'sunset' ? 5.5 : 20; l.position.set(s.x - n * 2.3 + c * x, s.y + h + 1.2, s.z - c * 2.3 - n * x); l.target.position.set(s.x - n * 24 + c * X, s.y - .4 + s.pitch * 21, s.z - c * 24 - n * X); }
   if (W.beam.visible) W.beam.rotation.y = now * .6; shopMark.position.set(shop.x + shop.nx, groundH(shop.x, shop.z) + 4.7 + Math.sin(now * 2) * .15, shop.z + shop.nz); shopMark.rotation.y = now * 1.5; W.tickBoats(now, p.x, p.z); { const A = me || seat; if (A?.model) mirrors(renderer, scene, cam, A.model, camMode === 1 && !(foot && !foot.ride) && W.quality >= 1 && !W.phone); } if (W.quality < 1 || noPost) renderer.render(scene, cam); else (post ||= new Post(renderer)).render(scene, cam, exposure, uni.night.value, save.time === 'sunset' ? 1 : 0, save.rush === false || calm || foot || mode !== 'play' || !me ? 0 : .3 * clamp(me.s.speed / 12 - .4, 0, 1));
   speedfx(renderer, camMode === 1, W.phone);
 }
