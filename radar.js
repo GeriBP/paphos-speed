@@ -5,8 +5,8 @@ import { merge, at } from './cars.js';
 
 // lanes: a spot under the camera, the direction of travel and the width of the road; run: metres from the painted line to the camera; stars: km/h for one, two and three
 export const TRAPS = [
-  { id: 'a6', name: 'A6 highway', where: 'On the A6 between Paphos and Konia, in both directions.', stars: [130, 170, 205], run: 30, gantry: true, warn: 170, lanes: [{ x: 3196.1, z: -1600.9, dx: .718, dz: .696, w: 9.6 }, { x: 3187.2, z: -1591.7, dx: -.718, dz: -.696, w: 9.6 }] },
-  { id: 'stadium', name: 'Stadium hill', where: 'On Europis Avenue, 200 m below the stadium roundabout, in both directions.', stars: [80, 110, 135], run: 17, warn: 46, lanes: [{ x: 1940.2, z: -1, dx: -.086, dz: .996, w: 7 }, { x: 1929.6, z: -36.3, dx: .14, dz: -.99, w: 7 }] },
+  { id: 'a6', name: 'A6 highway', where: 'On the A6 between Paphos and Konia, in both directions.', stars: [190, 245, 300], run: 30, gantry: true, warn: 170, lanes: [{ x: 3196.1, z: -1600.9, dx: .718, dz: .696, w: 9.6 }, { x: 3187.2, z: -1591.7, dx: -.718, dz: -.696, w: 9.6 }] },
+  { id: 'stadium', name: 'Stadium hill', where: 'On Europis Avenue, 200 m below the stadium roundabout, in both directions.', stars: [140, 185, 235], run: 17, warn: 46, lanes: [{ x: 1940.2, z: -1, dx: -.086, dz: .996, w: 7 }, { x: 1929.6, z: -36.3, dx: .14, dz: -.99, w: 7 }] },
 ];
 const MIN = 20, GREY = '#8f959a', DARK = '#2b2f36', YEL = '#ffc91f', box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 export const starsFor = (T, v) => T.stars.filter(s => v >= s).length;
