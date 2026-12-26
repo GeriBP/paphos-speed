@@ -11,6 +11,9 @@ W,H=int(sys.argv[1]),int(sys.argv[2]);S={
 '6-tuned-s2000-night':['s2000',-690,1080,-500,1020,'night',.7,5.4,1.15,0,[['wh',3],['wc',1],['sp',3],['kt',1],['vy',8],['fi',3],['sus',2],['ti',2],['ne',1]],0],
 '7-highway-trap-night':['sti',3150,-1645,3222,-1575,'night',0,0,0,0,[],2.2],
 '8-avenue-drive-day':['mx5',430,1500,700,1650,'day',0,0,0,0,[],3],
+'9-castle-night':['sti',-1072,1345,-1101,1366,'night',.75,6.6,1.25,.05,[],0],
+'10-castle-day':['s2000',-1072,1352,-1101,1366,'day',.7,6.4,1.2,.06,[],0],
+'11-konia-grass-day':['cayman',3500,-1800,3560,-1760,'day',-2.4,5.8,1.1,0,[],0],
 }
 def go(js,t=110):
     r=urllib.request.urlopen(urllib.request.Request('http://localhost:8200/eval',data=js.encode()),timeout=t).read().decode()
