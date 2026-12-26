@@ -402,10 +402,13 @@ function frame(t) {
 // ---------- start
 const tickUI = () => new Promise(r => setTimeout(r, 16));
 renderer.debug.checkShaderErrors = location.hostname === 'localhost';
-// every shader is built before the start, several at a time where the browser can, instead of one after the other in the first pictures
+// the shaders of what is in view at the start are built together, several at a time where the browser can; the page waits for them for two seconds at most
 async function warm() {
-  const post0 = !W.phone || W.quality >= 1; if (post0) { post ||= new Post(renderer); post.resize(); renderer.setRenderTarget(post.rt); }
-  const all = renderer.compileAsync(scene, cam); renderer.setRenderTarget(null); await Promise.race([all.catch(() => 0), new Promise(r => setTimeout(r, 20000))]);
+  if (!W.phone || W.quality >= 1) { post ||= new Post(renderer); post.resize(); renderer.setRenderTarget(post.rt); }
+  camera(.02); cam.updateMatrixWorld(); scene.updateMatrixWorld(); const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), seen = [];
+  scene.traverseVisible(o => { if (o.isSprite || (o.isMesh || o.isPoints || o.isLine) && (!o.frustumCulled || view.intersectsObject(o))) seen.push(o); });
+  renderer.compile({ traverse: f => seen.forEach(f), traverseVisible() {} }, cam, scene); renderer.setRenderTarget(null);
+  const end = performance.now() + 2000, left = new Set(renderer.info.programs); while (left.size && performance.now() < end) { for (const p of left) if (p.isReady()) left.delete(p); if (left.size) await new Promise(r => setTimeout(r, 15)); }
 }
 async function boot() {
   const bar = $('load').firstElementChild, st = (p, t) => { bar.style.width = p + '%'; $('start').textContent = t; return tickUI(); };
