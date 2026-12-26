@@ -6,6 +6,8 @@ import { person, HERO } from './folk.js';
 import { makeDriver } from './driver.js';
 import { traffic, makeTraffic, lifeClock, adoptTraffic } from './life.js';
 import { mix, isHex, bright } from './mixer.js';
+import { pack, unpack } from './tune.js';
+import { dress, undress } from './dress.js';
 import { Net, MAX, available, cleanCode, cleanName, num, enc, dec } from './net.js';
 
 const $ = i => document.getElementById(i), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
@@ -13,7 +15,7 @@ const angd = (a, b) => { let d = (b - a) % 6.28319; return d > 3.14159 ? d - 6.2
 const TINT = [{ n: 'Blue', paint: '#1c4590', ui: '#4b9bff' }, { n: 'Red', paint: '#9e1219', ui: '#ff5a52' }, { n: 'Yellow', paint: '#d39a0c', ui: '#ffd23e' }, { n: 'Green', paint: '#0f5f38', ui: '#3ddc84' }, { n: 'Orange', paint: '#e06c00', ui: '#ff8f2e' }, { n: 'Purple', paint: '#43207a', ui: '#b98aff' }, { n: 'White', paint: '#d9dde0', ui: '#ffffff' }, { n: 'Black', paint: '#0b0c0f', ui: '#7d8794' }];
 // a player's colour is the paint of their own car, as a hex code; ui is the same colour for the name tags and lists
 const looks = new Map(), look = c => isHex(c) ? looks.get(c) || looks.set(c, { paint: c, ui: TINT.find(t => t.paint === c)?.ui || bright(c) }).get(c) : TINT[0];
-const RATE = 1 / 15, STALE = 3.5, FOOT = 1, BRAKE = 2, LIGHTS = 4, HORN = 8, RIDE = 16, NOCAR = 65535;
+const RATE = 1 / 15, STALE = 3.5, FOOT = 1, BRAKE = 2, LIGHTS = 4, HORN = 8, RIDE = 16, NOS = 32, NOCAR = 65535;
 const el = (t, x, c) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; if (c) e.className = c; return e; };
 
 // where something is now, from the last thing heard about it: it keeps its speed and its turn for a moment
@@ -33,18 +35,20 @@ export function makeMulti(G) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, depthWrite: false, depthTest: false, fog: false, toneMapped: false, transparent: true })); s.scale.set(.042 * w / 64, .042, 1); s.center.set(.5, 0); s.renderOrder = 50; return s;
   }
   function detailed(kind, tint) {                                         // a copy of the player's own model: same shapes, own paint, wheels and lights
-    const src = G.model(kind); if (!src?.wheels || !src.group) return null; const D = src.driver?.group, home = D?.parent, away = home ? home.children.filter(o => o === D || o.userData.rider) : []; for (const o of away) home.remove(o); const g = src.group.clone(true), a = [], b = []; src.group.traverse(o => a.push(o)); g.traverse(o => b.push(o)); for (const o of away) home.add(o);
+    const src = G.model(kind); if (!src?.wheels || !src.group) return null; const worn = src.v?.dress?.L; if (worn) undress(src.v); /* the copy starts from the standard car: your own parts come off for a moment */ const D = src.driver?.group, home = D?.parent, away = home ? home.children.filter(o => o === D || o.userData.rider) : []; for (const o of away) home.remove(o); const g = src.group.clone(true), a = [], b = []; src.group.traverse(o => a.push(o)); g.traverse(o => b.push(o)); for (const o of away) home.add(o); if (worn) dress(src.v, worn);
     const to = o => b[a.indexOf(o)], own = new Map(); for (const k of ['paint', 'tail', 'bulb']) if (src.mats?.[k]) { const m = src.mats[k].clone(); m.onBeforeCompile = src.mats[k].onBeforeCompile; m.customProgramCacheKey = src.mats[k].customProgramCacheKey; own.set(src.mats[k], m); } b.forEach(o => { if (own.has(o.material)) o.material = own.get(o.material); });
     const v = { g, own: [...own.values()], paint: own.get(src.mats?.paint), tail: own.get(src.mats?.tail), bulb: own.get(src.mats?.bulb), body: to(src.body), wheels: src.wheels.map(w => ({ ...w, steer: to(w.steer), spin: to(w.spin) })) }; if (src.glassG) { v.glass = to(src.glassG); v.glass.visible = true; } if (src.pop) v.pop = { up: 0, angle: src.pop.angle, pods: src.pop.pods.map(to), lamps: src.pop.lamps.map(to), shut: src.pop.shut.map(to) }; v.paint?.color.set(tint); v.body.rotation.set(0, 0, 0); g.visible = true;
     if (src.cab && src.column && src.eye) { const column = to(src.column); v.eye = src.eye; v.sit = { ...src, cab: to(src.cab), column }; v.rim = column.children.find(o => o.isGroup); if (!W.phone) v.driver = makeDriver(v.sit); } return v;
   }
+  // the parts that this player has fitted, from the short code that arrives with everything else
+  function wear(p, v) { if (!v.near || !G.owns(v.kind) || v.code === p.code) return; v.code = p.code; v.near.kind = v.kind; dress(v.near, p.look); }
   function plain(kind, color) { const m = new THREE.Mesh(W.kindGeo[kind] || W.kindGeo.sedan, W.makeCarMat(W.kindGeo[kind] ? kind : 'sedan')); m.material.color.set(color); m.castShadow = true; return { g: m, own: [m.material], u: m.material.userData.u }; }
   function vehicle(p, i, kind, color) {
     if (!G.owns(kind) && !Object.hasOwn(W.kindGeo, kind)) kind = 'sedan';   // a name this game does not know
     let v = p.cars.get(i); if (v && v.kind === kind) { if (v.slot !== p.slot) { v.slot = p.slot; v.near?.paint?.color.set(look(p.slot).paint); } return v; } if (v) dropCar(p, i); G.prepare(kind); const full = detailed(kind, look(p.slot).paint); v = { kind, slot: p.slot, near: full, far: full ? null : plain(kind, color), s: { kind, x: 0, z: 0, y: 0, th: 0, wx: 0, wz: 0, speed: 0 }, net: true, spin: 0, px: 0, rx: 0, rz: 0 }; v.g = (v.near || v.far).g;
-    for (const q of [v.near, v.far]) if (q) { q.g.rotation.order = 'YXZ'; q.g.visible = false; G.scene.add(q.g); } p.cars.set(i, v); return v;
+    for (const q of [v.near, v.far]) if (q) { q.g.rotation.order = 'YXZ'; q.g.visible = false; G.scene.add(q.g); } p.cars.set(i, v); wear(p, v); return v;
   }
-  const free = q => { if (!q) return; G.scene.remove(q.g); q.own.forEach(m => m.dispose()); };
+  const free = q => { if (!q) return; if (q.dress) undress(q); G.scene.remove(q.g); q.own.forEach(m => m.dispose()); };
   function dropCar(p, i) { const v = p.cars.get(i); free(v.near); free(v.far); p.cars.delete(i); }
   function pose(v, x, z, th, st, brake, light, dt) {                     // stand the car on the ground and move what moves
     const s = v.s, fx = -Math.sin(th), fz = -Math.cos(th), e = 1.3, up = W.up(x, z) + .02, y0 = levelOf(x, z, th, v.y ?? 0), a = floorH(x + fx * e, z + fz * e, y0), b = floorH(x - fx * e, z - fz * e, y0), l = floorH(x + fz * .75, z - fx * .75, y0), r = floorH(x - fz * .75, z + fx * .75, y0), k = v.set ? Math.min(1, dt * 14) : 1; v.set = 1;
@@ -54,12 +58,12 @@ export function makeMulti(G) {
     if (low) { if (q.u) { q.u.spin.value = v.spin % 6.28319; q.u.steer.value = st; q.u.lamp.value.set(light ? 1 : 0, brake ? 1 : 0, 0, 0); } }
     else { for (const w of q.wheels) { w.spin.rotation.x = -v.spin * w.dir; if (w.front) w.steer.rotation.y = st; } if (q.tail) q.tail.emissiveIntensity = brake ? 2.6 : light ? .8 : .12; if (q.bulb) q.bulb.emissiveIntensity = light ? 3 : .05; if (q.pop) { const u = q.pop; u.up += ((light ? 1 : 0) - u.up) * Math.min(1, dt * 9); for (const o of u.pods) o.rotation.x = u.up * u.angle; for (const o of u.lamps) o.visible = u.up > .02; for (const o of u.shut) o.visible = u.up <= .02; } }
   }
-  function newPeer(id) { return { id, name: '', slot: -1, cars: new Map(), st: null, tag: null, body: null, foot: false, ph: 0, seenT: performance.now() / 1000, last: null, gap: 0 }; }
+  function newPeer(id) { return { id, name: '', slot: -1, cars: new Map(), code: undefined, look: null, st: null, tag: null, body: null, foot: false, ph: 0, seenT: performance.now() / 1000, last: null, gap: 0 }; }
   function dropPeer(p) { unseat(p.id); for (const i of [...p.cars.keys()]) dropCar(p, i); if (p.tag) { G.scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); } if (p.body) G.scene.remove(p.body); R.delete(p.id); }
 
   // ---------- what the others say
   function readPeer(p, q) {
-    const d = q.presence; if (d === p.last) return; p.last = d; const name = cleanName(d.n), sl = isHex(d.c) ? d.c : TINT[0].paint; p.j = num(d.j, 0, 1e15); p.h = num(d.h, 0, 1e15);
+    const d = q.presence; if (d === p.last) return; p.last = d; const name = cleanName(d.n), sl = isHex(d.c) ? d.c : TINT[0].paint; p.j = num(d.j, 0, 1e15); p.h = num(d.h, 0, 1e15); if (d.m !== p.code) { p.look = unpack(d.m); p.code = d.m; for (const v of p.cars.values()) wear(p, v); }
     if (name !== p.name || sl !== p.slot) { p.name = name; p.slot = sl; if (p.tag) { G.scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); } p.tag = tag(name, look(sl).ui); p.tag.visible = false; G.scene.add(p.tag); }
     if (Array.isArray(d.r)) p.race = { id: num(d.r[0], 0, 1e15), gate: num(d.r[1], 0, 999), left: num(d.r[2], 0, 1e6), t: d.r[3] === null ? null : num(d.r[3], 0, 1e5), out: !!d.r[4] }; else p.race = null;
     p.ask = Array.isArray(d.q) ? [num(d.q[0], 0, 1e15), num(d.q[1], 0, 1e9), num(d.q[2], 0, 999) | 0] : null; p.reply = Array.isArray(d.a) ? [num(d.a[0], 0, 1e15), num(d.a[1], 0, 2) | 0] : null; const v = d.v, ride = Array.isArray(v) && typeof v[0] === 'string' ? [v[0].slice(0, 64), num(v[1], 0, NOCAR - 1) | 0] : null, was = p.ride?.[0] === net.me; if (ride?.[0] === net.me !== was && p.seen) G.toast(was ? `${p.name} got out` : `${p.name} got in with you`); p.ride = ride; p.seen = 1; p.b = d.b; p.gone = Array.isArray(d.g) ? d.g.slice(0, 12).filter(Number.isInteger) : [];
@@ -112,7 +116,7 @@ export function makeMulti(G) {
   const rt = new THREE.Vector3();
   function hear() {
     const c = G.cam.position, ride = G.foot()?.ride, L = [], m = G.me()?.s, mx = m?.wx || 0, mz = m?.wz || 0; rt.setFromMatrixColumn(G.cam.matrixWorld, 0);
-    if (!G.inside() && isFinite(c.x + c.y + rt.x)) for (const p of R.values()) { const o = p.st; if (!drives(p) || net.clk() - o.t > .9 || same(ride, [p.id, o.i])) continue; const s = p.cars.get(o.i)?.s; if (!s) continue; const dx = s.x - c.x, dy = (s.y || 0) - c.y, dz = s.z - c.z, d = Math.hypot(dx, dy, dz) || .1; L.push({ id: p.id, s, kind: s.kind, rpm: o.rpm, load: o.load, skid: o.skid, horn: o.f & HORN, d, pan: (dx * rt.x + dz * rt.z) / Math.max(d, 4), away: ((s.wx - mx) * dx + (s.wz - mz) * dz) / d }); }
+    if (!G.inside() && isFinite(c.x + c.y + rt.x)) for (const p of R.values()) { const o = p.st; if (!drives(p) || net.clk() - o.t > .9 || same(ride, [p.id, o.i])) continue; const s = p.cars.get(o.i)?.s; if (!s) continue; const dx = s.x - c.x, dy = (s.y || 0) - c.y, dz = s.z - c.z, d = Math.hypot(dx, dy, dz) || .1; L.push({ id: p.id, s, kind: s.kind, rpm: o.rpm, load: o.load, skid: o.skid, al: p.look?.al, exh: p.look?.exh, nos: o.f & NOS ? 1 : 0, horn: o.f & HORN, d, pan: (dx * rt.x + dz * rt.z) / Math.max(d, 4), away: ((s.wx - mx) * dx + (s.wz - mz) * dz) / d }); }
     G.sounds(L, W.phone ? 3 : 5);
   }
   const awake = p => performance.now() / 1000 - p.seenT < STALE; M.awake = id => { const p = R.get(id); return !!p && awake(p); };
@@ -193,8 +197,8 @@ export function makeMulti(G) {
   // ---------- sending and the frame
   function send() {
     const me = G.me(), f = G.foot(), C = G.cars(), hex = c => c.model ? '1c4590' : c.g.material.color.getHexString(), at = c => C.indexOf(c), t = r3(net.clk()); let s; const sit = f?.ride && G.pos();
-    if (sit) s = [t, NOCAR, '', '', r2(sit.x), r2(sit.z), r3(angd(0, sit.th)), 0, 0, 0, 0, FOOT | RIDE]; else if (f) { const v = G.inside() ? 0 : f.v, d = f.dir ?? f.th, p = G.pos(); s = [t, NOCAR, '', '', r2(p.x), r2(p.z), r3(angd(0, f.th)), r2(-Math.sin(d) * v), r2(-Math.cos(d) * v), 0, 0, FOOT]; } else { const q = me.s; s = [t, at(me), me.kind, hex(me), r2(q.x), r2(q.z), r3(angd(0, q.th)), r2(q.wx), r2(q.wz), r2(q.r), r3(q.steer), (G.inp.brake > .1 && q.vx > .5 || G.inp.hand ? BRAKE : 0) | (G.lights() ? LIGHTS : 0) | (G.horn() ? HORN : 0), Math.round((q.rpm || 0) / 20), Math.round(clamp(q.load || 0, 0, 1) * 10), Math.round(clamp(q.skid || 0, 0, 1) * 10)]; }
-    const o = C.filter(c => c !== me).slice(-4).map(c => [at(c), c.kind, hex(c), r2(c.s.x), r2(c.s.z), r3(angd(0, c.s.th))]), m = { s, o, p: net.raw(), c: slot, v: f?.ride || null, g: C.map(c => c.pid).filter(Number.isInteger).slice(-12), q: ask, a: reply, r: mine ? [mine.id, mine.gate, mine.left, mine.t, mine.out ? 1 : 0] : null, b: G.ball() }, T = performance.now(); hits = hits.filter(h => T - h[5] < 1200).slice(-8); m.k = hits.length ? hits.map(h => h.slice(0, 5)) : null;
+    if (sit) s = [t, NOCAR, '', '', r2(sit.x), r2(sit.z), r3(angd(0, sit.th)), 0, 0, 0, 0, FOOT | RIDE]; else if (f) { const v = G.inside() ? 0 : f.v, d = f.dir ?? f.th, p = G.pos(); s = [t, NOCAR, '', '', r2(p.x), r2(p.z), r3(angd(0, f.th)), r2(-Math.sin(d) * v), r2(-Math.cos(d) * v), 0, 0, FOOT]; } else { const q = me.s; s = [t, at(me), me.kind, hex(me), r2(q.x), r2(q.z), r3(angd(0, q.th)), r2(q.wx), r2(q.wz), r2(q.r), r3(q.steer), (G.inp.brake > .1 && q.vx > .5 || G.inp.hand ? BRAKE : 0) | (G.lights() ? LIGHTS : 0) | (G.horn() ? HORN : 0) | (q.nosOn > .3 ? NOS : 0), Math.round((q.rpm || 0) / 20), Math.round(clamp(q.load || 0, 0, 1) * 10), Math.round(clamp(q.skid || 0, 0, 1) * 10)]; }
+    const o = C.filter(c => c !== me).slice(-4).map(c => [at(c), c.kind, hex(c), r2(c.s.x), r2(c.s.z), r3(angd(0, c.s.th))]), m = { s, o, p: net.raw(), c: slot, v: f?.ride || null, g: C.map(c => c.pid).filter(Number.isInteger).slice(-12), q: ask, a: reply, r: mine ? [mine.id, mine.gate, mine.left, mine.t, mine.out ? 1 : 0] : null, b: G.ball() }, T = performance.now(); hits = hits.filter(h => T - h[5] < 1200).slice(-8); m.k = hits.length ? hits.map(h => h.slice(0, 5)) : null; { const c = C.find(c => c.own); m.m = c ? pack(G.tune(c)) : null; }
     if (host) { m.H = t; m.e = net.echoes(R.keys()); if (seq % 2 === 0) m.T = [t, packTraffic(), r3(lifeClock())]; m.R = race ? { k: race.k, c: race.c, by: race.by, end: race.end, t0: race.t0, g: race.g, n: race.n, z: race.z } : null; } seq++; net.set(m);
   }
   M.update = dt => {

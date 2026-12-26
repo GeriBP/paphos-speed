@@ -31,22 +31,22 @@ export function wire(ctx, vol) {                                           // al
   const noise = to => { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; s.connect(to); s.start(); return s; };
   o.cab = F('lowpass', 9000, .5, out); o.boom = F('lowshelf', 130, 1, o.cab); o.boom.gain.value = 0; o.eng = o.boom; clips = { start: buf(ac, starter()), pop: buf(ac, pop()) }; o.v = null; o.on = false; o.t0 = -9; o.load = 0; o.peak = 0;
   o.turboG = G(0); o.turbo = osc('sine', o.turboG); o.spoolG = G(0); o.spool = F('bandpass', 2500, 7, o.spoolG); noise(o.spool); o.skidG = G(0); noise(F('bandpass', 1100, 3.5, o.skidG)); o.windG = G(0); o.wf = F('lowpass', 500, .4, o.windG); noise(o.wf);
-  o.hornG = G(0); osc('square', o.hornG).frequency.value = 415; osc('square', o.hornG).frequency.value = 523; o.hitG = G(0); noise(F('lowpass', 260, 1, o.hitG)); o.bovG = G(0); o.bf = F('bandpass', 3000, .8, o.bovG); noise(o.bf);
+  o.nosG = G(0); noise(F('bandpass', 6200, .7, o.nosG)); noise(F('bandpass', 900, 2, o.nosG)); o.hornG = G(0); osc('square', o.hornG).frequency.value = 415; osc('square', o.hornG).frequency.value = 523; o.hitG = G(0); noise(F('lowpass', 260, 1, o.hitG)); o.bovG = G(0); o.bf = F('bandpass', 3000, .8, o.bovG); noise(o.bf);
 }
 export function setVol(v) { if (out) out.gain.value = v; }
 export function pauseAudio(p) { if (ac) p ? ac.suspend() : ac.resume(); }
 const shot = (b, v, at = ac.currentTime, rate = 1, to = o.eng) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = v; s.connect(g).connect(to); s.start(at); };
 const loud = (set, rpm, load) => (set === 'sti' || set === 'evo' || set === 'gc8' ? 1 : set === 'six' ? .85 : set === 'vtec' ? .72 + .3 * clamp((rpm - 5800) / 500, 0, 1) * load : .6) * (.62 + .22 * Math.min(1, rpm / 6500) + .5 * load);
-export function engine(rpm, load, boost, skid, speed, on, { kind = 'sti', red = 7600, inside = false, running = false, tow = 0, lim = false, t = ac?.currentTime } = {}) {
+export function engine(rpm, load, boost, skid, speed, on, { kind = 'sti', red = 7600, inside = false, running = false, tow = 0, lim = false, exh = 0, nos = 0, t = ac?.currentTime } = {}) {
   if (!ac) return; const set = setOf(kind), sti = set === 'sti';
   if (on && (!o.on || o.v?.set !== set)) { if (o.v && o.v.set !== set) { const w = o.v; w.g.gain.setTargetAtTime(0, t, .03); setTimeout(() => w.stop(), 400); o.v = null; } o.v ||= voice(ac, set, o.eng); o.t0 = running ? -9 : t; if (!running) shot(clips.start, sti ? .5 : .4, t, sti ? 1 : 1.12); } o.on = on;
   if (o.v) {
     const age = t - o.t0, crank = on && age < CRANK, wob = rpm < 1300 ? Math.sin(t * 5.1) * 9 + Math.sin(t * 13.7) * 7 : 0, r = Math.max(rpm, on ? Math.min(rpm + flare(age), 2300) : 0) + wob; let l = Math.max(load, age < CRANK + .3 && !crank ? .6 : 0);
     o.load += (l - o.load) * (lim ? .9 : .35);   // on the limiter the load jumps between full and nothing
-    o.v.play(t, on ? r : 420, clamp(o.load, 0, 1), !on || crank ? 0 : loud(set, rpm, o.load) * (lim && load < .1 ? .3 : 1), lim ? .008 : on ? .03 : .16);
-    if (sti) { o.peak = Math.max(o.peak - .02, load > .6 && rpm > 3900 ? 1 : 0); if (o.peak > .5 && load < .15 && !lim) { o.peak = 0; const n = 2 + Math.floor(Math.random() * 4); let at = t + .07; for (let i = 0; i < n; i++) { shot(clips.pop, .16 + Math.random() * .22, at, .8 + Math.random() * .5); at += .05 + Math.random() * .13; } } }   // crackle when you lift off
+    o.v.play(t, on ? r : 420, clamp(o.load, 0, 1), !on || crank ? 0 : loud(set, rpm, o.load) * (1 + .22 * exh) * (lim && load < .1 ? .3 : 1), lim ? .008 : on ? .03 : .16);
+    if (sti || exh === 2) { o.peak = Math.max(o.peak - .02, load > .6 && rpm > 3900 ? 1 : 0); if (o.peak > .5 && load < .15 && !lim) { o.peak = 0; const n = 2 + Math.floor(Math.random() * 4); let at = t + .07; for (let i = 0; i < n; i++) { shot(clips.pop, .16 + Math.random() * .22, at, .8 + Math.random() * .5); at += .05 + Math.random() * .13; } } }   // crackle when you lift off
   }
-  o.cab.frequency.setTargetAtTime(inside ? 1500 : 9000, t, .08); o.boom.gain.setTargetAtTime(inside ? 4 : 0, t, .08);
+  o.cab.frequency.setTargetAtTime(inside ? 1500 : 9000, t, .08); o.boom.gain.setTargetAtTime((inside ? 4 : 0) + exh * 3, t, .08); o.nosG.gain.setTargetAtTime((nos || 0) * .16, t, .04);
   o.turbo.frequency.setTargetAtTime(1900 + boost * 5600 + rpm * .12, t, .12); o.turboG.gain.setTargetAtTime(on ? boost * boost * .006 : 0, t, .1); o.spool.frequency.setTargetAtTime(1500 + boost * 3800, t, .12); o.spoolG.gain.setTargetAtTime(on ? boost * (.03 + load * .09) : 0, t, .1);
   o.skidG.gain.setTargetAtTime(skid * .3, t, .05); o.windG.gain.setTargetAtTime(Math.min(.28, speed * speed * .00012) * (1 - .65 * tow), t, .1); o.wf.frequency.setTargetAtTime(250 + speed * 16, t, .1);
 }
@@ -63,7 +63,7 @@ export function others(list, max = 5) {
   if (!ac || !o.nb) return; const t = ac.currentTime, L = list.filter(q => q.d < REACH).sort((a, b) => a.d - b.d).slice(0, max), keep = new Set();
   for (const q of L) {
     const set = setOf(q.kind); if (!SETS[set]?.done) { if (!SETS[set]) build(set); continue; } let c = far.get(q.id); if (c && c.set !== set) { c.end(); c = null; } if (!c) far.set(q.id, c = farCar(set)); keep.add(q.id);
-    const g = clamp((REACH - q.d) / 50, 0, 1) / (1 + (q.d / 14) ** 1.4), dop = 343 / (343 + clamp(q.away || 0, -90, 90)); c.load += (clamp(q.load, 0, 1) - c.load) * .2; c.v.play(t, q.rpm * dop, c.load, loud(set, q.rpm, c.load) * g, .06);
+    const g = clamp((REACH - q.d) / 50, 0, 1) / (1 + (q.d / 14) ** 1.4), dop = 343 / (343 + clamp(q.away || 0, -90, 90)); c.load += (clamp(q.load, 0, 1) - c.load) * .2; c.v.play(t, q.rpm * dop, c.load, loud(set, q.rpm, c.load) * (1 + .22 * (q.exh || 0)) * g, .06);
     c.air.frequency.setTargetAtTime(700 + 7300 / (1 + (q.d / 40) ** 2), t, .1); c.pan.pan?.setTargetAtTime(clamp(q.pan, -1, 1) * .8, t, .08); c.skid.gain.setTargetAtTime(clamp(q.skid, 0, 1) * .3 * g, t, .06); c.horn.gain.setTargetAtTime(q.horn ? .07 * g * 1.6 : 0, t, .02);
   }
   for (const [id, c] of far) if (!keep.has(id)) { c.end(); far.delete(id); }
@@ -80,3 +80,5 @@ export function beep(f = 660, d = .15) { if (!ac) return; const s = ac.createOsc
 export function bonk(v) { if (!ac) return; const t = ac.currentTime, s = ac.createOscillator(), g = ac.createGain(); s.type = 'triangle'; s.frequency.setValueAtTime(250 + v * 130, t); s.frequency.exponentialRampToValueAtTime(95, t + .16); s.connect(g).connect(out); s.start(); blip(g, .05 + v * .5, .24); s.stop(t + .3); }
 // a speed camera: the click of the shutter and the whine of the flash charging again
 export function shutter() { if (!ac || !o.nb) return; const t = ac.currentTime; for (const [d, f, v] of [[0, 3800, .5], [.07, 2600, .36], [.14, 4200, .3]]) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = o.nb; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 1.2; s.connect(b).connect(g).connect(out); g.gain.setValueAtTime(v, t + d); g.gain.exponentialRampToValueAtTime(.0001, t + d + .045); s.start(t + d, d); s.stop(t + d + .06); } const w = ac.createOscillator(), g = ac.createGain(); w.frequency.setValueAtTime(2400, t + .2); w.frequency.exponentialRampToValueAtTime(7200, t + .9); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.012, t + .3); g.gain.linearRampToValueAtTime(0, t + .95); w.connect(g).connect(out); w.start(t); w.stop(t + 1); }
+// a part going on in the workshop: the rattle of an air wrench, then the clunk
+export function fitted(id) { if (!ac || !o.nb) return; const t = ac.currentTime, puff = (at, f, v, d) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = o.nb; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 2; s.connect(b).connect(g).connect(out); g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.0001, at + d); s.start(at, Math.random()); s.stop(at + d + .02); }; if (!/^(vy|fi|ti|ne)$/.test(id)) for (const [a, n] of [[0, 9], [.38, 7]]) for (let i = 0; i < n; i++) puff(t + a + i * .032, 2300 + i * 90, .5, .03); else puff(t, 5200, .2, .5); puff(t + .72, 240, 1.1, .16); }
