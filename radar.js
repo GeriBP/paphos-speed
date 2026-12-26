@@ -1,12 +1,12 @@
 // Speed traps: a painted line, a camera a little further on that flashes you, a lit board and a card with your speed, stars and your best.
 import * as THREE from 'three';
-import { groundH, hashWall } from './world.js';
+import { W as MAP, groundH, hashWall, offRoad, hitWalls } from './world.js';
 import { merge, at } from './cars.js';
 
 // lanes: a spot under the camera, the direction of travel and the width of the road; run: metres from the painted line to the camera; stars: km/h for one, two and three
 export const TRAPS = [
   { id: 'a6', name: 'A6 highway', where: 'On the A6 between Paphos and Konia, in both directions.', stars: [130, 170, 205], run: 30, gantry: true, warn: 170, lanes: [{ x: 3196.1, z: -1600.9, dx: .718, dz: .696, w: 9.6 }, { x: 3187.2, z: -1591.7, dx: -.718, dz: -.696, w: 9.6 }] },
-  { id: 'stadium', name: 'Stadium hill', where: 'On Europis Avenue, 200 m below the stadium roundabout, in both directions.', stars: [80, 110, 135], run: 17, warn: 62, lanes: [{ x: 1940.2, z: -1, dx: -.086, dz: .996, w: 7 }, { x: 1929.6, z: -36.3, dx: .14, dz: -.99, w: 7 }] },
+  { id: 'stadium', name: 'Stadium hill', where: 'On Europis Avenue, 200 m below the stadium roundabout, in both directions.', stars: [80, 110, 135], run: 17, warn: 46, lanes: [{ x: 1940.2, z: -1, dx: -.086, dz: .996, w: 7 }, { x: 1929.6, z: -36.3, dx: .14, dz: -.99, w: 7 }] },
 ];
 const MIN = 20, GREY = '#8f959a', DARK = '#2b2f36', YEL = '#ffc91f', box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 export const starsFor = (T, v) => T.stars.filter(s => v >= s).length;
@@ -18,6 +18,16 @@ function board() {
   const { g, t } = canvas(512, 192), m = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.5), new THREE.MeshBasicMaterial({ map: t }));
   m.userData.show = (big, small, col = '#ffb52e') => { g.fillStyle = '#0b0d10'; g.fillRect(0, 0, 512, 192); g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 124px "Saira Condensed", Arial Narrow, Arial'; g.fillText(big, 256, 74, 480); g.font = '700 40px "Saira Condensed", Arial Narrow, Arial'; g.fillText(small, 256, 162, 480); t.needsUpdate = true; };
   return m;
+}
+// where the warning sign stands: back along the road itself, bends included, then out on the left-hand verge until its whole width is clear of every road
+function verge(L, d) {
+  let x = L.lx, z = L.lz, ux = L.dx, uz = L.dz, w = L.w; const step = () => {
+    let b = null; for (const e of MAP.edges) if (e.c < 2 && e.ow) for (let i = 1; i < e.p.length; i++) { const [ax, az] = e.p[i - 1], dx = e.p[i][0] - ax, dz = e.p[i][1] - az, l = Math.hypot(dx, dz) || 1, k = e.ow === 2 ? -1 : 1; if ((dx * ux + dz * uz) * k / l < .8) continue; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l / l)), X = ax + dx * t, Z = az + dz * t, q = Math.hypot(x - X, z - Z); if (!b || q < b.q) b = { q, X, Z, ux: dx / l * k, uz: dz / l * k, w: e.w }; }
+    if (b && b.q < 4) { x = b.X; z = b.Z; ux = b.ux; uz = b.uz; w = b.w; }
+  };
+  step(); for (let s = 0; s < d; s += 4) { x -= ux * 4; z -= uz * 4; step(); }
+  let o = w / 2 + 1.5, X, Z; do { X = x + uz * o; Z = z - ux * o; o += .25; } while (o < w / 2 + 6 && (offRoad(X, Z) < .8 || hitWalls(X, Z, .3)));
+  return { x: X, z: Z, th: Math.atan2(-ux, -uz) };
 }
 function warning() {
   const { g, t } = canvas(256, 256); g.fillStyle = '#1c4f9a'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#fff'; g.lineWidth = 9; g.strokeRect(12, 12, 232, 232); g.fillStyle = '#fff'; g.fillRect(56, 62, 112, 74); g.beginPath(); g.moveTo(168, 88); g.lineTo(206, 66); g.lineTo(206, 132); g.lineTo(168, 110); g.fill(); g.fillStyle = '#1c4f9a'; g.beginPath(); g.arc(112, 99, 20, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 44px "Saira Condensed", Arial Narrow, Arial'; g.fillText('SPEED TRAP', 128, 204, 216);
@@ -34,7 +44,7 @@ function lines(L) {
 function glowTex() { const { g, t } = canvas(128, 128), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, '#fff'); q.addColorStop(.18, 'rgba(255,255,255,.85)'); q.addColorStop(.45, 'rgba(225,238,255,.22)'); q.addColorStop(1, 'rgba(200,225,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return t; }
 
 export function makeRadar({ scene, me, save, store, calm, snd }) {
-  const best = save.traps ||= {}, sites = [], metal = new THREE.MeshLambertMaterial({ vertexColors: true }), sign = warning(), glow = glowTex(), M4 = THREE.Matrix4;
+  const best = save.traps ||= {}, sites = [], posts = [], metal = new THREE.MeshLambertMaterial({ vertexColors: true }), sign = warning(), glow = glowTex(), M4 = THREE.Matrix4;
   const el = (t, k, x) => { const e = document.createElement(t); if (k) e.className = k; if (x) e.textContent = x; return e; };
   const card = el('div'), top = el('small', '', ''), num = el('b'), unit = el('i', '', 'km/h'), row = el('p'), stars = [0, 1, 2].map(() => el('span', '', '★')), note = el('em'), white = el('div'); card.id = 'trap'; card.hidden = true; card.setAttribute('role', 'status'); { const d = el('div'); d.append(num, unit); row.append(...stars); card.append(top, d, row, note); } white.id = 'trapFlash'; white.hidden = true; document.getElementById('toast').before(card); document.getElementById('hud').before(white);
 
@@ -44,14 +54,14 @@ export function makeRadar({ scene, me, save, store, calm, snd }) {
     for (const L of T.lanes) {
       L.lx = L.x - L.dx * T.run; L.lz = L.z - L.dz * T.run; L.th = Math.atan2(-L.dx, -L.dz); const y = T.gantry ? Math.max(...T.lanes.map(q => groundH(q.x, q.z))) : groundH(L.x, L.z), F = new M4().makeRotationY(L.th).setPosition(L.x, y, L.z), add = (g, c, m) => parts.push([g, c, F.clone().multiply(m)]), W = (x, z) => [L.x + Math.cos(L.th) * x + Math.sin(L.th) * z, L.z - Math.sin(L.th) * x + Math.cos(L.th) * z];
       const H = T.gantry ? 6.6 : 5.1, foot = -(L.w / 2 + (T.gantry ? 1.75 : 1.15)), end = T.gantry ? 6.45 : 1.6, r = T.gantry ? .17 : .12;                       // each half of the highway's gantry reaches the middle, where the halves meet
-      add(new THREE.CylinderGeometry(r, r * 1.15, H + 3, 10), GREY, at(foot, H / 2 - 1.5, 0)); add(box(.7, .3, .7), '#b9b5ab', at(foot, groundH(...W(foot, 0)) - y + .1, 0)); post(...W(foot, 0), .28); 
+      add(new THREE.CylinderGeometry(r, r * 1.15, H + 3, 10), GREY, at(foot, H / 2 - 1.5, 0)); add(box(.7, .3, .7), '#b9b5ab', at(foot, groundH(...W(foot, 0)) - y + .1, 0)); post(...W(foot, 0), .28); posts.push([...W(foot, 0), .35, `${T.id} mast`]);
       const len = end - foot, mid = (end + foot) / 2; for (const h of T.gantry ? [0, .9] : [0]) add(box(len, .16, .16), GREY, at(mid, H - h, 0));
       if (T.gantry) for (let i = 0, n = 8; i < n; i++) { const w = len / n; add(box(Math.hypot(w, .9), .07, .07), GREY, at(foot + w * (i + .5), H - .45, 0, 0, 0, Math.atan2(.9, w) * (i % 2 ? 1 : -1))); }
       const bx = T.gantry ? 0 : -1, by = H - (T.gantry ? .45 : .95), cx = T.gantry ? 2.75 : 1.35, cy = T.gantry ? H - .5 : H - .42, k = T.gantry ? 1 : .8;
       add(box(4.2 * k, 1.7 * k, .2), DARK, at(bx, by, .14)); add(box(.62, .8, .7), YEL, at(cx, cy, .25)); add(box(.7, .08, .86), DARK, at(cx, cy + .44, .3)); add(new THREE.CylinderGeometry(.19, .19, .12, 16), '#10141a', at(cx, cy + .13, .63, Math.PI / 2)); add(box(.44, .2, .06), '#eef4ff', at(cx, cy - .24, .62));
       L.led = board(); L.led.scale.setScalar(k); L.led.applyMatrix4(F.clone().multiply(at(bx, by, .26))); L.flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false })); L.flare.visible = false; L.flare.position.set(cx, cy - .1, .95).applyMatrix4(F); S.g.add(L.led, L.flare, lines(L));
       L.idle = () => best[T.id] ? L.led.userData.show(Math.round(best[T.id]), 'BEST km/h') : L.led.userData.show('---', 'SPEED TRAP'); L.idle(); L.hot = 0; L.fl = 9; L.side = 0; L.wait = 0;
-      { const d = T.run + T.warn, o = L.w / 2 + 1.5, x = L.x - L.dx * d + L.dz * o, z = L.z - L.dz * d - L.dx * o, G = new M4().makeRotationY(L.th).setPosition(x, groundH(x, z), z), s = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), sign); parts.push([new THREE.CylinderGeometry(.05, .05, 3.6, 8), GREY, G.clone().multiply(at(0, 1.5, 0))], [box(1.34, 1.34, .05), GREY, G.clone().multiply(at(0, 2.7, .05))]); s.applyMatrix4(G.clone().multiply(at(0, 2.7, .09))); S.g.add(s); post(x, z, .12); }
+      { const { x, z, th } = verge(L, T.warn), G = new M4().makeRotationY(th).setPosition(x, groundH(x, z), z), s = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), sign); parts.push([new THREE.CylinderGeometry(.05, .05, 3.6, 8), GREY, G.clone().multiply(at(0, 1.5, 0))], [box(1.34, 1.34, .05), GREY, G.clone().multiply(at(0, 2.7, .05))]); s.applyMatrix4(G.clone().multiply(at(0, 2.7, .09))); S.g.add(s); post(x, z, .12); posts.push([x, z, .67, `${T.id} sign`]); }
     }
     const m = new THREE.Mesh(merge(parts), metal); m.castShadow = m.receiveShadow = true; S.g.add(m);
   }
@@ -64,7 +74,7 @@ export function makeRadar({ scene, me, save, store, calm, snd }) {
   }
   const pulse = t => t < 0 ? 0 : Math.exp(-t * 16), light = t => calm ? pulse(t) * .4 : Math.max(pulse(t), pulse(t - .13) * .8);     // two quick flashes, or one soft one with reduced motion
   const R = {
-    last: null, dots: () => sites.map(S => where(S.T)), rows: () => TRAPS.map(T => { const b = best[T.id], n = b ? starsFor(T, b) : 0; return [`Speed trap: ${T.name}`, T.where, `Stars at ${T.stars.join(', ')} km/h. ${b ? `Your best ${Math.round(b)} km/h ${'★'.repeat(n)}${'☆'.repeat(3 - n)}` : 'Not caught yet'}`, `Speed trap, ${T.name}`, ...where(T)]; }),
+    last: null, posts, dots: () => sites.map(S => where(S.T)), rows: () => TRAPS.map(T => { const b = best[T.id], n = b ? starsFor(T, b) : 0; return [`Speed trap: ${T.name}`, T.where, `Stars at ${T.stars.join(', ')} km/h. ${b ? `Your best ${Math.round(b)} km/h ${'★'.repeat(n)}${'☆'.repeat(3 - n)}` : 'Not caught yet'}`, `Speed trap, ${T.name}`, ...where(T)]; }),
     update(dt) {
       const c = me(), s = c?.s; if (s) {
         const dx = s.x - px, dz = s.z - pz, moved = Math.hypot(dx, dz), same = c === car && moved < 12;                                  // a jump on the map is not driving
