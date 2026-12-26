@@ -49,7 +49,7 @@ export function makeTuneshop(G) {
   M.leave = () => { if (!M.on) return; M.on = false; keep(); document.body.classList.remove('shop'); ptr.clear(); R.toneMappingExposure = exp0; S.remove(car.g); G.scene.add(car.g); M.wear(car); car.g.position.set(car.s.x, car.s.y, car.s.z); G.done(car, pit); car = null; };
   M.back = () => { if (!cat) return false; pick(null); return true; };
   const keep = () => { save.tune[car.kind] = t; G.store(); };
-  function aim(k, now) { const [a, h, d, y, z] = VIEW[k] || VIEW.rest, big = car.kind === 'prado' ? 1.16 : 1; V.to = [a, h * (big > 1 ? 1.15 : 1), d * big, y * big, z]; Object.assign(turn, { a: 0, h: 0, d: 1 }); idle = 0; if (now) [V.a, V.h, V.d, V.y, V.z] = V.to; }
+  function aim(k, now) { const [a, h, d, y, z] = VIEW[k] || VIEW.rest, big = { prado: 1.16, hilux: 1.24 }[car.kind] || 1; V.to = [a, h * (big > 1 ? 1.15 : 1), d * big, y * big, z]; Object.assign(turn, { a: 0, h: 0, d: 1 }); idle = 0; if (now) [V.a, V.h, V.d, V.y, V.z] = V.to; }
 
   // ---------- buying. A part that you take off gives all its money back, so trying things out never costs anything
   function fit(id, i) {

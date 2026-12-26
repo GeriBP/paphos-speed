@@ -8,7 +8,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + 
 // where the exhaust ends; twin: one on each side. cut: the factory wing that a different spoiler replaces, everything behind z and above y (the third number lifts y towards the rear window)
 export const FIT = {
   sti: { pipe: [-.36, .2, 2.22], cut: [1.6, 1.022] }, cayman: { pipe: [0, .292, 2.12] }, s2000: { pipe: [.5, .262, 2.04], twin: true }, mx5: { pipe: [.5, .235, 2.0] }, colt: { pipe: [.35, .255, 1.83], hatch: true }, prado: { pipe: [.55, .4, 2.28], hatch: true },
-  golfr: { pipe: [.6, .285, 2.05], twin: true, hatch: true },
+  golfr: { pipe: [.6, .285, 2.05], twin: true, hatch: true }, hilux: { pipe: [.55, .42, 2.67] },
   note: { pipe: [.4, .27, 1.93], hatch: true }, evo: { pipe: [-.47, .315, 2.25], cut: [1.71, 1.03, .22] }, gc8: { pipe: [-.375, .262, 2.23], cut: [1.53, 1.035] },
 };
 const stick = m => { m.defines.STICK = 1; return m; }, std = o => stick(new THREE.MeshStandardMaterial(o)), phys = o => stick(new THREE.MeshPhysicalMaterial(o)),   // STICK: moves with the camera, so no motion blur
