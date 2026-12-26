@@ -3,7 +3,9 @@
 // The fire: every bang is a jet out of the pipe, a fireball that rolls away and turns to smoke, sparks that bounce on the road and a flash that lights the road up. All of it is one draw call.
 import * as THREE from 'three';
 import { W } from './world.js';
-export const PIPE = { evo: [-.47, .315, 2.25], gc8: [-.375, .262, 2.23] };                          // where the exhaust ends, in the car's own measurements
+import { FIT } from './dress.js';
+export const PIPE = Object.fromEntries(Object.entries(FIT).map(([k, f]) => [k, f.pipe]));   // where the exhaust ends, in the car's own measurements
+const BORN = { evo: 1, gc8: 1 }; export const has = s => !!(BORN[s.kind] || s.spec?.al);         // these two always have it; any other car gets it with the race turbo
 const HOLD = 2.4, cars = new Map(), rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), JET = 0, BALL = 1, SPARK = 2, GLOW = 3, ROAD = 4;
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches ? .3 : 1;   // softer flashes for whoever asks the device for less motion
 let scene, bang, bits = [], at = 0, geo, mesh, hit = 0, count = 0; const A = {};
@@ -18,7 +20,7 @@ export function init(sc, onBang) {
     fragmentShader: `varying vec2 u;varying vec4 k;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}float fb(vec2 p){return n(p)*.55+n(p*2.1+7.)*.3+n(p*4.3+3.)*.15;}
       vec3 fire(float t){return vec3(5.5,1.25,.08)*smoothstep(0.,.45,t)+vec3(2.,4.2,.55)*smoothstep(.4,.8,t)+vec3(1.,3.,6.)*smoothstep(.8,1.1,t);}
       void main(){float a=0.,o=k.y;vec3 c;
-      if(k.x<.5){float x=u.x*.5+.5,w=(.3+.7*sqrt(x))*pow(max(0.,1.-x),.6)*1.15,y=abs(u.y+(fb(vec2(x*4.-o*6.,k.z*50.))-.5)*x*.9);float b=clamp(1.-y/max(w,.01),0.,1.);b*=.6+.8*fb(vec2(x*5.-o*14.,u.y*2.+k.z*90.));float t=b*(1.25-x*.55)*(1.-o*.6)*k.w;c=fire(t)+vec3(.15,.5,3.2)*b*smoothstep(.32,.02,x);c*=smoothstep(0.,.18,b)*smoothstep(1.,.8,x);}
+      if(k.x<.5){float x=u.x*.5+.5,w=(.3+.7*sqrt(x))*pow(max(0.,1.-x),.6)*1.15,y=abs(u.y+(fb(vec2(x*4.-o*6.,k.z*50.))-.5)*x*.9);float b=clamp(1.-y/max(w,.01),0.,1.);b*=.6+.8*fb(vec2(x*5.-o*14.,u.y*2.+k.z*90.));float t=b*(1.25-x*.55)*(1.-o*.6)*k.w;c=fire(t)+vec3(.15,.5,3.2)*b*smoothstep(.32,.02,x);c*=smoothstep(0.,.18,b)*smoothstep(1.,.8,x);if(k.x<-.5)c=c.bgr*vec3(.35,.75,1.1);}
       else if(k.x<1.5){float r=length(u),f=fb(u*2.2+k.z*40.+vec2(0.,-o*1.6)),b=smoothstep(1.,.15,r+(f-.5)*1.1);float t=b*(1.15-o*1.5)*k.w*(.55+.9*f);c=fire(t);a=b*smoothstep(.15,.5,o)*(1.-o)*.5;c+=vec3(.05,.045,.045)*a;}
       else if(k.x<2.5){c=mix(vec3(6.,3.4,.9),vec3(4.,.7,.04),o)*(1.-u.y*u.y)*(.3+.7*smoothstep(-1.,1.,u.x))*(1.-o);}
       else{float r=length(u),g=max(0.,1.-r);c=vec3(3.,.95,.16)*(k.x<3.5?g*g*g*.5+pow(g,12.)*2.:g*g*.42)*k.w*(1.-o)*(1.-o);}
@@ -27,7 +29,7 @@ export function init(sc, onBang) {
       #include <colorspace_fragment>
       }` })); mesh.frustumCulled = false; mesh.renderOrder = 11; mesh.visible = false; scene.add(mesh);
 }
-const add = (k, life, o) => Object.assign(bits[at++ % bits.length], { k, l: 1, life, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: .1, grow: 0, w: .1, pow: 1, seed: Math.random(), car: null }, o);
+const add = (k, life, o) => Object.assign(bits[at++ % bits.length], { k, l: 1, life, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: .1, grow: 0, w: .1, pow: 1, seed: Math.random(), car: null, blue: false, side: 1 }, o);
 // size: about .3 to 1. Now and then a bang comes out a little bigger. Kept short and small on purpose: we found the first version too much
 function fire(c, size) {
   const s = c.q.s, k = size * (Math.random() < .1 ? 1.3 : rnd(.8, 1.05)), few = W.phone ? .4 : 1, n = Math.sin(s.th), m = Math.cos(s.th), wx = s.wx || 0, wz = s.wz || 0;
@@ -42,8 +44,9 @@ function fire(c, size) {
 export function update(dt, list) {
   let kept = false; const seen = new Set();
   for (const q of list) {
-    if (!PIPE[q.kind]) continue; seen.add(q.id); let c = cars.get(q.id); if (!c) cars.set(q.id, c = { arm: 0, next: 0 }); c.q = q; const near = 1 / (1 + ((q.d || 0) / 14) ** 1.4), boom = v => { fire(c, v); bang(v * near); };
-    if (q.load > .5 && q.rpm > 3300) c.arm = HOLD; c.next -= dt;
+    const al = q.al || BORN[q.kind]; if (!PIPE[q.kind] || !al && !(q.nos > .3)) continue; seen.add(q.id); let c = cars.get(q.id); if (!c) cars.set(q.id, c = { arm: 0, next: 0 }); c.q = q; const near = 1 / (1 + ((q.d || 0) / 14) ** 1.4), boom = v => { fire(c, v); bang(v * near); };
+    if (q.nos > .3) { const F = FIT[q.kind]; for (const side of F.twin ? [1, -1] : [1]) for (let i = 0; i < 2; i++) add(JET, rnd(.05, .08), { car: c, side, blue: true, y: PIPE[q.kind][1], len: (i ? .15 : .26) * rnd(.8, 1.15) * q.nos, w: i ? .045 : .07, pow: 1.05, up: rnd(-.01, .04) }); }   // nitrous: a steady blue flame
+    if (!al) continue; if (q.load > .5 && q.rpm > 3300) c.arm = HOLD; c.next -= dt;
     if (q.id === 'me' && c.arm > 0 && q.load <= .5 && q.rpm > 2000) kept = true;
     if (q.shift && !c.shift && q.load > .5) boom(1); c.shift = q.shift;                                          // one hard bang at every gear change
     if (q.load < .15 && c.arm > 0 && q.rpm > 2000) { c.arm -= dt; if (c.next <= 0) { boom(rnd(.45, 1) * (.55 + .45 * c.arm / HOLD)); c.next = Math.random() < .35 ? rnd(.04, .07) : rnd(.09, .24); } }
@@ -54,9 +57,9 @@ export function update(dt, list) {
   for (const b of bits) {
     if (b.l <= 0) continue; b.l -= dt / b.life; const s = b.car?.q.s; if (b.l <= 0 || b.car && (!s || !seen.has(b.car.q.id))) { b.l = 0; continue; }
     const j = n++ * 4, o = 1 - b.l; let dx = 0, dy = 0, dz = 0, r = b.r;
-    if (b.car) { const [x, , z] = PIPE[b.car.q.kind], sn = Math.sin(s.th), cs = Math.cos(s.th), jet = b.k === JET, L = jet ? b.len * Math.min(1, .45 + o * 2.5) : 0, back = z + (jet ? L * .97 : b.back); b.x = s.x + x * cs + back * sn; b.z = s.z - x * sn + back * cs; dx = sn; dy = b.up || 0; dz = cs; P[j + 1] = s.y + b.y + (jet ? L * dy : 0); if (jet) r = L; }
+    if (b.car) { const [x0, , z] = PIPE[b.car.q.kind], x = x0 * (b.side || 1), sn = Math.sin(s.th), cs = Math.cos(s.th), jet = b.k === JET, L = jet ? b.len * Math.min(1, .45 + o * 2.5) : 0, back = z + (jet ? L * .97 : b.back); b.x = s.x + x * cs + back * sn; b.z = s.z - x * sn + back * cs; dx = sn; dy = b.up || 0; dz = cs; P[j + 1] = s.y + b.y + (jet ? L * dy : 0); if (jet) r = L; }
     else { if (b.k === SPARK) { b.vy -= 9.8 * dt; if (b.y < b.floor && b.vy < 0) { b.y = b.floor; b.vy *= -.45; b.vx *= .8; b.vz *= .8; } } else { const e = Math.exp(-dt * 3.2); b.vx *= e; b.vz *= e; b.vy += dt * 2.2; } b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; P[j + 1] = b.y; if (b.k === SPARK) { const v = Math.hypot(b.vx, b.vy, b.vz) || 1; dx = b.vx / v; dy = b.vy / v; dz = b.vz / v; r = Math.min(.3, v * .014); } else r = b.r + b.grow * Math.sqrt(o); }
-    P[j] = b.x; P[j + 2] = b.z; P[j + 3] = r; D[j] = dx; D[j + 1] = dy; D[j + 2] = dz; D[j + 3] = b.w; C[j] = b.k; C[j + 1] = o; C[j + 2] = b.seed; C[j + 3] = b.pow; if (b.k === JET) count++;
+    P[j] = b.x; P[j + 2] = b.z; P[j + 3] = r; D[j] = dx; D[j + 1] = dy; D[j + 2] = dz; D[j + 3] = b.w; C[j] = b.blue ? -1 : b.k; C[j + 1] = o; C[j + 2] = b.seed; C[j + 3] = b.pow; if (b.k === JET) count++;
   }
   geo.instanceCount = n; mesh.visible = n > 0; if (n) for (const k in A) { A[k].clearUpdateRanges(); A[k].addUpdateRange(0, n * 4); A[k].needsUpdate = true; }
   return kept;
