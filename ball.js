@@ -8,7 +8,9 @@ import { num } from './net.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r2 = v => Math.round(v * 100) / 100, hyp = Math.hypot;
 export const R = 1.1;                                                     // metres: as big as a car's bonnet is long, and it still fits under the crossbar
-const G9 = 9.81, DRAG = .022, GRASS = .17, H = 1 / 120, WAIT = 1.8, SKY = 32, FAST = 40, BAR = 2.44, DEEP = 3.2, X0 = 2, X1 = 70, Z0 = 2, Z1 = 108.7, P0 = 32.3, P1 = 39.7;   // the lines of the pitch and the posts, in metres across and along
+const G9 = 9.81, DRAG = .022, GRASS = .17, H = 1 / 120, WAIT = 1.8, SKY = 32, FAST = 40, BAR = 6.1, DEEP = 5.6, ROOF = 3, POST = .2, X0 = 2, X1 = 70, Z0 = 2, Z1 = 108.7, P0 = 26.8, P1 = 45.2;   // the lines of the pitch and the posts, in metres across and along
+// the goals are two and a half times the real size, as wide as the small box in front of them. back: how deep the net is at height h
+const back = h => DEEP - (DEEP - ROOF) * clamp(h / BAR, 0, 1);
 // the goal at the near end is Blue's, the one at the far end is Red's
 const SIDES = [{ n: 'Blue', c: '#2f7bff' }, { n: 'Red', c: '#ff4238' }];
 // a car is two boxes, the body and the cabin: [half width, half length, from, to, how far back]
@@ -27,19 +29,19 @@ function shade() { const c = document.createElement('canvas'); c.width = c.heigh
 // a net behind each goal in the colour of its side
 function nets(scene) {
   for (const [e, s, side] of [[Z0, -1, 0], [Z1, 1, 1]]) {
-    const V = [], y = lawn(...pitch(36, e)) - .06, at = (a, h, d) => { const [x, z] = pitch(a, e + s * d); return [x, y + h, z]; }, line = (p, q) => V.push(...at(...p), ...at(...q)), step = .37, top = 1.3; const N = Math.round((P1 - P0) / step), back = h => DEEP - (DEEP - top) * h / BAR;
-    for (let i = 0; i <= N; i++) { const a = P0 + (P1 - P0) * i / N; line([a, BAR, 0], [a, BAR, top]); line([a, BAR, top], [a, 0, DEEP]); } for (let i = 0; i <= 6; i++) { const h = BAR * i / 6; line([P0, h, back(h)], [P1, h, back(h)]); for (const a of [P0, P1]) line([a, h, 0], [a, h, back(h)]); }
-    for (let i = 1; i < 4; i++) line([P0, BAR, top * i / 4], [P1, BAR, top * i / 4]); for (let i = 1; i < 8; i++) { const d = DEEP * i / 8, h = d < top ? BAR : BAR * (DEEP - d) / (DEEP - top); for (const a of [P0, P1]) line([a, 0, d], [a, h, d]); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: SIDES[side].c, transparent: true, opacity: .8 })); scene.add(m);
-    for (const [p, q] of [[[P0, 0, 0], [P0, BAR, 0]], [[P1, 0, 0], [P1, BAR, 0]], [[P0, BAR, 0], [P1, BAR, 0]]]) { const A = new THREE.Vector3(...at(...p)), B = new THREE.Vector3(...at(...q)), b = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, A.distanceTo(B) + .1, 10), new THREE.MeshLambertMaterial({ color: SIDES[side].c })); b.position.copy(A).lerp(B, .5); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); b.castShadow = true; scene.add(b); }
+    const V = [], y = lawn(...pitch(36, e)) - .06, at = (a, h, d) => { const [x, z] = pitch(a, e + s * d); return [x, y + h, z]; }, line = (p, q) => V.push(...at(...p), ...at(...q)), step = .55, top = ROOF; const N = Math.round((P1 - P0) / step);
+    for (let i = 0; i <= N; i++) { const a = P0 + (P1 - P0) * i / N; line([a, BAR, 0], [a, BAR, top]); line([a, BAR, top], [a, 0, DEEP]); } for (let i = 0; i <= 11; i++) { const h = BAR * i / 11; line([P0, h, back(h)], [P1, h, back(h)]); for (const a of [P0, P1]) line([a, h, 0], [a, h, back(h)]); }
+    for (let i = 1; i < 6; i++) line([P0, BAR, top * i / 6], [P1, BAR, top * i / 6]); for (let i = 1; i < 10; i++) { const d = DEEP * i / 10, h = d < top ? BAR : BAR * (DEEP - d) / (DEEP - top); for (const a of [P0, P1]) line([a, 0, d], [a, h, d]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: SIDES[side].c, transparent: true, opacity: .55 })); scene.add(m);
+    for (const [p, q] of [[[P0, 0, 0], [P0, BAR, 0]], [[P1, 0, 0], [P1, BAR, 0]], [[P0, BAR, 0], [P1, BAR, 0]]]) { const A = new THREE.Vector3(...at(...p)), B = new THREE.Vector3(...at(...q)), b = new THREE.Mesh(new THREE.CylinderGeometry(POST, POST, A.distanceTo(B) + POST, 14), new THREE.MeshLambertMaterial({ color: SIDES[side].c })); b.position.copy(A).lerp(B, .5); b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); b.castShadow = true; scene.add(b); }
   }
 }
-// two big scoreboards on poles, one behind each goal, so that one is always in view from the pitch; the back shows the same to the street
+// two big scoreboards on tall poles, one above and behind each goal, so that one is always in view from the pitch; the back shows the same to the street
 function boards(scene) {
-  const w = 22, h = 8.8, Y = 9.6, c = document.createElement('canvas'), t = new THREE.CanvasTexture(c), lit = new THREE.MeshBasicMaterial({ map: t, toneMapped: false, fog: false }); c.width = 1024; c.height = 410; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  for (const b of [-49, 147]) {
+  const w = 22, h = 8.8, c = document.createElement('canvas'), t = new THREE.CanvasTexture(c), lit = new THREE.MeshBasicMaterial({ map: t, toneMapped: false, fog: false }); c.width = 1024; c.height = 410; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  for (const [b, Y] of [[-49, 20.5], [147, 17]]) {
     const [x, z] = pitch(36, b), o = new THREE.Group(), box = (a, b, d, X, y, Z, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, d), new THREE.MeshLambertMaterial({ color: k })); m.position.set(X, y, Z); m.castShadow = true; o.add(m); }; o.position.set(x, groundH(x, z), z); o.rotation.y = Math.atan2(C0[0] - x, C0[1] - z); box(w + .7, h + .7, .5, 0, Y, 0, '#2b3140');
-    for (const s of [1, -1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit); f.position.set(0, Y, s * .27); if (s < 0) f.rotation.y = Math.PI; o.add(f); box(.55, 7, .55, s * 7.5, 2.4, 0, '#8b9096'); const X = x + Math.cos(o.rotation.y) * s * 7.5, Z = z - Math.sin(o.rotation.y) * s * 7.5; hashWall([X - .4, Z], [X + .4, Z]); hashWall([X, Z - .4], [X, Z + .4]); } scene.add(o);
+    for (const s of [1, -1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit); f.position.set(0, Y, s * .27); if (s < 0) f.rotation.y = Math.PI; o.add(f); box(.7, Y - h / 2 + 1, .7, s * 7.5, (Y - h / 2 - 1) / 2, 0, '#8b9096'); const X = x + Math.cos(o.rotation.y) * s * 7.5, Z = z - Math.sin(o.rotation.y) * s * 7.5; hashWall([X - .4, Z], [X + .4, Z]); hashWall([X, Z - .4], [X, Z + .4]); } scene.add(o);
   }
   return (S, goal = -1) => {                                              // goal: the side that has just scored fills the board
     const q = c.getContext('2d'); q.textAlign = 'center'; q.textBaseline = 'middle'; if (goal >= 0) { q.fillStyle = SIDES[goal].c; q.fillRect(0, 0, 1024, 410); q.fillStyle = '#fff'; q.font = '900 300px Saira, Arial'; q.fillText('GOAL!', 512, 222, 960); t.needsUpdate = true; return; }
@@ -48,7 +50,7 @@ function boards(scene) {
 }
 // paper thrown up from both posts of the goal that was hit
 function confetti(scene) {
-  const N = 260, P = new Float32Array(N * 3), K = new Float32Array(N * 3), V = [], g = new THREE.BufferGeometry(), c = new THREE.Color(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(K, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ size: .32, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false })); m.frustumCulled = m.visible = false; scene.add(m); let left = 0;
+  const N = 420, P = new Float32Array(N * 3), K = new Float32Array(N * 3), V = [], g = new THREE.BufferGeometry(), c = new THREE.Color(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('color', new THREE.BufferAttribute(K, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ size: .4, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false })); m.frustumCulled = m.visible = false; scene.add(m); let left = 0;
   return { throw(posts, side) { left = 4; m.visible = true; for (let i = 0; i < N; i++) { const [x, z] = posts[i % 2], a = Math.random() * 6.283, v = Math.random() * 5; P.set([x, lawn(x, z) + 1.5, z], i * 3); V[i] = [Math.cos(a) * v, 9 + Math.random() * 9, Math.sin(a) * v, Math.random() * 6]; c.set(i % 3 ? SIDES[side].c : i % 2 ? '#ffffff' : '#ffd23e').toArray(K, i * 3); } g.attributes.color.needsUpdate = true; },
     update(dt) { if (left <= 0) return; left -= dt; m.visible = left > 0; m.material.opacity = Math.min(1, left); for (let i = 0; i < N; i++) { const v = V[i], j = i * 3; v[1] = Math.max(-2.6, v[1] - 11 * dt); P[j] += (v[0] + Math.sin(left * 4 + v[3])) * dt; P[j + 1] = Math.max(lawn(P[j], P[j + 2]) + .03, P[j + 1] + v[1] * dt); P[j + 2] += (v[2] + Math.cos(left * 4 + v[3])) * dt; } g.attributes.position.needsUpdate = true; } };
 }
@@ -87,15 +89,15 @@ export function makeBall(G) {
       if (B.vy < -1.1) { hard = -B.vy; B.vy *= -.68; B.vx *= .93; B.vz *= .93; } else B.vy = 0; B.y = y;
       const v = hyp(B.vx, B.vz), f = v > .02 ? Math.max(0, v - (.55 + v * .3) * dt) / v : 0; B.vx *= f; B.vz *= f; w.set(B.vz / R, 0, -B.vx / R);   // rolling; the pitch slopes, but the ball stays where it is left
     }
-    for (const P of posts) if (Math.abs(P[0][0] - B.x) < 12 && Math.abs(P[0][1] - B.z) < 12) { const g = lawn(...P[0]); for (const [px, pz] of P) { const d = hyp(B.x - px, B.z - pz) || 1; if (d < R + .07 && B.y < g + BAR) hard = Math.max(hard, push((B.x - px) / d, 0, (B.z - pz) / d, R + .07 - d, 0, 0, 0, .55)); }
-      const ex = P[1][0] - P[0][0], ez = P[1][1] - P[0][1], t = clamp(((B.x - P[0][0]) * ex + (B.z - P[0][1]) * ez) / (ex * ex + ez * ez), 0, 1), dx = B.x - P[0][0] - ex * t, dy = B.y - g - BAR, dz = B.z - P[0][1] - ez * t, d = hyp(dx, dy, dz) || 1; if (d < R + .07 && dy > -.55) hard = Math.max(hard, push(dx / d, dy / d, dz / d, R + .07 - d, 0, 0, 0, .55)); }
+    for (const P of posts) if (Math.abs(P[0][0] - B.x) < 25 && Math.abs(P[0][1] - B.z) < 25) { const g = lawn(...P[0]); for (const [px, pz] of P) { const d = hyp(B.x - px, B.z - pz) || 1; if (d < R + POST && B.y < g + BAR) hard = Math.max(hard, push((B.x - px) / d, 0, (B.z - pz) / d, R + POST - d, 0, 0, 0, .55)); }
+      const ex = P[1][0] - P[0][0], ez = P[1][1] - P[0][1], t = clamp(((B.x - P[0][0]) * ex + (B.z - P[0][1]) * ez) / (ex * ex + ez * ez), 0, 1), dx = B.x - P[0][0] - ex * t, dy = B.y - g - BAR, dz = B.z - P[0][1] - ez * t, d = hyp(dx, dy, dz) || 1; if (d < R + POST && dy > -.55) hard = Math.max(hard, push(dx / d, dy / d, dz / d, R + POST - d, 0, 0, 0, .55)); }
     return Math.max(hard, edges());
   }
   // the edges of the pitch hold the ball at any height and let the cars through; only the goals are open, up to the net
   function edges() {
     const [a, b] = onPitch(B.x, B.z), e = b < 55.35 ? 0 : 1, d = e ? b - Z1 : Z0 - b, low = B.y < lawn(B.x, B.z) + BAR - .5, mouth = a > P0 && a < P1 && low; let hard = 0;
     const stop = (n, over, k, wall) => { if (over <= 0) return; const s = push(n[0], 0, n[1], over, 0, 0, 0, k); hard = Math.max(hard, s); if (wall && s > 1.5 && glow < .7) { glow = 1; ring.position.set(B.x - n[0] * R, B.y, B.z - n[1] * R); ring.rotation.y = Math.atan2(n[0], n[1]); } }, neg = v => [-v[0], -v[1]], inn = e ? neg(AZ) : AZ;
-    if (d > 0 && low) { stop(AX, P0 + R - a, .2); stop(neg(AX), a - P1 + R, .2); stop(inn, d - DEEP + R + .3, .15); B.y = Math.min(B.y, lawn(B.x, B.z) + BAR - .5); return hard; }          // in the net
+    if (d > 0 && low) { stop(AX, P0 + R - a, .2); stop(neg(AX), a - P1 + R, .2); const g = lawn(B.x, B.z), roof = g + BAR - .5 - (R - .5) * clamp(d / R, 0, 1); stop(inn, d + R - back(B.y - g), .15); if (B.y > roof) { B.y = roof; B.vy = Math.min(B.vy, 0); } return hard; }          // in the net
     if (!mouth) stop(inn, d + R, .75, true); stop(AX, X0 + R - a, .75, true); stop(neg(AX), a - X1 + R, .75, true); return hard;
   }
   function rules(dt) {                                                    // a goal when all of it is over the line, as in football
