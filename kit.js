@@ -1,7 +1,7 @@
 // Facade kit: real openings, arches, balconies, shutters, stone, metal and tiled roofs, built on the mapped footprints.
 // Everything is measured along the wall (s), up from the building's base (y) and out from the wall (o), in metres.
 import * as THREE from 'three';
-import { W, drop, rnd, groundH, hitWalls, col } from './world.js';
+import { W, drop, rnd, groundH, hitWalls, col, awnRoom } from './world.js';
 import { crease } from './sti.js';
 
 const soft = c => { const m = Math.max(...c); if (m < .3) return c; const l = c[0] * .3 + c[1] * .59 + c[2] * .11; return c.map(v => l + (v - l) * .8); };  // tone mapping adds saturation: take some out of the paints
@@ -97,7 +97,7 @@ export class Kit {
       if (G.perg && i === 0) { }
     }
     if (G.band) this.box(F, -.02, l + .02, y1 - (G.bh || .5), y1 + (G.bu || 0), 0, G.bd || .35, C[G.band], G.bk || 15);
-    if (G.awn && l > 5) for (let i = 0; i < n; i++) { const s0 = i * w + .15, s1 = s0 + w - .3, D = G.awd || 1.8, y = Math.min(y1 - .2, c + 3); if (!this.clear(F, (s0 + s1) / 2, D)) continue; this.sd = .7; this.q(F, [[s0, y, 0], [s0, y - .5, D], [s1, y - .5, D], [s1, y, 0]], [0, .97, .25], C[G.awn], 14); this.front(F, s0, s1, y - .75, y - .5, D, C[G.awn], 14); }
+    if (G.awn && l > 5) for (let i = 0; i < n; i++) { const s0 = i * w + .15, s1 = s0 + w - .3, D = Math.min(G.awd || 1.8, awnRoom(this.pt(F, s0, 0), this.pt(F, s1, 0))), y = Math.min(y1 - .2, c + 3); if (D < .5 || !this.clear(F, (s0 + s1) / 2, D)) continue; this.sd = .7; this.q(F, [[s0, y, 0], [s0, y - .5, D], [s1, y - .5, D], [s1, y, 0]], [0, .97, .25], C[G.awn], 14); this.front(F, s0, s1, y - .75, y - .5, D, C[G.awn], 14); }
     if (G.perg && l > 6 && this.clear(F, l / 2, 2.6)) this.pergola(F, .5, l - .5, c, .1, 2.6, 2.7, C[G.perg]);
   }
   // S: fl floors, gh ground-floor height, fh floor height, t(i,n,f,e) or t object = what each bay is

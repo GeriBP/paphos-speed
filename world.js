@@ -126,6 +126,8 @@ export function offRoad(x, z) {
     e.pad ??= e.c <= 5 && W.inDist(...e.p[e.p.length >> 1]) ? .85 : 0; b = Math.min(b, Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t) - e.w / 2 - e.pad);
   } return b;
 }
+// how far an awning on the wall a-q may reach out before it hangs over the carriageway, where cars would drive through it
+export const awnRoom = (a, q) => Math.min(...[0, .5, 1].map(t => nearRoad(a[0] + (q[0] - a[0]) * t, a[1] + (q[1] - a[1]) * t, 7)?.k ?? 9)) - .15;
 export function nudge(x, z, min = .35, far = 3) {               // the closest spot that is clear of the road, or null
   if (offRoad(x, z) >= min) return [x, z]; for (let r = .4; r <= far; r += .4) { let b = null, bk = min; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r, k = offRoad(X, Z); if (k >= bk && !hitWalls(X, Z, .3) && isLand(X, Z)) { bk = k; b = [X, Z]; } } if (b) return b; } return null;
 }
