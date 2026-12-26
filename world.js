@@ -254,7 +254,7 @@ export function buildRoads(scene) {   // asphalt vertices carry: metres along th
     const m = e.p[e.p.length >> 1], [sw, as, mk, ft] = get(m[0], m[1]), c = e.c, D = W.inDist(m[0], m[1]), walks = c <= 5 && !D && !e.hw; if (D && c >= 9 || W.paved?.(e)) continue; HH = e.deck ? onDeck : W.base ? (x, z) => Math.min(groundH(x, z), W.base(x, z)) : groundH;   // under the raised terraces, not up on them
     if (c === 9 && inPoly(CORE, ...m)) continue; if (c >= 9 && inPoly(KTIMA, ...m)) { for (const q of outside(e.p)) ribbon(ft, q, e.w, .06, foot); continue; }
     if (c >= 8) { for (const q of e.parts || [e.p]) ribbon(ft, q, e.w, .06, c === 8 ? track : foot); continue; }
-    const cc = e.track === 1 ? race : c === 7 ? serv : asphalt; { const wd = e.w + (D && c <= 5 ? 1.7 : 0); ribbon(as, e.p, wd, ROAD_UP + (7 - c) * .003 + (e.i % 4) * .0012, cc, 0, wd); }
+    const cc = e.track === 1 ? race : c === 7 && !e.drive ? serv : asphalt; { const wd = e.w + (D && c <= 5 ? 1.7 : 0); ribbon(as, e.p, wd, ROAD_UP + (7 - c) * .003 + (e.i % 4) * .0012, cc, 0, wd); }
     for (const n of [e.a, e.b]) { const x = W.nodes[n * 2] / 10, z = W.nodes[n * 2 + 1] / 10; disc(as, x, z, e.w / 2, ROAD_UP - .006, cc, NOF); if (walks) disc(sw, x, z, e.w / 2 + 1.5, .048, walk, NOF); }
     if (walks) ribbon(sw, e.p, e.w + 3, .05 + (e.i % 6) * .0014, walk, 0, e.w + 3);   // each at its own height, or two crossing pavements would flicker
     if (c <= 4 && e.len > 14) {
