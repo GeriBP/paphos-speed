@@ -3,8 +3,8 @@ import * as THREE from 'three';
 let rt = null, cam, turn = 0; const V = new THREE.Vector3(), E = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3(), Q = new THREE.Quaternion(), U = { t: { value: null }, vp: { value: new THREE.Matrix4() } }, plain = new Map();
 const glass = () => new THREE.ShaderMaterial({ uniforms: { ...U, n: { value: [new THREE.Vector3(), new THREE.Vector3()] } }, side: THREE.DoubleSide, toneMapped: false,
   vertexShader: 'varying vec3 w;varying float sd;void main(){sd=position.x;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
-  fragmentShader: `varying vec3 w;layout(location=1) out vec4 gPart;uniform sampler2D t;uniform mat4 vp;uniform vec3 n[2];varying float sd;
-    void main(){ vec3 d=reflect(normalize(w-cameraPosition),sd<0.?n[0]:n[1]); vec4 q=vp*vec4(d,0.); vec2 p=q.xy/q.w*.5+.5; gl_FragColor=vec4(texture2D(t,clamp(p,.002,.998)).rgb*vec3(.80,.84,.86),1.); gPart=vec4(1.,1.,0.,1.); }` });
+  fragmentShader: `varying vec3 w;uniform sampler2D t;uniform mat4 vp;uniform vec3 n[2];varying float sd;
+    void main(){ vec3 d=reflect(normalize(w-cameraPosition),sd<0.?n[0]:n[1]); vec4 q=vp*vec4(d,0.); vec2 p=q.xy/q.w*.5+.5; gl_FragColor=vec4(texture2D(t,clamp(p,.002,.998)).rgb*vec3(.80,.84,.86),3.); }` });
 // before the main picture; on: the driver's own view, on a machine that can afford it
 export function mirrors(r, scene, eye, model, on) {
   for (const o of model.mirrors) { if (!plain.has(o)) plain.set(o, [o.material, null]); const p = plain.get(o); o.material = on ? p[1] ||= glass() : p[0]; }

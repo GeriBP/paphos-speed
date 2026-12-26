@@ -32,7 +32,7 @@ const C = THREE.ShaderChunk, sub = (n, a, b) => { if (!C[n].includes(a)) throw n
 C.fog_pars_vertex = 'varying vec3 vAir;\n#ifdef USE_FOG\nvarying float vFogDepth;\n#endif';
 C.fog_vertex = 'vAir=mvPosition.xyz*mat3(viewMatrix);\n#ifdef USE_FOG\nvFogDepth=-mvPosition.z;\n#endif';
 C.fog_pars_fragment = `varying vec3 vAir;
-layout(location = 1) out vec4 gPart; float gDirect=1.,gStick=0.;
+float gDirect=1.,gStick=0.;
 uniform sampler2D gLamp,gGround; uniform vec4 gLampR,gGrid;` + SKYF + `
 #ifdef USE_FOG
 uniform vec3 fogColor; varying float vFogDepth; uniform float fogNear,fogFar;
@@ -57,9 +57,13 @@ gl_FragColor = vec4( min(outgoingLight,vec3(60.)), diffuseColor.a );
 #ifdef STICK
 gStick=1.;
 #endif
-gPart=vec4(gDirect,gStick,0.,diffuseColor.a);`;
-// other shaders that draw into the picture have to fill the second output too
-THREE.ShaderMaterial.prototype.onBeforeCompile = s => { if (s.fragmentShader.includes('gPart')) return; const i = s.fragmentShader.lastIndexOf('}'); s.fragmentShader = 'layout(location = 1) out vec4 gPart;\n' + s.fragmentShader.slice(0, i).replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){gPart=vec4(1.,0.,0.,1.);') + '\ngPart=vec4(1.,0.,0.,gl_FragColor.a);' + s.fragmentShader.slice(i); };
+// one picture carries it all: the alpha of what is not see-through says how little of the light came straight from the lamps and the sun (1..2), plus 2 for what
+// moves with the camera. A second output would make Windows build every shader again at its first draw.
+#if defined(OPAQUE)
+gl_FragColor.a=2.-gDirect+gStick*2.;
+#elif defined(ALPHA_TO_COVERAGE)
+if(diffuseColor.a>.999)gl_FragColor.a=2.-gDirect+gStick*2.;
+#endif`;
 // ---- one sun with three shadow maps: sharp by the car, wide for the street, very wide for the town
 { const s = C.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )'); if (a < 0 || b < a) throw new Error('gfx: lights');
   C.lights_fragment_begin = s.slice(0, a) + `#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
@@ -150,11 +154,11 @@ export class Sun {
 // ---------- the sky itself
 export function dome() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(6000, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...U, disc: { value: 1 } }, vertexShader: 'varying vec3 d;void main(){d=(modelMatrix*vec4(position,0.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.9999999;}',
-    fragmentShader: 'varying vec3 d;layout(location = 1) out vec4 gPart;uniform float disc;' + SKYF + `float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+    fragmentShader: 'varying vec3 d;uniform float disc;' + SKYF + `float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
     void main(){ vec3 v=normalize(d); vec3 c=skyL(vec3(v.x,max(v.y,.003),v.z)); vec4 q=cloudL(v); float s=dot(v,gSun);
      if(disc>.5){ float a=acos(clamp(s,-1.,1.)); if(gAir.y<.5){ c+=gSunC*smoothstep(.0062,.0048,a)*26.; c+=gSunC*(.055*exp(-a*26.)+.012*exp(-a*7.)); } else { float r=a/.0105; if(r<1.2){ vec3 R=normalize(cross(vec3(0.,1.,0.),gSun)),Q=cross(gSun,R); vec2 p=vec2(dot(v,R),dot(v,Q))*170.; float m=.78+.22*sin(p.x*3.1+1.)*sin(p.y*2.7+.4)+.12*sin(p.x*7.+p.y*5.); c=mix(c,vec3(1.,.96,.86)*2.2*m,smoothstep(1.02,.96,r)); } c+=vec3(.5,.6,.8)*(.10*exp(-a*30.)+.02*exp(-a*6.));
        vec3 g3=v*190.; vec3 id=floor(g3); float r1=h(id.xy+id.z*17.),r2=h(id.yz+id.x*31.); if(r1>.985){ vec3 o=fract(g3)-.5-(vec3(r2,fract(r2*17.),fract(r2*91.))-.5)*.6; float b=pow(r2,6.)*1.6+.06; c+=mix(vec3(.8,.88,1.),vec3(1.,.85,.7),fract(r1*977.))*b*smoothstep(.16,.0,length(o))*smoothstep(.02,.25,v.y); } } }
-     c=c*(1.-q.a)+q.rgb; if(v.y<0.)c=mix(c,skyL(vec3(v.x,.003,v.z)),1.); gl_FragColor=vec4(c,1.); gPart=vec4(1.,0.,0.,1.);
+     c=c*(1.-q.a)+q.rgb; if(v.y<0.)c=mix(c,skyL(vec3(v.x,.003,v.z)),1.); gl_FragColor=vec4(c,1.);
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
     }` }));

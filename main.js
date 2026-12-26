@@ -20,7 +20,7 @@ import { draft } from './draft.js';
 import * as drift from './drift.js';
 import { Post } from './post.js';
 import { mirrors } from './mirror.js';
-import { gather, eye, cellFar } from './cells.js';
+import { gather, eye, cellFar, CITY } from './cells.js';
 import { buildHills } from './hills.js';
 import { loadTextures } from './tex.js';
 import { L as PLANTS, loadLeaves } from './trees.js';
@@ -204,7 +204,7 @@ function showResult(r) {
 }
 
 // ---------- guide and world markers
-const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 28, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: .75 }, c: { value: new THREE.Color('#ff3d8b') } }, vertexShader: 'varying float y;void main(){y=position.y+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float y;uniform vec3 c;uniform float k;layout(location=1) out vec4 gPart;void main(){gl_FragColor=vec4(c,(1.-y)*(1.-y)*k);gPart=vec4(1.,0.,0.,gl_FragColor.a);}' })); pillar.visible = false; scene.add(pillar);
+const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 28, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: .75 }, c: { value: new THREE.Color('#ff3d8b') } }, vertexShader: 'varying float y;void main(){y=position.y+.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float y;uniform vec3 c;uniform float k;void main(){gl_FragColor=vec4(c,(1.-y)*(1.-y)*k);}' })); pillar.visible = false; scene.add(pillar);
 const shopMark = new THREE.Mesh(new THREE.OctahedronGeometry(.45), new THREE.MeshBasicMaterial({ color: 0xffb52e })); scene.add(shopMark);
 const rMat = new THREE.MeshBasicMaterial({ color: 0x1f8bff, transparent: true, opacity: .62, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -48, depthWrite: false });
 function mark(x, z, r = 7, h = 16) { pillar.visible = true; pillar.scale.set(r, h, r); pillar.position.set(x, groundH(x, z) + h / 2, z); }
@@ -402,13 +402,21 @@ function frame(t) {
 // ---------- start
 const tickUI = () => new Promise(r => setTimeout(r, 16));
 renderer.debug.checkShaderErrors = location.hostname === 'localhost';
-// the shaders of what is in view at the start are built together, several at a time where the browser can; the page waits for them for two seconds at most
+// shaders are built several at a time in the background: first what is in view, which the start waits for, then the rest of the map and the furnished shop windows
+const nap = ms => new Promise(r => setTimeout(r, ms)), lines = o => o.isMesh || o.isPoints || o.isLine || o.isSprite;
+function prepare(list) {
+  const old = renderer.getRenderTarget(); if (!W.phone || W.quality >= 1) { post ||= new Post(renderer); post.resize(); renderer.setRenderTarget(post.rt); }
+  renderer.compile({ traverse: f => list.forEach(f), traverseVisible() {} }, cam, scene); renderer.setRenderTarget(old);
+}
+async function built(most) { const end = performance.now() + most, left = new Set(renderer.info.programs); for (;;) { for (const p of left) if (p.isReady()) left.delete(p); if (!left.size || performance.now() > end) return !left.size; await nap(15); } }
 async function warm() {
-  if (!W.phone || W.quality >= 1) { post ||= new Post(renderer); post.resize(); renderer.setRenderTarget(post.rt); }
   camera(.02); cam.updateMatrixWorld(); scene.updateMatrixWorld(); const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), seen = [];
-  scene.traverseVisible(o => { if (o.isSprite || (o.isMesh || o.isPoints || o.isLine) && (!o.frustumCulled || view.intersectsObject(o))) seen.push(o); });
-  renderer.compile({ traverse: f => seen.forEach(f), traverseVisible() {} }, cam, scene); renderer.setRenderTarget(null);
-  const end = performance.now() + 2000, left = new Set(renderer.info.programs); while (left.size && performance.now() < end) { for (const p of left) if (p.isReady()) left.delete(p); if (left.size) await new Promise(r => setTimeout(r, 15)); }
+  scene.traverseVisible(o => { if (lines(o) && (o.isSprite || !o.frustumCulled || view.intersectsObject(o))) seen.push(o); }); prepare(seen); await built(10000);
+}
+async function furnish() {
+  await nap(1500); const rest = [], done = new Set(); scene.traverse(o => { if (lines(o) && !Array.isArray(o.material) && !done.has(o.material)) { done.add(o.material); rest.push(o); } }); for (let i = 0; i < rest.length; i += 6) { prepare(rest.slice(i, i + 6)); await nap(40); }
+  const poor = CITY.mats, walls = CITY.on.filter(m => poor.includes(m.material)), rich = m => CITY.rich[poor.indexOf(m.material)]; await built(30000);
+  prepare(walls.map(m => Object.create(m, { material: { value: rich(m) } }))); if (await built(120000)) for (const m of walls) m.material = rich(m);
 }
 async function boot() {
   const bar = $('load').firstElementChild, st = (p, t) => { bar.style.width = p + '%'; $('start').textContent = t; return tickUI(); };
@@ -421,7 +429,7 @@ async function boot() {
   radar = makeRadar({ scene, me: () => me, save, store, calm, snd });
   ball = makeBall({ scene, me: () => me, foot: () => foot, cars: () => cars, multi: () => multi, inside: () => inside, pos: P, night: () => uni.night.value, beep: snd.beep, bonk: snd.bonk });
   buildLife(scene, { multi: () => multi.on ? multi : null, pos: P, me: () => me, foot: () => foot?.ride ? null : foot, inside: () => inside, cars: () => multi.on ? [...cars, ...multi.cars()] : cars, night: () => uni.night.value, cam: () => { const d = cam.getWorldDirection(v3); return { x: cam.position.x, z: cam.position.z, fx: d.x, fz: d.z }; } }); gather(scene, m => m.userData.still); makeTraffic(flow()); makePeople(crowd()); for (const t of traffic) spawnTraffic(t, true); for (const p of people) spawnPerson(p, true); setTime(save.time); setQuality(); updateNear(me.s.x, me.s.z, true); resize(); window.claude?.hot?.snapshot?.(() => ({ x: (me || cars[0]).s.x, z: (me || cars[0]).s.z, th: (me || cars[0]).s.th }));
-  await warm(); bar.style.width = '100%'; $('load').hidden = true; $('start').disabled = false; $('start').textContent = 'Drive'; $('start').focus({ focusVisible: false }); requestAnimationFrame(frame); setTimeout(() => snd.prepare(save.car), 300);
+  await warm(); bar.style.width = '100%'; $('load').hidden = true; $('start').disabled = false; $('start').textContent = 'Drive'; $('start').focus({ focusVisible: false }); requestAnimationFrame(frame); setTimeout(() => snd.prepare(save.car), 300); furnish();
 }
 $('start').onclick = () => { if (mode !== 'title') return; mode = 'play'; $('title').hidden = true; $('hud').hidden = false; if (isTouch) document.body.classList.add('touch'); syncTouch(); snd.startAudio(save.vol); camSnap = true; $('start').blur(); setTimeout(() => $('keys').style.opacity = 0, 14000); setInterval(store, 15000); };
 boot().catch(e => { console.error(e); $('start').textContent = 'The game could not load'; $('loadMsg').textContent = /WebGL/i.test(e.message) ? 'This browser has 3D graphics (WebGL) turned off.' : `Reload the page to try again. (${e.message})`; });
