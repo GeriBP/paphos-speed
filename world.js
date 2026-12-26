@@ -222,9 +222,9 @@ const ROADF = `vec2 w=vW.xz; float rd=length(cameraPosition-vW),nr=smoothstep(13
  vec3 c=diffuseColor.rgb*(.72+.50*smoothstep(.25,.75,a3.r)); c*=mix(1.,.38+1.24*as,smoothstep(70.,6.,rd)); c*=.88+.24*b3.g;
  if(vF.w>.99){ float W=floor(vF.z*20.+.5)*.05,x=vF.y*W,ln=W>5.?2.:1.,lw=W/ln,l=fract(vF.y*ln)*lw; float tr=exp(-pow((l-lw*.5+.78)*2.6,2.))+exp(-pow((l-lw*.5-.78)*2.6,2.)); c*=1.-(.13*tr*(.5+b3.r))*nr-.10*exp(-pow((l-lw*.5)*2.2,2.))*b3.b*nr;
   float ed=min(x,W-x); c=mix(c,vec3(.27,.235,.18),.42*smoothstep(.9,.0,ed+(b3.g-.5)*1.2)*(.35+c3.r)*nr);
-  vec2 g=vec2(vF.x/11.,floor(vF.y*ln)),id=floor(g); float h=h21(id+W*7.); if(h>.80){ vec2 p=vec2(fract(g.x)*11.,l),k=vec2(1.2+6.*fract(h*37.),.35+fract(h*91.)*lw*.3),z=vec2(k.x+1.5+fract(h*53.)*3.,min(lw-.15,k.y+.8+fract(h*17.)*1.6)); vec2 q=min(p-k,z-p); float e=min(q.x,q.y),aw=min(awx,.25); float in_=smoothstep(-aw,aw,e); c=mix(c,vec3(.062,.063,.066)*(.55+.9*as),in_*.62*nr); c=mix(c,vec3(.025),(1.-smoothstep(.02,.035+aw,abs(e)))*.6*nr*step(.88,h)); }
+  vec2 g=vec2(vF.x/11.,floor(vF.y*ln)),id=floor(g); float h=h21(id+W*7.); if(h>.80){ vec2 p=vec2(fract(g.x)*11.,l),k=vec2(1.2+6.*fract(h*37.),.35+fract(h*91.)*lw*.3),z=vec2(k.x+1.5+fract(h*53.)*3.,min(lw-.15,k.y+.8+fract(h*17.)*1.6)); vec2 q=min(p-k,z-p); float e=min(q.x,q.y),aw=min(awx,.25); float in_=smoothstep(-aw,aw,e); c=mix(c,vec3(.062,.063,.066)*(.55+.9*as),in_*.34*nr); c=mix(c,vec3(.025),(1.-smoothstep(.012,.02+aw,abs(e+(b3.r-.5)*.05)))*.42*nr*step(.88,h)); }
  }
- { float q2=abs(a3.b-.5+(b3.b-.5)*.12),aw2=fwidth(a3.b)+.0004; c=mix(c,vec3(.03,.03,.032),(1.-smoothstep(aw2*.8,aw2*2.2,q2))*step(.6,a3.r)*.5*smoothstep(60.,15.,rd)); }
+ { float q2=abs(a3.b-.5+(b3.b-.5)*.12),aw2=fwidth(a3.b)+.0004; c=mix(c,vec3(.03,.03,.032),(1.-smoothstep(aw2*.25,aw2*1.1,q2))*smoothstep(.60,.68,a3.r)*.55*smoothstep(45.,8.,rd)); }
  diffuseColor.rgb=c;`;
 function resample(p, step) { const o = [p[0]]; for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(d / step)); for (let k = 1; k <= n; k++) o.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); } return o; }
 let HH = groundH; const onDeck = (x, z) => floorH(x, z, TOP);                // what a ribbon lies on: the ground, or a bridge
@@ -366,10 +366,11 @@ export function updateNear(x, z, force) { for (const n of W.near) n.update(x, z,
 // ---------- shop signs with the real names, drawn as you get close
 const SC = ['#b23a2e', '#1d5fa8', '#2f3e55', '#6b4a2d', '#1f7a5c'];
 export class Signs {
-  constructor(scene) { this.pool = []; this.free = []; this.on = new Map(); this.scene = scene; for (let i = 0; i < 44; i++) { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, .12), new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0 })); m.visible = false; scene.add(m); this.free.push({ c, t, m }); this.pool.push(m); } }
+  constructor(scene) { this.pool = []; this.free = []; this.on = new Map(); this.scene = scene; this.far = W.phone ? 150 : 260; this.k = W.phone ? .5 : 1; for (let i = 0; i < (W.phone ? 50 : 120); i++) { const c = document.createElement('canvas'); c.width = 512 * this.k; c.height = 96 * this.k; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, .12), new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0 })); m.visible = false; scene.add(m); this.free.push({ c, t, m }); this.pool.push(m); } }
   update(x, z) {
-    for (const [s, o] of this.on) if (Math.hypot(s[1] / 10 - x, s[2] / 10 - z) > 135) { o.m.visible = false; this.on.delete(s); this.free.push(o); }
-    let n = 0; for (const s of W.signs) { if (!this.free.length || n > 1) break; if (s.hide || this.on.has(s)) continue; const X = s[1] / 10, Z = s[2] / 10; if (Math.hypot(X - x, Z - z) > 115) continue; const o = this.free.pop(), g = o.c.getContext('2d'); n++;
+    for (const [s, o] of this.on) if (Math.hypot(s[1] / 10 - x, s[2] / 10 - z) > this.far * 1.12) { o.m.visible = false; this.on.delete(s); this.free.push(o); }
+    const D = s => Math.hypot(s[1] / 10 - x, s[2] / 10 - z), L = W.signs.filter(s => !s.hide && !this.on.has(s) && D(s) < this.far).sort((a, b) => D(a) - D(b)); let n = 0;
+    for (const s of L) { if (n > (D(s) < 90 ? 3 : 1)) break; if (!this.free.length) { let w = null; for (const [q, o] of this.on) if (!w || D(q) > D(w[0])) w = [q, o]; if (D(w[0]) < D(s) + 20) break; this.on.delete(w[0]); this.free.push(w[1]); } const X = s[1] / 10, Z = s[2] / 10, o = this.free.pop(), g = o.c.getContext('2d'); n++; g.setTransform(this.k, 0, 0, this.k, 0, 0);
       g.fillStyle = SC[s[5]]; g.fillRect(0, 0, 512, 96); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; let f = 54; do g.font = `700 ${f}px Saira, Arial`; while (g.measureText(s[0]).width > 480 && (f -= 3) > 16); g.fillText(s[0], 256, 50); o.t.needsUpdate = true;
       const w = s[4] / 10; o.m.scale.set(w, w * .1875, 1); o.m.position.set(X, groundH(X, Z) + 3.25, Z); o.m.rotation.y = s[3] / 100; o.m.visible = true; this.on.set(s, o); }
   }

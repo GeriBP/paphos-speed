@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { W, groundH, hashWall, rnd } from './world.js';
 import { C } from './kit.js';
+import { plantGeo, foliage, fit } from './trees.js';
 
 export const LOVE = { x: -304.4, z: 1111, front: [[-298.6, 1109.7], [-304.7, 1111.2], [-309.9, 1110.6]], h: 1.4, wall: .82, deep: 1.5 };   // the wall towards the road, east to west: its middle steps back
 const PI = Math.PI, arc = (cx, cy, rx, ry, a, b, n = 10) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]; });
@@ -25,8 +26,8 @@ export function lovePafos(K, palm) {
   // planter: front, back and end walls, a coping, the soil
   bar(0, L, -.11, .22, -.5, wall, '#f1eee6'); bar(0, L, -deep + .1, .2, -.5, wall, '#efece4'); for (const s of [.1, L - .1]) { const p = at(s, -deep / 2); K.geo(new THREE.BoxGeometry(.2, wall + .5, deep), M4(p.x, y + (wall - .5) / 2, p.z, p.th), C['#efece4']); } bar(.16, L - .16, -deep / 2, deep - .3, -.4, wall - .1, '#5d4a36');
   // geraniums: leaves below, red heads on top
-  const leaf = new THREE.IcosahedronGeometry(.17, 0), head = new THREE.IcosahedronGeometry(.072, 0); let r = 0;
-  for (let s = .4; s < L - .3; s += .26) for (const o of [-.4, -1.28]) { const j = r++, p = at(s + (rnd(j, 1) - .5) * .22, o + (rnd(j, 2) - .5) * .2), g = ['#4f7a35', '#5f8a3c', '#41692f'][j % 3]; K.geo(leaf, M4(p.x, y + wall + .02 + rnd(j, 3) * .08, p.z, j), C[g]); if (rnd(j, 4) < .62) for (let k = 0; k < 3; k++) K.geo(head, M4(p.x + (rnd(j, k + 5) - .5) * .26, y + wall + .2 + rnd(j, k + 9) * .12, p.z + (rnd(j, k + 13) - .5) * .26, k), C[['#c81e2a', '#b3141f', '#dd3440'][k]]); }
+  { const P = []; let r = 0; for (let s = .36; s < L - .28; s += .24) for (const o of [-.42, -.82, -1.24]) { const j = r++, p = at(s + (rnd(j, 1) - .5) * .16, o + (rnd(j, 2) - .5) * .16); P.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, y + wall - .1, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rnd(j, 3) * 6.28, 0)), new THREE.Vector3().setScalar(.95 + rnd(j, 4) * .45))); }
+    const m = fit({ m: new THREE.InstancedMesh(plantGeo('geran'), foliage(), P.length) }).m; P.forEach((q, i) => m.setMatrixAt(i, q)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); W.scene.add(m); }
   // slatted bench on dark brackets, along the wall
   const b0 = 1.5, b1 = L - .35; for (let i = 0; i < 6; i++) bar(b0, b1, .07 + i * .08, .062, .41, .455, i % 2 ? '#8a5a3c' : '#7d5035'); bar(b0, b1, .5, .03, .33, .41, '#2b2b2d'); for (let s = b0 + .1; s < b1; s += 1.45) { const p = at(s, .24); K.geo(new THREE.BoxGeometry(.05, .08, .5), M4(p.x, y + .37, p.z, p.th), C['#2b2b2d']); }
   // the letters, read from the road, on a white base that rises out of the flowers

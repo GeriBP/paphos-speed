@@ -20,8 +20,8 @@ export function hand(fist) {
     const th = fist ? [[.012, .056, -.026, .0125], [.004, .029, -.0465, .0122], [-.0085, .008, -.0525, .0106], [-.0225, -.009, -.0475, .0092]] : [[.012, .056, -.024, .0125], [.003, .03, -.043, .0118], [-.003, .008, -.053, .0098], [-.006, -.011, -.055, .0084]];
     const s = (x, y, z) => {
       let d = cap(x, y, z / 1.32, [.019, .15, 0], [.018, .083, 0], .0265, .0205); d = sm(d, rbox(x - .0178 - (z * z) * -2.2, y - .042, z * (1 - (y - .02) * 1.6) + .001, .0128, .035, .0405, .0125), .022);
-      const chain = (c, k, e) => { for (let i = 0; i < c.length - 1; i++) { const a = c[i], b = c[i + 1]; e = i ? sm(e, cap(x, y, z, a, b, a[3], b[3]), .003) : cap(x, y, z, a, b, a[3], b[3]); } return e; };
-      let f = 1; for (const c of fing) { const e = chain(c); f = f === 1 ? e : sm(f, e, .0022); } d = sm(d, f, .009); d = sm(d, chain(th), .012); d = sm(d, cap(x, y, z, [.008, .06, -.018], [.006, .03, -.034], .0125, .011), .014);                          // the ball of the thumb
+      const chain = (c, k, e) => { for (let i = 0; i < c.length - 1; i++) { const a = c[i], b = c[i + 1]; e = i ? sm(e, cap(x, y, z, a, b, a[3], b[3]), fist ? .009 : .003) : cap(x, y, z, a, b, a[3], b[3]); } return e; };
+      let f = 1; for (const c of fing) { const e = chain(c); f = f === 1 ? e : sm(f, e, fist ? .0045 : .0022); } d = sm(d, f, .009); d = sm(d, chain(th), .012); d = sm(d, cap(x, y, z, [.008, .06, -.018], [.006, .03, -.034], .0125, .011), .014);                          // the ball of the thumb
       for (const [z0] of F4) { const q = Math.hypot(x - (fist ? .031 : .0275), y - .0185, z - z0) - .0035; d = sm(d, q, .007); } return d; };                       // knuckles
     const m = surface(s, [-.045, -.075, -.075], [.06, .125, .062], fist ? .0044 : .0066), tips = [...fing, th].map(c => c.at(-1));
     // how light each point is: nails a little lighter, folds between the fingers and at the joints a little darker and redder

@@ -72,7 +72,7 @@ THREE.ShaderMaterial.prototype.onBeforeCompile = s => { if (s.fragmentShader.inc
   #endif
   RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   #ifdef LEAF
-  { float th=max(0.,.35-dot(geometryNormal,directLight.direction)),bk=pow(max(0.,-dot(geometryViewDir,directLight.direction)),4.); reflectedLight.directDiffuse+=directLight.color*material.diffuseColor*vec3(1.,1.05,.42)*(.10*th+.16*bk); }
+  { float th=max(0.,.35-dot(geometryNormal,directLight.direction)),bk=pow(max(0.,-dot(geometryViewDir,directLight.direction)),4.); float lf=smoothstep(-.004,.012,material.diffuseColor.g-material.diffuseColor.r); th*=lf; bk*=lf; reflectedLight.directDiffuse+=directLight.color*material.diffuseColor*vec3(1.,1.05,.42)*(.10*th+.16*bk); }
   #endif
   }
   { vec3 gW=cameraPosition+vAir,gN=inverseTransformDirection(geometryNormal,viewMatrix); reflectedLight.directDiffuse+=lampLight(gW,gN)*BRDF_Lambert(material.diffuseColor); }
@@ -112,7 +112,7 @@ const cloudImage = k => imgs[k] ||= new Promise(r => { const i = new Image(); i.
 const LOOK = {
   day: { sky: [1.02, 1.2, 1.42], sun: [1, 1.01, 1.06], cloud: [1, 1, 1.02], fill: 1.42, grey: .55, ex: .88, lamps: 0, add: 1 },
   sunset: { sky: [1.02, 1.05, 1.1], sun: [1, 1.13, 1.75], cloud: [.92, .96, 1.5], fill: 2.9, grey: .25, ex: .98, lamps: .16, add: 1 },
-  night: { sky: [1.25, .98, .68], sun: [.66, .66, .66], cloud: [.42, .42, .40], fill: 1.0, grey: .3, ex: 2.6, lamps: .55, add: 2.2 },
+  night: { sky: [1.25, .98, .68], sun: [.66, .66, .66], cloud: [.42, .42, .40], fill: 1.0, grey: .3, ex: 2.6, lamps: .36, add: 2.2 },
 };
 // time of day k: fills every shared value; resolves when the clouds are in
 export function useSky(k, probe) {
