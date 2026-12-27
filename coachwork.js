@@ -61,6 +61,7 @@ export function workshop(M, AX, WR) {
   const curvePts = (P, n = 24) => new THREE.CatmullRomCurve3(P.map(p => new V3(...p)), false, 'centripetal').getPoints(n).map(p => p.toArray());
 
   // S: plan [[x, z] nose to tail], H(x, z) height, Rx(z), Ry(z) shoulder radius, low(z) lower edge, tuck(y, z) inward offset below the shoulder, hole(x, z), brk: sharpness of the shoulder line
+  // flow: the rolled upper edge follows the side where that leans in, instead of standing out over it
   function skin(S) {
     const P = spline(S.plan, 300), n = P.length - 1, L = P.map((p, i) => i ? Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0).map((s => v => s += v)(0)), zn = P[0][1], zt = P[n][1];
     const iA = P.findIndex(p => p[1] > S.fan[0]), iB = P.findIndex(p => p[1] > S.fan[1]), nm = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }); nm[0] = [0, 1]; nm[n] = [0, -1];
@@ -68,7 +69,7 @@ export function workshop(M, AX, WR) {
     const half = idx.map(i => {
       const [px, pz] = P[i], [nx, nz] = nm[i], rx = S.Rx(pz), ry = S.Ry(pz), cz = i < iA ? lerp(zn + S.Rx(zn), S.fan[0], (L[i] / L[iA]) ** 1.3) : i > iB ? lerp(zt - S.Rx(zt), S.fan[1], ((L[n] - L[i]) / (L[n] - L[iB])) ** 1.3) : pz, ix = Math.max(0, px + nx * rx), iz = pz + nz * rx, row = [], ys = S.H(px, pz) - ry, yb = Math.min(S.low(pz), ys - .02);
       for (let k = 0; k < NS; k++) { const y = lerp(yb, ys, k / NS), o = S.tuck(y, pz); row.push([Math.max(0, px + nx * o), y, pz + nz * o]); }
-      for (let k = 0; k <= NR; k++) { const f = lerp(ph0, Math.PI / 2, k / NR), d = rx * (1 - Math.cos(f)) / (1 - Math.cos(Math.PI / 2)) , t = (d - rx * (1 - Math.cos(ph0))) / (rx * Math.cos(ph0)), x = lerp(px, ix, t), z = lerp(pz, iz, t); row.push([x, S.H(x, z) - ry * (1 - (Math.sin(f) - Math.sin(ph0)) / (1 - Math.sin(ph0))), z]); }
+      for (let k = 0; k <= NR; k++) { const f = lerp(ph0, Math.PI / 2, k / NR), d = rx * (1 - Math.cos(f)) / (1 - Math.cos(Math.PI / 2)) , t = (d - rx * (1 - Math.cos(ph0))) / (rx * Math.cos(ph0)), o = S.flow ? S.tuck(ys, pz) : 0, x = lerp(Math.max(0, px + nx * o), ix, t), z = lerp(pz + nz * o, iz, t); row.push([x, S.H(x, z) - ry * (1 - (Math.sin(f) - Math.sin(ph0)) / (1 - Math.sin(ph0))), z]); }
       for (let k = 1; k <= NT; k++) { const t = k / NT, x = lerp(ix, 0, t), z = lerp(iz, cz, t); row.push([x, S.H(x, z), z]); } return row;
     });
     const rows = half.map(h => [...h, ...h.slice(0, -1).reverse().map(q => [-q[0], q[1], q[2]])]), c = (i, j) => [0, 2].map(k => (rows[i][j][k] + rows[i + 1][j][k] + rows[i][j + 1][k] + rows[i + 1][j + 1][k]) / 4), N = rows[0].length - 1;
@@ -90,9 +91,10 @@ export function workshop(M, AX, WR) {
   }
   // wheel arches: cut, rolled lip and dark well
   function arches(shell, A, x, lipM = M.paint) {
-    for (const a of AX) sides(s => { const F = frame([s * x, WR, a], [s, 0, 0]), P = []; for (let i = 0; i <= 30; i++) { const t = i / 30 * Math.PI; P.push([Math.cos(t) * A, Math.sin(t) * A]); } P.push([-A, -.3], [A, -.3]); const o = opening(shell, F, P, .04, .3); shell = o.g; const L = o.loop.filter(p => p[1] > -.14), k = L.findIndex((p, i) => i && Math.hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]) > .1), arc = k > 0 ? [...L.slice(k), ...L.slice(0, k)] : L;
-      add(crease(sheet(arc.map(p => { const l = Math.hypot(p[0], Math.max(0, p[1])) || 1, ux = p[0] / l, uy = Math.max(0, p[1]) / l; return [[.012, .0005], [.003, .006], [-.006, .004], [-.008, -.05]].map(([o, h]) => out(F, [p[0] + ux * o, p[1] + uy * o, p[2] + h])); })), 40), lipM);
-      const R = []; for (let i = 0; i <= 16; i++) { const t = i / 16 * Math.PI; R.push([[s * (x - .05), WR + Math.sin(t) * (A + .004), a + Math.cos(t) * (A + .004)], [s * .48, WR + Math.sin(t) * A, a + Math.cos(t) * A]]); } add(sheet(R), M.black); { const w = new THREE.Shape(), lo = -WR * .42; w.moveTo(-A, lo); w.lineTo(A, lo); w.absarc(0, 0, A, 0, Math.PI, false); w.closePath(); const g = new THREE.ShapeGeometry(w, 20); g.deleteAttribute('uv'); add(g, M.black, s * .48, WR, a, 0, s * Math.PI / 2); } });
+    for (const a of AX) sides(s => { const F = frame([s * x, WR, a], [s, 0, 0]), P = []; for (let i = 0; i <= 30; i++) { const t = i / 30 * Math.PI; P.push([Math.cos(t) * A, Math.sin(t) * A]); } P.push([-A, -.3], [A, -.3]); const o = opening(shell, F, P, .04, .3); shell = o.g; const low = [1, 1]; { const q = shell.attributes.position; for (let i = 0; i < q.count; i++) { const d = q.getZ(i) - a, l = Math.abs(d); if (q.getX(i) * s > x - .2 && l > A - .02 && l < A + .06) low[+(d > 0)] = Math.min(low[+(d > 0)], q.getY(i)); } }      // the lip ends where the bodywork ends in front of and behind the wheel
+      const foot = p => Math.max(-.14, low[+(out(F, p)[2] > a)] - WR), L = o.loop.filter(p => p[1] > foot(p) - .035).map(p => [p[0], Math.max(p[1], foot(p)), p[2]]), k = L.findIndex((p, i) => i && Math.hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]) > .1), arc = k > 0 ? [...L.slice(k), ...L.slice(0, k)] : L;
+      add(crease(sheet(arc.map(p => { const l = Math.hypot(p[0], Math.max(0, p[1])) || 1, ux = p[0] / l, uy = Math.max(0, p[1]) / l; return [[.012, .0005], [.003, .006], [-.006, .004], [-.008, -.08]].map(([o, h]) => out(F, [p[0] + ux * o, p[1] + uy * o, p[2] + h])); })), 40), lipM);
+      const R = []; for (let i = 0; i <= 16; i++) { const t = i / 16 * Math.PI; R.push([[s * (x - .075), WR + Math.sin(t) * (A + .004), a + Math.cos(t) * (A + .004)], [s * .48, WR + Math.sin(t) * A, a + Math.cos(t) * A]]); } add(sheet(R), M.black); { const w = new THREE.Shape(), lo = -WR * .42; w.moveTo(-A, lo); w.lineTo(A, lo); w.absarc(0, 0, A, 0, Math.PI, false); w.closePath(); const g = new THREE.ShapeGeometry(w, 20); g.deleteAttribute('uv'); add(g, M.black, s * .48, WR, a, 0, s * Math.PI / 2); } });
     return shell;
   }
   const wheels = [];
@@ -179,10 +181,30 @@ export function workshop(M, AX, WR) {
   // a skirt or lip from rows of points, closed at both ends
   const closed = (rows, deg = 24) => crease(join([[sheet(rows)], ...[rows[0], rows.at(-1)].map(r => { const c = [0, 1, 2].map(k => r.reduce((q, p) => q + p[k], 0) / r.length); return [sheet([r, r.map(p => p.map((v, k) => lerp(v, c[k], .999)))])]; })]), deg);
   // a rear lamp with a picture of its lenses: u runs from the inner to the outer end, v from the lower to the upper edge. glow is the part that shines
-  function picture(shell, F, poly, s, tex, glow, { proud = .003, rim = .006 } = {}) {
+  function picture(shell, F, poly, s, tex, glow, { proud = .003, rim = .006, mat } = {}) {
     const o = opening(shell, F, poly, .014, .45), A = o.loop.map(p => p[0]), B = o.loop.map(p => p[1]), f = Math.sign(F.u.x) === Math.sign(s) ? 1 : -1, a0 = f > 0 ? Math.min(...A) : Math.max(...A), a1 = f > 0 ? Math.max(...A) : Math.min(...A), b0 = Math.min(...B), b1 = Math.max(...B), p = o.piece.attributes.position, uv = new Float32Array(p.count * 2);
     for (let i = 0; i < p.count; i++) { const q = into(F, [p.getX(i), p.getY(i), p.getZ(i)]); uv[i * 2] = (q[0] - a0) / (a1 - a0); uv[i * 2 + 1] = (q[1] - b0) / (b1 - b0); p.setXYZ(i, p.getX(i) + F.n.x * proud, p.getY(i) + F.n.y * proud, p.getZ(i) + F.n.z * proud); } o.piece.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    M.rear ||= new THREE.MeshPhysicalMaterial({ map: tex, emissiveMap: glow, emissive: 0xff2018, emissiveIntensity: .1, roughness: .14, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }); add(o.piece, M.rear); if (rim) edge(F, o.loop, M.black, rim, proud + .0015); return o.g;
+    if (!mat) M.rear ||= new THREE.MeshPhysicalMaterial({ map: tex, emissiveMap: glow, emissive: 0xff2018, emissiveIntensity: .1, roughness: .14, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }); add(o.piece, mat || M.rear); if (rim) edge(F, o.loop, M.black, rim, proud + .0015); return o.g;
+  }
+
+  // points on the outside of a corner of the body, seen from an axis inside it. axes: [x, y, z] of each row; n: points from the back (0) to the side (1); returns rows for lens
+  function wrap(shapes, axes, n, s, proud = .01) {
+    const T = [], lo = axes.reduce((a, p) => a.map((v, i) => Math.min(v, p[i] * (i ? 1 : s))), [9, 9, 9]), y1 = Math.max(...axes.map(p => p[1]));
+    for (const g of shapes) { const p = g.attributes.position, I = g.index, N = I ? I.count : p.count, at = i => I ? I.getX(i) : i; for (let i = 0; i < N; i += 3) { const t = [0, 1, 2].map(k => { const j = at(i + k); return [p.getX(j) * s, p.getY(j), p.getZ(j)]; }); if (t.some(q => q[0] > lo[0] - .05) && t.some(q => q[2] > lo[2] - .05) && t.some(q => q[1] > lo[1] - .01) && t.some(q => q[1] < y1 + .01)) T.push(t); } }
+    const D = axes.map(([x, y, z]) => Array.from({ length: n }, (_, k) => { const a = k / (n - 1) * Math.PI / 2, dx = Math.sin(a), dz = Math.cos(a), X = x * s; let far = 0;      // the plane at height y cuts each triangle in a line; the ray meets that line
+      for (const t of T) { const e = []; for (let i = 0; i < 3; i++) { const p = t[i], q = t[(i + 1) % 3]; if ((p[1] - y) * (q[1] - y) < 0) { const u = (y - p[1]) / (q[1] - p[1]); e.push([p[0] + (q[0] - p[0]) * u - X, p[2] + (q[2] - p[2]) * u - z]); } } if (e.length < 2) continue; const [p, q] = e, c0 = p[0] * dz - p[1] * dx, c1 = q[0] * dz - q[1] * dx; if (c0 * c1 > 0 || c0 === c1) continue; const u = c0 / (c0 - c1), d = (p[0] + (q[0] - p[0]) * u) * dx + (p[1] + (q[1] - p[1]) * u) * dz; if (d > far) far = d; }
+      return far; })).map((r, j, D) => r.map((d, k) => Math.max(d, D[Math.max(0, j - 1)][k], D[Math.min(D.length - 1, j + 1)][k])));
+    const J = axes.length; let E = D.map(r => [...r]); for (let n = 0; n < 24; n++) E = E.map((r, j) => r.map((d, k) => Math.max(D[j][k], (E[Math.max(0, j - 1)][k] + E[Math.min(J - 1, j + 1)][k] + r[Math.max(0, k - 1)] + r[Math.min(r.length - 1, k + 1)]) / 4)));      // drawn tight over steps, never inside the body
+    return axes.map(([x, y, z], j) => E[j].map((d, k) => { const a = k / (n - 1) * Math.PI / 2; return [x + s * Math.sin(a) * (d + proud), y, z + Math.cos(a) * (d + proud)]; }));
+  }
+
+  // a tall lamp that stands proud of the body, over the join of roof and side. rows: from top to bottom, each from the inner to the outer edge, [x, y, z]
+  function lens(rows, tex, glow) {
+    const N = rows[0].length, K = rows.length, s = Math.sign(rows[0][0][0]), y0 = rows[K - 1][0][1], y1 = rows[0][0][1], uv = [], I = [], g = new THREE.BufferGeometry();
+    for (const r of rows) for (let k = 0; k < N; k++) uv.push(k / (N - 1), (r[k][1] - y0) / (y1 - y0)); for (let j = 0; j + 1 < K; j++) for (let k = 0; k + 1 < N; k++) { const a = j * N + k, b = a + N; I.push(...(s > 0 ? [a, b, b + 1, a, b + 1, a + 1] : [a, b + 1, b, a, a + 1, b + 1])); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(rows.flat(2), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(I); g.computeVertexNormals();
+    M.rear ||= new THREE.MeshPhysicalMaterial({ map: tex, emissiveMap: glow, emissive: 0xff2018, emissiveIntensity: .1, roughness: .14, clearcoat: 1, clearcoatRoughness: .03, side: THREE.DoubleSide }); add(g, M.rear);
+    const rim = [...rows.map(r => r[0]), ...rows[K - 1].slice(1), ...rows.slice(0, -1).reverse().map(r => r[N - 1]), ...rows[0].slice(1, -1).reverse()]; rim.push(rim[0]); add(sheet([rim, rim.map(([x, y, z]) => [x - s * .02, y, z - .03])]), M.black);
   }
 
   // air scoop on a bonnet whose height is TOP(x, z): z its front edge, l length, w half width at the mouth and behind it, h height
@@ -218,5 +240,5 @@ export function workshop(M, AX, WR) {
     const pose = (s, a) => { wheels.forEach(w => { w.spin.rotation.x = -s.spin * w.dir; if (w.front) w.steer.rotation.y = s.steer; }); c.wheelS.rotation.z = a.wheel ?? s.steer * 6; M.tail.emissiveIntensity = a.brake ? 3.6 : a.lights ? 1.7 : .12; if (M.rear) M.rear.emissiveIntensity = a.brake ? 3.2 : a.lights ? 1.3 : .1; M.bulb.emissiveIntensity = a.lights && !a.inside ? 3 : .05; M.bulb.color.setHex(a.inside ? 0x0c0d0f : a.lights ? 0xc9d2d8 : 0x6f7b85); M.refl.color.setHex(a.inside ? 0x0c0d0f : 0xaab2b8); const G = [[0, 0], [-1, -1], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 1]][a.gear] || [0, 0]; c.lever.rotation.set(G[1] * .16, 0, -G[0] * .16); c.hb.rotation.x = a.hand ? .42 : 0; glassG.visible = !a.inside; if (a.inside) c.gauges(s.rpm, s.speed * 3.6); o.move?.(s, a); };
     return { group: car, body, cab, glassG, wheels, pose, mats: { paint: M.paint, tail: M.tail, bulb: M.bulb }, column: c.col, ...o };
   }
-  return { car, body, cab, glassG, add, inside, sides, opening, recess, edge, decal, seam, put, curvePts, skin, canopy, arches, wheelSet, plates, headlamp, hexes, badge, closed, picture, scoop, lining, cowl, grille, mirrorsAt, cabin, bench, house, finish };
+  return { car, body, cab, glassG, add, inside, sides, opening, recess, edge, decal, seam, put, curvePts, skin, canopy, arches, wheelSet, plates, headlamp, hexes, badge, closed, picture, wrap, lens, scoop, lining, cowl, grille, mirrorsAt, cabin, bench, house, finish };
 }
