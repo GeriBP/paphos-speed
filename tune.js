@@ -95,3 +95,6 @@ export function unpack(s) {
   const l = C36.indexOf(s[LOOKS.length]), e = C36.indexOf(s[LOOKS.length + 1]); if (l < 0 || e < 0 || e > 5) return null; o.low = (l - 18) * .005; o.exh = e % 3; o.al = e > 2; return o;
 }
 export const lookOf = t => unpack(pack(t));
+// the parts under the skin, for a friend who drives your car: the numbers in the order of stock()
+export const packAll = t => Object.keys(stock()).map(k => t[k] || 0);
+export const unpackAll = a => clean(Array.isArray(a) ? Object.fromEntries(Object.keys(stock()).map((k, i) => [k, a[i]])) : null);

@@ -28,7 +28,7 @@ export const RIDES = {
   gc8: { make: makeGC8, name: 'Subaru Impreza 22B Rally', short: 'Impreza 22B', year: 1998, facts: ['450 hp, 2.2 turbo flat four with anti-lag', 'Four-wheel drive, 1,270 kg'], accel: 3.7, top: 260, feel: 'Lighter and livelier than the Evo, turns in on the lift' },
   wagon: { make: makeWagon, name: 'Subaru Impreza WRX Wagon', short: 'WRX Wagon', year: 2002, facts: ['218 hp, 2.0 turbo flat four', 'Four-wheel drive, 1,505 kg'], accel: 6.2, top: 225, feel: 'The boxer beat with room for a dog. Softer than the STI, sure-footed on any road' },
   golfr: { make: makeGolfR, name: 'Volkswagen Golf R', short: 'Golf R', year: 2021, facts: ['320 hp, 2.0 turbo, 7-speed DSG', 'Four-wheel drive, 1,551 kg'], accel: 4.7, top: 250, feel: 'Quick and calm, shifts in a blink and grips everywhere' },
-  hilux: { make: makeHilux, name: 'Toyota Hilux 3.0', short: 'Toyota Hilux', year: 2012, facts: ['171 hp, 3.0 turbo diesel', 'Four-wheel drive, 1,920 kg'], accel: 12.1, top: 170, feel: 'Tall and slow to turn, goes anywhere' },
+  hilux: { make: makeHilux, name: 'Toyota Hilux 3.0', short: 'Toyota Hilux', year: 2012, facts: ['171 hp, 3.0 turbo diesel', 'Four-wheel drive, 1,920 kg, friends can ride in the bed'], accel: 12.1, top: 170, feel: 'Tall and slow to turn, goes anywhere with friends in the back' },
 };
 // colours to choose from; the first eight are those of the friends' games, in the same order
 export const COLOURS = [['Blue', '#1c4590'], ['Red', '#9e1219'], ['Yellow', '#d39a0c'], ['Green', '#0f5f38'], ['Orange', '#e06c00'], ['Purple', '#43207a'], ['White', '#d9dde0'], ['Black', '#0b0c0f'], ['Silver', '#b0b5b9'], ['Grey', '#4c5257'], ['Light blue', '#4f86ad'], ['Sand', '#a08c66']];
@@ -60,7 +60,8 @@ function paint(q) {
       { vec3 sc=mix(vec3(1.),dot(gSunC,vec3(.2126,.7152,.0722))/max(gSunC,vec3(1e-3)),.55*(1.-gAir.y)); sc=min(sc,vec3(3.)); reflectedLight.directDiffuse*=sc; reflectedLight.directSpecular*=mix(vec3(1.),sc,.7); }   // a low orange sun would turn grey paint to bronze: the eye corrects for that`); };
 }
 // takes a car that is no longer driven out of memory; it is built again when it is chosen again
-export function forget(kind) { const m = built[kind]; if (!m) return; delete built[kind]; m.driver?.drop(); m.driver?.group.removeFromParent(); m.group.traverse(o => { o.geometry?.dispose(); for (const q of [].concat(o.material || [])) for (const k in q) if (q[k]?.isTexture && q[k] !== q.envMap) q[k].dispose(); }); }
+export function forget(kind) { const m = built[kind]; if (!m) return; delete built[kind]; scrap(m); }
+export function scrap(m) { m.driver?.drop(); m.driver?.group.removeFromParent(); m.group.traverse(o => { o.geometry?.dispose(); for (const q of [].concat(o.material || [])) for (const k in q) if (q[k]?.isTexture && q[k] !== q.envMap) q[k].dispose(); }); }
 export const ride = kind => { if (!built[kind]) { built[kind] = build(kind); repaint(kind); } return built[kind]; };
 
 // the picker: one card per car, used on the start screen and in the game

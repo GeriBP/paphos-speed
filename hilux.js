@@ -103,6 +103,6 @@ export function makeHilux() {
   // riding in the bed: y floor, x free half width, z front and back wall, rail height of the side walls. at: feet (stand) or seat (sit); th: turn about Y, 0 looks ahead; hold: where a hand goes
   const bed = { y: FLOOR + .01, x: W - .015, z: [z0 + .04, z1 - .02], rail: TOP + .015, spots: [
     { at: [.3, FLOOR + .01, 1.6], th: 0, pose: 'stand', hold: [.3, 1.915, 1.3] }, { at: [-.3, FLOOR + .01, 1.6], th: 0, pose: 'stand', hold: [-.3, 1.915, 1.3] },
-    { at: [.53, FLOOR + .01, 2.15], th: Math.PI / 2, pose: 'sit', hold: [.75, TOP + .015, 2.25] }, { at: [-.53, FLOOR + .01, 2.4], th: -Math.PI / 2, pose: 'sit', hold: [-.75, TOP + .015, 2.3] } ] };
+    { at: [.53, FLOOR + .01, 2.08], th: Math.PI / 2, pose: 'sit', hold: [.75, TOP + .015, 2.2] }, { at: [-.53, FLOOR + .01, 2.3], th: -Math.PI / 2, pose: 'sit', hold: [-.75, TOP + .015, 2.05] } ] };
   return S.finish(c, { eye: [.37, 1.595, -.22], L: 3.085, seat: { hip: [.975, -.09], pedal: [.71, -.72] }, bed });
 }

@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { W, groundH, floorH, levelOf } from './world.js';
 import { avatar, wear as clothe, bin, tidy, myLook } from './avatar.js';
 import { makeDriver } from './driver.js';
+import { makeStander } from './rider.js';
 import { traffic, makeTraffic, lifeClock, adoptTraffic } from './life.js';
 import { mix, isHex, bright } from './mixer.js';
-import { pack, unpack } from './tune.js';
+import { pack, unpack, packAll, unpackAll, lookOf } from './tune.js';
 import { dress, undress } from './dress.js';
 import { bare } from './mirror.js';
 import { readLap } from './circuit.js';
@@ -28,7 +29,7 @@ function settle(o, p, dt, k = 9) { const f = Math.exp(-dt * k); o.ex *= f; o.ez 
 function heard(o, p) { if (o.X === undefined || Math.hypot(o.X - p[0], o.Z - p[1]) > 12) { o.ex = o.ez = o.et = 0; } else { o.ex = o.X - p[0]; o.ez = o.Z - p[1]; o.et = angd(p[2], o.T); } }
 
 export function makeMulti(G) {
-  let net = null, host = false, busy = '', note = '', off = null, seq = 0, sendT = 0, uiT = 0, slot = 0, takeT = 0, hostId = null, lastT = null, race = null, mine = null, hits = [], hitSeq = 0, seen = new Map(), started = 0, goneKey = '', lastRes = null, fresh = false, ask = null, reply = null, tried = new Map();
+  let net = null, host = false, busy = '', note = '', off = null, seq = 0, sendT = 0, uiT = 0, slot = 0, takeT = 0, hostId = null, lastT = null, race = null, mine = null, hits = [], hitSeq = 0, seen = new Map(), started = 0, goneKey = '', lastRes = null, fresh = false, ask = null, reply = null, tried = new Map(), loan = null;
   const R = new Map(), bodies = [], walkers = [], riders = new Map(), M = { get on() { return !!net; }, get friends() { return !!net && R.size > 0; }, get puppet() { return !!net && !host; }, cars: () => bodies, walkers: () => walkers, get remotes() { return R; }, get host() { return host; }, get race() { return race; }, get ghosts() { return !!net && race?.ph === 1 && !race.z && !!mine && !mine.out; }, get net() { return net; } };
 
   // ---------- the other players' cars and people
@@ -72,7 +73,7 @@ export function makeMulti(G) {
     if (d.u !== p.u) { p.u = d.u; p.hero = tidy(d.u); if (p.body) clothe(p.body, p.hero); for (const v of p.cars.values()) v.near?.driver?.wear(p.hero); }   // what this player looks like
     if (name !== p.name || sl !== p.slot) { p.name = name; p.slot = sl; if (p.tag) { G.scene.remove(p.tag); p.tag.material.map.dispose(); p.tag.material.dispose(); } p.tag = tag(name, look(sl).ui); p.tag.visible = false; G.scene.add(p.tag); }
     if (Array.isArray(d.r)) p.race = { id: num(d.r[0], 0, 1e15), gate: num(d.r[1], 0, 999), left: num(d.r[2], 0, 1e6), t: d.r[3] === null ? null : num(d.r[3], 0, 1e5), out: !!d.r[4], q: Number.isFinite(d.r[5]) ? num(d.r[5], -1, 1e4) : null }; else p.race = null;
-    p.ask = Array.isArray(d.q) ? [num(d.q[0], 0, 1e15), num(d.q[1], 0, 1e9), num(d.q[2], 0, 999) | 0, G.owns(String(d.q[3])) ? String(d.q[3]) : null] : null; p.reply = Array.isArray(d.a) ? [num(d.a[0], 0, 1e15), num(d.a[1], 0, 2) | 0] : null; const v = d.v, ride = Array.isArray(v) && typeof v[0] === 'string' ? [v[0].slice(0, 64), num(v[1], 0, NOCAR - 1) | 0] : null, was = p.ride?.[0] === net.me; if (ride?.[0] === net.me !== was && p.seen) G.toast(was ? `${p.name} got out` : `${p.name} got in with you`); p.ride = ride; p.seen = 1; p.b = d.b; p.gone = Array.isArray(d.g) ? d.g.slice(0, 12).filter(Number.isInteger) : [];
+    p.ask = Array.isArray(d.q) ? [num(d.q[0], 0, 1e15), num(d.q[1], 0, 1e9), num(d.q[2], 0, 999) | 0, G.owns(String(d.q[3])) ? String(d.q[3]) : null] : null; p.reply = Array.isArray(d.a) ? [num(d.a[0], 0, 1e15), num(d.a[1], 0, 2) | 0] : null; const v = d.v, ride = Array.isArray(v) && typeof v[0] === 'string' ? [v[0].slice(0, 64), num(v[1], 0, NOCAR - 1) | 0, num(v[2], 0, 20) | 0] : null, my = myCar(), mineToo = r => !!r && same(r, my), was = mineToo(p.ride); p.parts = d.x; readLoan(p, d.z); if (mineToo(ride) !== was && p.seen) G.toast(was ? `${p.name} got out` : `${p.name} got in with you`); p.ride = ride; p.seen = 1; p.b = d.b; p.gone = Array.isArray(d.g) ? d.g.slice(0, 12).filter(Number.isInteger) : [];
     const s = d.s; if (Array.isArray(s) && s[0] !== p.t && s.length >= 12) {
       p.seenT = performance.now() / 1000; p.t = s[0]; const o = p.st ||= {}; Object.assign(o, { t: num(s[0], 0, 1e9), i: num(s[1], 0, NOCAR), kind: String(s[2]).slice(0, 12), color: /^[0-9a-f]{6}$/.test(s[3]) ? '#' + s[3] : '#cccccc', x: num(s[4], W.x0, W.x1), z: num(s[5], W.z0, W.z1), th: num(s[6], -1e4, 1e4), wx: num(s[7], -120, 120), wz: num(s[8], -120, 120), r: num(s[9], -8, 8), steer: num(s[10], -.7, .7), f: num(s[11], 0, 255) | 0, rpm: num(s[12], 0, 500) * 20, load: num(s[13], 0, 10) / 10, skid: num(s[14], 0, 10) / 10 }); o.th = angd(0, o.th);
       if (!!(o.f & FOOT) !== p.foot) { p.foot = !!(o.f & FOOT); o.X = undefined; } heard(o, ahead(o, net.clk() - o.t)); if (host) net.stamp(p.id, d.p);
@@ -82,13 +83,17 @@ export function makeMulti(G) {
   }
   function showPeer(p, dt) {
     const o = p.st; if (!o) return; settle(o, ahead(o, net.clk() - o.t), dt); let hx = o.X, hz = o.Z, hy;
-    for (const [i, v] of p.cars) if (p.foot || i !== o.i) { if (v.near?.driver) v.near.driver.group.visible = false; if (!v.rest) continue; v.s.wx = v.s.wz = 0; pose(v, ...v.rest, 0, false, false, dt); bodies.push(v); }
+    for (const [i, v] of p.cars) if (p.foot || i !== o.i) {
+      const h = holder([p.id, i]); if (h?.p && h.busy) continue; if (v.near?.driver) v.near.driver.group.visible = false; if (h && h.busy) { v.g.visible = false; continue; }   // somebody else drives it: drawn with that player, or as your own car when that is you
+      const at = h ? h.at : v.rest; if (!at) continue; v.s.wx = v.s.wz = 0; pose(v, ...at, 0, false, false, dt); bodies.push(v);
+    }
     if (p.ride) { if (p.body) p.body.visible = false; return; }             // sits in somebody's car: see showRiders
     if (p.foot) {
       if (!p.body) { p.body = avatar(p.hero); G.scene.add(p.body); } const sp = Math.hypot(o.wx, o.wz); hy = groundH(o.X, o.Z) + W.up(o.X, o.Z); p.body.visible = true; p.body.position.set(o.X, hy, o.Z); p.body.rotation.y = o.T; if (sp > .15) p.body.userData.move(dt, sp); else p.body.userData.idle(net.clk(), 0); const E = p.act; let low = 0; if (E) low = act(p.body, E[0], Math.max(0, net.clk() - E[1]), E[2], (x, z) => groundH(x, z) + W.up(x, z)); else rest(p.body); walkers.push({ x: o.X, z: o.Z }); hy += 2 - 1.1 * low;
     } else {
-      if (p.body) p.body.visible = false; const v = vehicle(p, o.i, o.kind, o.color), q = v.near; v.s.wx = o.wx; v.s.wz = o.wz; if (net.clk() - o.t > .9) v.s.wx = v.s.wz = 0; v.rest = null; const thin = M.ghosts && p.race?.id === race.k; haunt(v, thin); pose(v, o.X, o.Z, o.T, o.steer, o.f & BRAKE, o.f & LIGHTS, dt); if (thin && Math.hypot(o.X - G.pos().x, o.Z - G.pos().z) < 4.5) v.g.visible = false; bodies.push(v); hy = v.y + 1.75;
-      if (q?.driver) { q.driver.group.visible = q.g.visible; if (q.g.visible) { v.wheel = (v.wheel || 0) + clamp(o.steer * 6 - (v.wheel || 0), -dt * 12, dt * 12); if (q.rim) q.rim.rotation.z = v.wheel; q.driver.update(Math.max(dt, .001), v.wheel, { r: o.r, vx: v.s.vx, steer: o.steer }, false); } }
+      if (p.body) p.body.visible = false; if (p.loan) { const c = driven(p); if (!c) return place(p, hx, groundH(hx, hz) + 1.75, hz); if (c.own) { follow(c.own, p, dt); return place(p, hx, c.own.s.y + 1.75, hz); } }
+      const v = p.loan ? driven(p) : vehicle(p, o.i, o.kind, o.color), q = v.near; v.s.wx = o.wx; v.s.wz = o.wz; if (net.clk() - o.t > .9) v.s.wx = v.s.wz = 0; if (!p.loan) v.rest = null; const thin = M.ghosts && p.race?.id === race.k; haunt(v, thin); pose(v, o.X, o.Z, o.T, o.steer, o.f & BRAKE, o.f & LIGHTS, dt); if (thin && Math.hypot(o.X - G.pos().x, o.Z - G.pos().z) < 4.5) v.g.visible = false; bodies.push(v); hy = v.y + 1.75;
+      if (q?.driver) { q.driver.wear(p.hero); q.driver.group.visible = q.g.visible; if (q.g.visible) { v.wheel = (v.wheel || 0) + clamp(o.steer * 6 - (v.wheel || 0), -dt * 12, dt * 12); if (q.rim) q.rim.rotation.z = v.wheel; q.driver.update(Math.max(dt, .001), v.wheel, { r: o.r, vx: v.s.vx, steer: o.steer }, false); } }
     }
     place(p, hx, hy, hz);
   }
@@ -98,22 +103,71 @@ export function makeMulti(G) {
 
   // ---------- copilots: a player on foot can sit in a friend's car. ride = [whose car, which of that player's cars]
   const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
-  function carOf([id, i]) { if (id === net.me) { const c = G.cars()[i]; return c && { s: c.s, sit: c.model, g: c.g }; } const v = R.get(id)?.cars.get(i); return v && { s: v.s, sit: v.near?.sit, g: v.g, v }; }
+  function carOf(ride) { const [id, i] = ride; if (loan?.on && same(loan.ride, ride)) { const c = loan.c; return { s: c.s, sit: c.model, g: c.g }; } if (id === net.me) { const c = G.cars()[i]; return c && { s: c.s, sit: c.model, g: c.g }; } const v = R.get(id)?.cars.get(i); return v && { s: v.s, sit: v.near?.sit, g: v.g, v }; }
   const drives = p => p.st && !p.foot && !p.ride;
-  M.lift = (x, z, max) => {                                               // the nearest friend's car that you could get into
-    if (!net) return null; let b = null; for (const p of R.values()) for (const [i, v] of p.cars) { const d = Math.hypot(v.s.x - x, v.s.z - z); if (d < max && v.set) { max = d; const ride = [p.id, i]; b = { ride, name: p.name, speed: v.s.speed, full: [...R.values()].some(q => same(q.ride, ride)) }; } } return b;
+  const older = q => q.j < net.j || q.j === net.j && q.id < net.me;
+
+  // ---------- at the wheel of a friend's car. The car stays the friend's: same paint, same parts, same place in the list. The driver sends z = [whose, which, x, z, turn],
+  // and keeps sending it after getting out until the owner has the new place. The owner is always first at the wheel of the own car, then whoever joined the game first.
+  const myCar = () => { const c = G.me(); return c ? c.loan || [net.me, G.cars().indexOf(c)] : null; };
+  function readLoan(p, u) {
+    const was = p.loan, on = Array.isArray(u) && typeof u[0] === 'string' && u[0] !== p.id; p.loan = on ? [u[0].slice(0, 64), num(u[1], 0, NOCAR - 1) | 0] : null; p.left = on ? [num(u[2], W.x0, W.x1), num(u[3], W.z0, W.z1), num(u[4], -10, 10)] : null;
+    if (p.loan?.[0] === net.me && !same(was, p.loan) && p.seen) G.toast(`${p.name} is driving your car`);
+  }
+  const ownerDrives = ([id, i]) => { if (id === net.me) return !!G.me() && G.cars()[i] === G.me(); const p = R.get(id); return !!p && !!drives(p) && p.st.i === i; };
+  function holder(ride) {                                                 // who drives, or was the last to park, a car that belongs to somebody else. busy: at the wheel now
+    if (ownerDrives(ride)) return null; let b = null; const see = q => { if (!b || q.busy > b.busy || q.busy === b.busy && (q.j < b.j || q.j === b.j && q.id < b.id)) b = q; };
+    if (loan && same(loan.ride, ride)) see({ me: true, busy: loan.on ? 1 : 0, j: net.j, id: net.me, at: loan.at }); for (const p of R.values()) if (same(p.loan, ride)) see({ p, busy: drives(p) && awake(p) ? 1 : 0, j: p.j, id: p.id, at: p.left }); return b;
+  }
+  function wheel(ride) {                                                  // the player at the wheel of this car, or null
+    if (ownerDrives(ride)) return ride[0] === net.me ? { me: true } : awake(R.get(ride[0])) ? { p: R.get(ride[0]) } : null; const h = holder(ride); return h?.busy ? h : null;
+  }
+  function driven(p) {                                                    // the friend's car that p drives, as it stands on this screen
+    if (!p.loan || wheel(p.loan)?.p !== p) return null; const [id, i] = p.loan; if (id === net.me) { const c = G.cars()[i]; return c && !c.loan ? { own: c } : null; } return R.get(id)?.cars.get(i) || null;
+  }
+  function stand(c, x, z, th, st, dt) {                                   // your own car, moved by somebody else
+    const v = c.fit ||= { s: c.s, far: { g: c.g }, spin: 0, rx: 0, rz: 0 }; v.far.g = c.g; pose(v, x, z, th, st, false, false, dt); Object.assign(c.s, { pitch: v.rx, roll: v.rz, spin: v.spin, bp: 0, br: 0 });
+  }
+  function follow(c, p, dt) {
+    const o = p.st, s = c.s, still = net.clk() - o.t > .9; c.drv = { p, brake: !!(o.f & BRAKE), lights: !!(o.f & LIGHTS) }; s.wx = still ? 0 : o.wx; s.wz = still ? 0 : o.wz; s.r = o.r; s.rpm = o.rpm; s.gear = 0; stand(c, o.X, o.Z, o.T, o.steer, dt); c.wheel = (c.wheel || 0) + clamp(o.steer * 6 - (c.wheel || 0), -dt * 12, dt * 12);
+    if (c.model) c.model.driver.wear(p.hero); if (c.model && c.g.visible) c.model.driver.update(Math.max(dt, .001), c.wheel, s, false); G.pose(c);
+  }
+  function mind(dt) {                                                     // your own cars: who has them, and where they were left
+    G.cars().forEach((c, i) => {
+      if (c.loan) return; const h = holder([net.me, i]); if (h?.busy) return; if (!c.drv && !h) { if (c.fit) c.fit = null; return; } if (c.drv) c.model?.driver.wear(myLook()); if (c === G.me()) { c.drv = c.fit = null; c.g.visible = true; return; }
+      const at = h ? h.at : [c.s.x, c.s.z, c.s.th]; if (c.drv || Math.hypot(at[0] - c.s.x, at[1] - c.s.z) > .02) { c.drv = null; Object.assign(c.s, { wx: 0, wz: 0, r: 0, rpm: 850, steer: 0 }); stand(c, ...at, 0, dt); G.pose(c); }
+    });
+    if (loan && !loan.on) { const [id, i] = loan.ride, p = R.get(id), v = p?.cars.get(i); if (!v || ownerDrives(loan.ride) || !holder(loan.ride)?.me || v.rest && Math.hypot(v.rest[0] - loan.at[0], v.rest[1] - loan.at[1]) < .3) loan = null; }
+  }
+  M.carBy = p => p.loan ? driven(p)?.own || driven(p) : p.cars.get(p.st.i);
+  M.lend = ride => { const p = R.get(ride[0]), v = p?.cars.get(ride[1]); if (!v?.set || wheel(ride)) return null; return { kind: v.kind, x: v.s.x, z: v.s.z, th: v.s.th, paint: v.near ? look(p.slot).paint : '#' + v.far.g.material.color.getHexString(), look: G.owns(v.kind) ? p.look : null, parts: unpackAll(p.parts) }; };
+  M.took = c => { loan = { ride: c.loan, c, on: true, at: [c.s.x, c.s.z, c.s.th] }; sendT = 0; };
+  M.gave = c => { if (loan?.c !== c) return; loan.on = false; loan.at = [r2(c.s.x), r2(c.s.z), r3(angd(0, c.s.th))]; loan.c = null; sendT = 0; };
+  M.lost = ride => { const p = net && R.get(ride[0]), v = p?.cars.get(ride[1]); if (!v || !loan) return 'That car is gone, so you are on foot'; if (ownerDrives(ride)) return `${p.name} took the wheel`; if (v.kind !== loan.c.kind) return `${p.name} changed cars`; const h = holder(ride); return h?.me ? '' : `${h?.p?.name || 'Somebody'} got in first`; };
+
+  // places in a car: 0 is the seat next to the driver, 1 and up are those in an open bed
+  const beds = sit => sit?.bed?.spots.length || 0, sat = (ride, k) => [...R.values()].some(q => same(q.ride, ride) && q.ride[2] === k);
+  function seatIn(ride, back) { const n = beds(carOf(ride)?.sit), L = [...Array(n).keys()].map(i => i + 1); for (const k of back ? [...L, 0] : [0, ...L]) if (!sat(ride, k)) return k; return null; }
+  M.freePlace = ride => seatIn(ride, ride[2] > 0);
+  M.lift = (x, z, max) => {                                               // the nearest friend's car that you could get into, and as what
+    if (!net) return null; let b = null; const see = (ride, name, s, sit) => {
+      const f = -((x - s.x) * -Math.sin(s.th) + (z - s.z) * -Math.cos(s.th)), bed = sit?.bed, m = bed ? (bed.z[0] + bed.z[1]) / 2 : 0, back = !!bed && f > bed.z[0] - .1, d = Math.min(Math.hypot(s.x - x, s.z - z), bed ? Math.hypot(s.x + Math.sin(s.th) * m - x, s.z + Math.cos(s.th) * m - z) : 1e9); if (d >= max) return; max = d;
+      const w = wheel(ride), k = seatIn(ride, back); b = { ride: [ride[0], ride[1], k || 0], name: w?.p?.name || name, speed: s.speed, drive: !w && !back, full: k === null, bed: !!bed }; if (b.drive) b.name = name;
+    };
+    for (const p of R.values()) for (const [i, v] of p.cars) if (v.set) see([p.id, i], p.name, v.s, v.near?.sit); G.cars().forEach((c, i) => { if (c.drv) see([net.me, i], 'your friend', c.s, c.model); }); return b;
   };
   M.seat = ride => {                                                      // the car you ride in, as this screen shows it
-    const p = net && R.get(ride[0]), v = p?.cars.get(ride[1]); if (!v?.set) return null; const o = p.st, on = drives(p) && o.i === ride[1] && awake(p), n = v.near;
-    return { s: Object.assign(v.s, { pitch: v.rx, roll: v.rz, bp: 0, br: 0, hit: 0 }), g: v.g, kind: v.kind, name: p.name, on, rpm: on ? o.rpm : 0, load: on ? o.load : 0, skid: on ? o.skid : 0, model: n?.eye ? { eye: [-n.eye[0], n.eye[1], n.eye[2]], body: n.body, group: n.g, mirrors: n.mirrors } : null, taken: [...R.values()].some(q => same(q.ride, ride) && (q.j < net.j || q.j === net.j && q.id < net.me)) };
+    if (!net) return null; const k = ride[2] || 0, own = ride[0] === net.me && G.cars()[ride[1]], p = R.get(ride[0]), v = own || p?.cars.get(ride[1]); if (!v || !own && !v.set) return null; const w = wheel(ride), o = w?.p?.st, n = own ? own.model : v.near, spot = n && k ? (own ? n : n.sit)?.bed?.spots[k - 1] : null; if (k && !spot) return null; if (!own) Object.assign(v.s, { pitch: v.rx, roll: v.rz, bp: 0, br: 0 }); v.s.hit = 0;
+    const eye = n?.eye && (spot ? [spot.at[0], spot.at[1] + (spot.pose === 'sit' ? .82 : 1.54), spot.at[2] - (spot.pose === 'sit' ? 0 : .06)] : [-n.eye[0], n.eye[1], n.eye[2]]);
+    return { s: v.s, g: v.g, kind: v.kind, front: !k, name: w?.p?.name || p?.name || 'your friend', on: !!o, rpm: o ? o.rpm : 0, load: o ? o.load : 0, skid: o ? o.skid : 0, model: eye ? { eye, body: n.body, group: own ? n.group : n.g, mirrors: k ? [] : n.mirrors } : null, taken: [...R.values()].some(q => same(q.ride, ride) && q.ride[2] === k && older(q)) };
   };
   function unseat(id) { const q = riders.get(id); if (!q) return; riders.delete(id); q.body.drop(); q.body.group.parent?.remove(q.body.group); q.body.group.traverse(o => o.skeleton?.dispose()); }
   function showRiders(dt) {
     const mine = G.foot()?.ride, all = [...R.values()].filter(p => p.ride).map(p => [p.id, p.ride, p]); if (mine) all.push([net.me, mine, null]); const on = new Set();
     for (const [id, ride, p] of all) {
-      const c = carOf(ride); if (!c) { if (p?.st) place(p, p.st.X ?? p.st.x, groundH(p.st.x, p.st.z) + 2, p.st.z); continue; } if (p) place(p, c.s.x, c.s.y + 1.75, c.s.z, 1); if (!c.sit?.cab) continue; on.add(id);
-      let q = riders.get(id); if (q && q.cab !== c.sit.cab) { unseat(id); q = null; } if (!q) { q = { cab: c.sit.cab, body: makeDriver(c.sit, true, p ? p.hero : myLook()) }; q.body.group.userData.rider = true; q.body.group.visible = true; riders.set(id, q); if (c.v && !c.v.near.driver) c.v.near.driver = makeDriver(c.sit, false, R.get(ride[0])?.hero); } q.body.wear(p ? p.hero : myLook());
-      if (c.g.visible) q.body.update(Math.max(dt, .001), 0, { r: c.s.r || 0, vx: c.s.vx || 0, steer: c.s.steer || 0 }, !p && G.inCab()); if (!p && c.v?.near.glass) c.v.near.glass.visible = !G.inCab();
+      const c = carOf(ride); if (!c) { if (p?.st) place(p, p.st.X ?? p.st.x, groundH(p.st.x, p.st.z) + 2, p.st.z); continue; } const k = ride[2] || 0, spot = k ? c.sit?.bed?.spots[k - 1] : null; if (p) { if (spot) { const [X, , Z] = spot.at, a = Math.cos(c.s.th), e = Math.sin(c.s.th); place(p, c.s.x + X * a + Z * e, c.s.y + spot.at[1] + (spot.pose === 'sit' ? 1.15 : 1.95), c.s.z - X * e + Z * a); } else place(p, c.s.x, c.s.y + 1.75, c.s.z, 1); } if (!c.sit?.cab || k && !spot) continue; on.add(id);
+      let q = riders.get(id); if (q && (q.cab !== c.sit.cab || q.k !== k)) { unseat(id); q = null; } if (!q) { q = { cab: c.sit.cab, k, body: spot ? makeStander(c.sit, spot, p ? p.hero : myLook()) : makeDriver(c.sit, true, p ? p.hero : myLook()) }; q.body.group.userData.rider = true; q.body.group.visible = true; riders.set(id, q); if (c.v && !c.v.near.driver) c.v.near.driver = makeDriver(c.sit, false, R.get(ride[0])?.hero); } q.body.wear(p ? p.hero : myLook());
+      if (c.g.visible) q.body.update(Math.max(dt, .001), 0, { r: c.s.r || 0, vx: c.s.vx || 0, steer: c.s.steer || 0 }, !p && G.inCab()); if (!p && c.v?.near.glass) c.v.near.glass.visible = !!k || !G.inCab();
     }
     for (const id of [...riders.keys()]) if (!on.has(id)) { const q = riders.get(id); if (id === net.me) for (const p of R.values()) for (const v of p.cars.values()) if (v.near?.glass) v.near.glass.visible = true; unseat(id); }
   }
@@ -122,7 +176,7 @@ export function makeMulti(G) {
   const rt = new THREE.Vector3();
   function hear() {
     const c = G.cam.position, ride = G.foot()?.ride, L = [], m = G.me()?.s, mx = m?.wx || 0, mz = m?.wz || 0; rt.setFromMatrixColumn(G.cam.matrixWorld, 0);
-    if (!G.inside() && isFinite(c.x + c.y + rt.x)) for (const p of R.values()) { const o = p.st; if (!drives(p) || net.clk() - o.t > .9 || same(ride, [p.id, o.i])) continue; const s = p.cars.get(o.i)?.s; if (!s) continue; const dx = s.x - c.x, dy = (s.y || 0) - c.y, dz = s.z - c.z, d = Math.hypot(dx, dy, dz) || .1; L.push({ id: p.id, s, kind: s.kind, rpm: o.rpm, load: o.load, skid: o.skid, al: p.look?.al, exh: p.look?.exh, nos: o.f & NOS ? 1 : 0, horn: o.f & HORN, d, pan: (dx * rt.x + dz * rt.z) / Math.max(d, 4), away: ((s.wx - mx) * dx + (s.wz - mz) * dz) / d }); }
+    if (!G.inside() && isFinite(c.x + c.y + rt.x)) for (const p of R.values()) { const o = p.st; if (!drives(p) || net.clk() - o.t > .9 || same(ride, p.loan || [p.id, o.i])) continue; const s = M.carBy(p)?.s, lk = !p.loan ? p.look : p.loan[0] === net.me ? lookOf(G.parts(G.cars()[p.loan[1]])) : R.get(p.loan[0])?.look; if (!s) continue; const dx = s.x - c.x, dy = (s.y || 0) - c.y, dz = s.z - c.z, d = Math.hypot(dx, dy, dz) || .1; L.push({ id: p.id, s, kind: s.kind, rpm: o.rpm, load: o.load, skid: o.skid, al: lk?.al, exh: lk?.exh, nos: o.f & NOS ? 1 : 0, horn: o.f & HORN, d, pan: (dx * rt.x + dz * rt.z) / Math.max(d, 4), away: ((s.wx - mx) * dx + (s.wz - mz) * dz) / d }); }
     G.sounds(L, W.phone ? 3 : 5);
   }
   const awake = p => performance.now() / 1000 - p.seenT < STALE; M.awake = id => { const p = R.get(id); return !!p && awake(p); };
@@ -213,8 +267,9 @@ export function makeMulti(G) {
   // ---------- sending and the frame
   function send() {
     const me = G.me(), f = G.foot(), C = G.cars(), hex = c => c.model ? '1c4590' : c.g.material.color.getHexString(), at = c => C.indexOf(c), t = r3(net.clk()); let s; const sit = f?.ride && G.pos();
-    if (sit) s = [t, NOCAR, '', '', r2(sit.x), r2(sit.z), r3(angd(0, sit.th)), 0, 0, 0, 0, FOOT | RIDE]; else if (f) { const v = G.inside() ? 0 : f.v, d = f.dir ?? f.th, p = G.pos(); s = [t, NOCAR, '', '', r2(p.x), r2(p.z), r3(angd(0, f.th)), r2(-Math.sin(d) * v), r2(-Math.cos(d) * v), 0, 0, FOOT]; } else { const q = me.s; s = [t, at(me), me.kind, hex(me), r2(q.x), r2(q.z), r3(angd(0, q.th)), r2(q.wx), r2(q.wz), r2(q.r), r3(q.steer), (G.inp.brake > .1 && q.vx > .5 || G.inp.hand ? BRAKE : 0) | (G.lights() ? LIGHTS : 0) | (G.horn() ? HORN : 0) | (q.nosOn > .3 ? NOS : 0), Math.round((q.rpm || 0) / 20), Math.round(clamp(q.load || 0, 0, 1) * 10), Math.round(clamp(q.skid || 0, 0, 1) * 10)]; }
-    const o = C.filter(c => c !== me).slice(-4).map(c => [at(c), c.kind, hex(c), r2(c.s.x), r2(c.s.z), r3(angd(0, c.s.th))]), m = { s, o, p: net.raw(), c: slot, v: f?.ride || null, g: C.map(c => c.pid).filter(Number.isInteger).slice(-12), q: ask, a: reply, r: mine ? [mine.id, mine.gate, mine.left, mine.t, mine.out ? 1 : 0, mine.q] : null, b: G.ball(), l: G.lap(), u: myLook(), y: f && !sit ? G.emote(t) : null }, T = performance.now(); hits = hits.filter(h => T - h[5] < 1200).slice(-8); m.k = hits.length ? hits.map(h => h.slice(0, 5)) : null; { const c = C.find(c => c.own); m.m = c ? pack(G.tune(c)) : null; }
+    if (sit) s = [t, NOCAR, '', '', r2(sit.x), r2(sit.z), r3(angd(0, sit.th)), 0, 0, 0, 0, FOOT | RIDE]; else if (f) { const v = G.inside() ? 0 : f.v, d = f.dir ?? f.th, p = G.pos(); s = [t, NOCAR, '', '', r2(p.x), r2(p.z), r3(angd(0, f.th)), r2(-Math.sin(d) * v), r2(-Math.cos(d) * v), 0, 0, FOOT]; } else { const q = me.s; s = [t, me.loan ? NOCAR : at(me), me.kind, hex(me), r2(q.x), r2(q.z), r3(angd(0, q.th)), r2(q.wx), r2(q.wz), r2(q.r), r3(q.steer), (G.inp.brake > .1 && q.vx > .5 || G.inp.hand ? BRAKE : 0) | (G.lights() ? LIGHTS : 0) | (G.horn() ? HORN : 0) | (q.nosOn > .3 ? NOS : 0), Math.round((q.rpm || 0) / 20), Math.round(clamp(q.load || 0, 0, 1) * 10), Math.round(clamp(q.skid || 0, 0, 1) * 10)]; }
+    if (loan?.on) loan.at = [r2(loan.c.s.x), r2(loan.c.s.z), r3(angd(0, loan.c.s.th))];
+    const o = C.filter(c => c !== me && !c.loan).slice(-4).map(c => [at(c), c.kind, hex(c), r2(c.s.x), r2(c.s.z), r3(angd(0, c.s.th))]), m = { s, o, p: net.raw(), c: slot, v: f?.ride || null, z: loan ? [...loan.ride.slice(0, 2), ...loan.at] : null, g: C.map(c => c.pid).filter(Number.isInteger).slice(-12), q: ask, a: reply, r: mine ? [mine.id, mine.gate, mine.left, mine.t, mine.out ? 1 : 0, mine.q] : null, b: G.ball(), l: G.lap(), u: myLook(), y: f && !sit ? G.emote(t) : null }, T = performance.now(); hits = hits.filter(h => T - h[5] < 1200).slice(-8); m.k = hits.length ? hits.map(h => h.slice(0, 5)) : null; { const c = C.find(c => c.own); m.m = c ? pack(G.tune(c)) : null; const w = c && packAll(G.tune(c)); m.x = w?.some(Boolean) ? w : null; }
     if (host) { m.H = t; m.e = net.echoes(R.keys()); if (seq % 2 === 0) m.T = [t, packTraffic(), r3(lifeClock())]; m.R = race ? { k: race.k, c: race.c, by: race.by, end: race.end, t0: race.t0, g: race.g, n: race.n, z: race.z, ph: race.ph, car: race.car, q: race.q } : null; } seq++; net.set(m);
   }
   M.update = dt => {
@@ -224,14 +279,14 @@ export function makeMulti(G) {
     for (const q of L) { let p = R.get(q.peer); if (!p) { p = newPeer(q.peer); R.set(q.peer, p); readPeer(p, q); if (net.raw() - started > 2) G.toast(`${p.name} joined`); makeTraffic(G.flow()); } else readPeer(p, q); } const ids = new Set(L.map(q => q.peer)); for (const p of [...R.values()]) if (!ids.has(p.id)) { G.toast(`${p.name} left`); dropPeer(p); if (host) makeTraffic(G.flow()); }
     slot = G.colour(); if (fresh && !host && [...R.values()].some(p => p.x !== undefined)) { fresh = false; const c = G.me(); if (c && bodies.some(v => Math.hypot(v.s.x - c.s.x, v.s.z - c.s.z) < 5)) G.back(8 * Math.max(1, [...R.values()].filter(p => p.j < net.j).length)); }   // everybody starts at the same kerb: do not appear inside a friend's car
     checkHost(); if (!host) { const h = R.get(hostId)?.last; if (h) { if (h.H !== net.lastH) { net.lastH = h.H; net.sync(h.H, h.e?.[net.me]); } readTraffic(h.T); readRace(h.R); } }
-    bodies.length = walkers.length = 0; for (const p of R.values()) showPeer(p, dt); showRiders(dt); hear();
+    bodies.length = walkers.length = 0; for (const p of R.values()) showPeer(p, dt); mind(dt); showRiders(dt); hear();
     const g = [...R.values()].flatMap(p => p.gone || []), key = g.join(); if (key !== goneKey) { goneKey = key; const S = new Set(g); for (const n of W.parkedNear) for (const q of n.items) if (S.has(q.id) && !q.gone) { q.gone = true; n.x = 1e9; } }
     updRace(); sendT -= dt; if (sendT <= 0) { sendT = Math.max(sendT + RATE, 0); send(); } uiT -= dt; if (uiT <= 0) { uiT = .25; list(); if (G.openP() === 'netP') drawLobby(); }
   };
-  M.dots = () => { const L = [...R.values()].filter(p => p.x !== undefined), up = p => p.ride && carOf(p.ride) && (p.ride[0] === net.me || R.get(p.ride[0])?.st?.i === p.ride[1]); return L.filter(p => !up(p)).map(p => [p.x, p.z, look(p.slot).ui, [p, ...L.filter(q => up(q) && q.ride[0] === p.id)].map(q => q.name).join(' + ')]); };
+  M.dots = () => { const L = [...R.values()].filter(p => p.x !== undefined), up = p => p.ride && carOf(p.ride) && !!wheel(p.ride); return L.filter(p => !up(p)).map(p => [p.x, p.z, look(p.slot).ui, [p, ...L.filter(q => up(q) && wheel(q.ride).p === p)].map(q => q.name).join(' + ')]); };
 
   // ---------- lobby
-  function reset() { G.sounds([]); for (const p of [...R.values()]) dropPeer(p); bodies.length = walkers.length = 0; if (G.chal()?.net) G.endChal(''); race = mine = lastT = ask = reply = null; tried.clear(); $('netAsk').hidden = true; hits = []; seen = new Map(); goneKey = ''; const guest = !host; host = false; hostId = null; for (const t of traffic) t.net = null; if (guest) adoptTraffic(); makeTraffic(G.flow()); $('netL').hidden = true; }
+  function reset() { G.sounds([]); for (const p of [...R.values()]) dropPeer(p); bodies.length = walkers.length = 0; if (G.chal()?.net) G.endChal(''); race = mine = lastT = ask = reply = null; tried.clear(); $('netAsk').hidden = true; hits = []; seen = new Map(); goneKey = ''; loan = null; for (const c of G.cars()) if (c.drv) { c.model?.driver.wear(myLook()); c.drv = c.fit = null; c.s.wx = c.s.wz = 0; c.g.visible = true; G.pose(c); } const guest = !host; host = false; hostId = null; for (const t of traffic) t.net = null; if (guest) adoptTraffic(); makeTraffic(G.flow()); $('netL').hidden = true; }
   function stop(msg) { const n = net; net = null; n?.leave(); reset(); G.raceOver(); note = msg || ''; if (msg) G.toast(msg, 4); drawLobby(); }
   async function go(create) {
     if (busy || net) return; const name = cleanName($('netName').value), code = cleanCode($('netCode').value); if (!create && code.length < 4) { note = 'The code has four letters.'; return drawLobby(); } G.save.name = name === 'Driver' && !$('netName').value.trim() ? '' : name; G.store(); busy = create ? 'Opening a game' : 'Looking for that game'; note = ''; drawLobby();
@@ -245,7 +300,7 @@ export function makeMulti(G) {
     const on2 = live(); $('netHow').textContent = on2 ? `Race on: ${G.CH[race.c].n}` : 'Choose a race. Your friends are asked if they want to join, and everybody who does starts together.'; $('netRaces').hidden = !!on2; $('netStop').hidden = !host || !on2 || race.t0 === null;
   }
   function list() {                                                       // the small list on the driving screen
-    const E = $('netL'), live = race && !race.z && race.t0 !== null && race.g.includes(net.me), P = G.pos(); E.hidden = false; const rows = live ? race.ph === 1 ? race.g.map(id => { const me = id === net.me, p = R.get(id), q = me ? mine : p?.race?.id === race.k ? p.race : null; return [me ? slot : p?.slot ?? 0, me ? 'You' : p?.name || race.n[id] || 'Driver', q?.out || !me && !p ? 'Out' : !q || q.q === null ? 'Driving' : q.q < 0 ? 'Off' : G.fmt(q.q), me]; }) : order().map((q, i) => [q.slot, `${i + 1}  ${q.me ? 'You' : q.name}`, q.t !== null ? G.fmt(q.t) : q.out ? 'Out' : race.ph ? `Lap ${G.CH[race.c].lap(q.gate)}` : `Gate ${q.gate + 1}`, q.me]) : [[slot, 'You', net.code.toUpperCase(), 1], ...[...R.values()].map(p => { const w = p.ride && (p.ride[0] === net.me ? 'With you' : `With ${R.get(p.ride[0])?.name || 'a friend'}`); if (w) return [p.slot, p.name, w]; const d = p.x === undefined ? 0 : Math.hypot(p.x - P.x, p.z - P.z); return [p.slot, p.name, !awake(p) ? 'Away' : d > 950 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`]; })]; const cap = innerHeight <= 480 && document.body.classList.contains('touch') ? 4 : MAX;
+    const E = $('netL'), live = race && !race.z && race.t0 !== null && race.g.includes(net.me), P = G.pos(); E.hidden = false; const rows = live ? race.ph === 1 ? race.g.map(id => { const me = id === net.me, p = R.get(id), q = me ? mine : p?.race?.id === race.k ? p.race : null; return [me ? slot : p?.slot ?? 0, me ? 'You' : p?.name || race.n[id] || 'Driver', q?.out || !me && !p ? 'Out' : !q || q.q === null ? 'Driving' : q.q < 0 ? 'Off' : G.fmt(q.q), me]; }) : order().map((q, i) => [q.slot, `${i + 1}  ${q.me ? 'You' : q.name}`, q.t !== null ? G.fmt(q.t) : q.out ? 'Out' : race.ph ? `Lap ${G.CH[race.c].lap(q.gate)}` : `Gate ${q.gate + 1}`, q.me]) : [[slot, 'You', net.code.toUpperCase(), 1], ...[...R.values()].map(p => { const w = p.ride && (wheel(p.ride)?.me || p.ride[0] === net.me && !wheel(p.ride) ? 'With you' : `With ${wheel(p.ride)?.p.name || R.get(p.ride[0])?.name || 'a friend'}`); if (w) return [p.slot, p.name, w]; const d = p.x === undefined ? 0 : Math.hypot(p.x - P.x, p.z - P.z); return [p.slot, p.name, !awake(p) ? 'Away' : d > 950 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`]; })]; const cap = innerHeight <= 480 && document.body.classList.contains('touch') ? 4 : MAX;
     if (rows.length > cap) { if (live) { const i = clamp(rows.findIndex(r => r[3]) - 2, 0, rows.length - cap); rows.splice(0, i); } else { const near = p => p.x === undefined ? 1e9 : Math.hypot(p.x - P.x, p.z - P.z), L = [...R.values()], own = rows.shift(); rows.splice(0, rows.length, own, ...rows.map((r, i) => [near(L[i]), r]).sort((a, b) => a[0] - b[0]).map(q => q[1])); } rows.length = cap; }   // a phone held sideways has room for four: the nearest, or the places around yours
     while (E.children.length > rows.length) E.lastChild.remove(); rows.forEach(([s, n, x, me], i) => { let r = E.children[i]; if (!r) { r = el('li'); r.append(el('i'), el('b'), el('span')); E.append(r); } r.className = me ? 'me' : ''; r.children[0].style.background = look(s).ui; r.children[1].textContent = n; r.children[2].textContent = x; }); $('bNetN').textContent = `${R.size + 1}/${MAX}`;
   }

@@ -88,6 +88,9 @@ function solve(p, J, out) {
   }
 }
 
+// puts a body into one pose at once, for people who are not doing an emote (rider.js)
+const now = {}; export function strike(body, o) { const B = body.userData.bones, J = body.userData.joints, p = settle(pose(o), J); for (const j of [0, SPINE, HEAD, ARM, ARM + 1, FORE, FORE + 1, THIGH, THIGH + 1, SHIN, SHIN + 1, FOOT, FOOT + 1]) now[j] ||= new THREE.Quaternion(); solve(p, J, now); for (const j in now) B[j].quaternion.copy(now[j]); B[0].position.set(0, J[0][1] + p.hip[0], -p.hip[1]); }
+
 // ---------- things that belong to an emote: a towel and sunglasses
 let thing = null; const box = (w, h, d, x, y, z, col, L) => { const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z), n = g.attributes.position.count, k = new THREE.Color(col), A = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(A, i * 3); g.setAttribute('color', new THREE.BufferAttribute(A, 3)); L.push(g); };
 function join(L) { const g = new THREE.BufferGeometry(), I = []; let o = 0; for (const n of ['position', 'normal', 'color']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(L.flatMap(q => [...q.attributes[n].array])), 3)); for (const q of L) { for (const i of q.index.array) I.push(i + o); o += q.attributes.position.count; } g.setIndex(I); return g; }
