@@ -5,9 +5,11 @@ import { cbox, plate, sheet, join, bar } from './sti.js';
 import { crease, lathe, at } from './coachwork.js';
 import { WHEELC, VINYLC, NEONC } from './tune.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, S = THREE.DoubleSide;
+// scoop: where a wide factory scoop starts, half its width and its height, so that a new one covers it
 // where the exhaust ends; twin: one on each side. cut: the factory wing that a different spoiler replaces, everything behind z and above y (the third number lifts y towards the rear window)
 export const FIT = {
   sti: { pipe: [-.36, .2, 2.22], cut: [1.6, 1.022] }, cayman: { pipe: [0, .292, 2.12] }, s2000: { pipe: [.5, .262, 2.04], twin: true }, mx5: { pipe: [.5, .235, 2.0] }, colt: { pipe: [.35, .255, 1.83], hatch: true }, prado: { pipe: [.55, .4, 2.28], hatch: true },
+  wagon: { pipe: [-.36, .29, 2.17], hatch: true, scoop: [-1.575, .365, .1] },
   golfr: { pipe: [.6, .285, 2.05], twin: true, hatch: true }, hilux: { pipe: [.55, .42, 2.67] },
   note: { pipe: [.4, .27, 1.93], hatch: true }, evo: { pipe: [-.47, .315, 2.25], cut: [1.71, 1.03, .22] }, gc8: { pipe: [-.375, .262, 2.23], cut: [1.53, 1.035] },
 };
@@ -127,11 +129,11 @@ function kit(v, L, F, put) {
 // ---------- bonnet scoops
 function scoop(v, L, F, put) {
   if (!L.sc) return; const zf = Math.min(...v.wheels.map(w => w.steer.position.z)), h = (x, z) => F.top(x, z) || .8, add = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); put(o, v.body); };
-  let z1 = zf - .15; while (z1 < zf + .3 && h(.34, z1 + .12) - h(.34, z1 + .04) < .034) z1 += .02; const z0 = z1 - .42;           // it ends before the windscreen
+  const own = FIT[v.kind].scoop; let z1 = zf - .15; while (z1 < zf + .3 && h(.34, z1 + .12) - h(.34, z1 + .04) < .034) z1 += .02; if (own) z1 = own[0] + .42; const z0 = z1 - .42;           // it ends before the windscreen
   // the bonnet round the scoop as a smooth sheet, measured beside any factory scoop
   const a0 = h(.46, z0), a1 = h(.46, z1), rise = clamp(h(.3, z1) - a1, .004, .02), base = (x, z) => lerp(a0, a1, (z - z0) / (z1 - z0)) + rise * (1 - (x / .46) ** 2), has = v.kind === 'sti' || v.kind === 'gc8' ? .1 : 0;
-  if (L.sc === 3) return both(s => { for (let i = 0; i < 5; i++) { const z = lerp(z0 - .02, z1 - .02, i / 4), w = .085; add(crease(sheet([-1, -.8, 0, .8, 1].map((t, k) => { const x = s * .29 + t * w, y = base(x, z) + .002, e = k % 4 ? 1 : .1; return [[x, y - .004, z - .035], [x, y + .02 * e, z + .012], [x, y + .017 * e, z + .02]]; })), 30), v.paint); add(plate([[-w * .85, 0], [w * .85, 0], [w * .85, .014], [-w * .85, .014]], .002, .0005), dark(), s * .29, base(.29, z) + .001, z + .015); } });
-  const w = L.sc === 1 ? .16 : .27, H = Math.max(L.sc === 1 ? .062 : .085, has + .02), Z = Array.from({ length: 9 }, (_, i) => i / 8), X = Array.from({ length: 17 }, (_, i) => i / 8 - 1), y = (t, x) => H * Math.pow(1 - t, .62) * Math.pow(clamp(1 - Math.abs(x) ** 5, 0, 1), .8);
+  if (L.sc === 3) return both(s => { for (let i = 0; i < 5; i++) { const z = lerp(z0 - .02, z1 - .02, i / 4), w = .085; add(crease(sheet([-1, -.8, 0, .8, 1].map((t, k) => { const x = s * (own ? .43 : .29) + t * w, y = base(x, z) + .002, e = k % 4 ? 1 : .1; return [[x, y - .004, z - .035], [x, y + .02 * e, z + .012], [x, y + .017 * e, z + .02]]; })), 30), v.paint); add(plate([[-w * .85, 0], [w * .85, 0], [w * .85, .014], [-w * .85, .014]], .002, .0005), dark(), s * (own ? .43 : .29), base(own ? .43 : .29, z) + .001, z + .015); } });
+  const w = own ? own[1] + (L.sc === 1 ? 0 : .035) : L.sc === 1 ? .16 : .27, H = own ? own[2] + (L.sc === 1 ? 0 : .035) : Math.max(L.sc === 1 ? .062 : .085, has + .02), Z = Array.from({ length: 9 }, (_, i) => i / 8), X = Array.from({ length: 17 }, (_, i) => i / 8 - 1), y = (t, x) => H * Math.pow(1 - t, .62) * Math.pow(clamp(1 - Math.abs(x) ** 5, 0, 1), .8);
   const R = Z.map(t => X.map(x => { const X = x * w * (1 - .12 * t), z = lerp(z0, z1 + .06, t); return [X, base(X, z) - .006 + y(t, x) + .006 * (1 - t), z]; })); add(crease(sheet(R), 36), v.paint);
   const f = R[0], g = f.map(([x, q, z]) => [x * .97, Math.min(q, q - .008), z + .012]); add(crease(sheet([f, g.map(p => [p[0], p[1], p[2] - .01])]), 36), v.paint); add(sheet([g.map(p => [p[0], p[1], z0 + .035]), g.map(p => [p[0], base(p[0], z0) - .01, z0 + .035])]), dark());
 }

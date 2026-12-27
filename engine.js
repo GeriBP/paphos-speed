@@ -5,6 +5,8 @@
 export const RATE = 32000, LEVELS = [850, 1100, 1450, 1900, 2500, 3250, 4200, 5400, 6900];
 const KIND = {
   sti: { late: .0024, weak: .52, dull: 1, peaks: [[62, 1.6, 5], [118, 2, 7], [215, 2.2, 5], [410, 1.8, 3], [900, 1.1, 2]], pipe: .0148, refl: -.42, head: .0047, back: .34, low: 2400, open: 3200, rough: 1 },
+  // the WRX wagon: the same uneven beat through a longer, quieter road exhaust
+  wrx: { late: .0024, weak: .56, dull: 1, peaks: [[58, 1.6, 5], [112, 2, 6], [205, 2.1, 4], [390, 1.6, 2.4], [820, 1, 1.4]], pipe: .0156, refl: -.38, head: .0047, back: .3, low: 2100, open: 2900, rough: .85 },
   // flat six: six even pulses, three on each side, each side with its own silencer; and a four with short, open pipes that turns to 9,000
   six: { n: 6, late: 0, weak: .8, dull: 0, peaks: [[130, 1.6, 4], [265, 2, 6], [520, 1.8, 5], [1050, 1.4, 4]], pipe: .0098, refl: -.36, head: .0034, back: .28, low: 2100, open: 3300, rough: .35 },
   // the Evo's turbo four through a wide-open pipe

@@ -89,10 +89,14 @@ function cut(g, F, poly, range = .22) {
 function probe(g, F, range = .22) {
   const p = g.attributes.position, P = p.array, { o, u, v, n: w } = F, deep = i => Math.abs((P[i] - o.x) * w.x + (P[i + 1] - o.y) * w.y + (P[i + 2] - o.z) * w.z) < range; let n = 0; for (let i = 0; i < p.count * 3; i += 9) if (deep(i) || deep(i + 3) || deep(i + 6)) n++;
   const T = new Float64Array(n * 9); for (let i = 0, k = 0; i < p.count * 3; i += 9) if (deep(i) || deep(i + 3) || deep(i + 6)) for (let j = i; j < i + 9; j += 3) { const x = P[j] - o.x, y = P[j + 1] - o.y, z = P[j + 2] - o.z; T[k++] = x * u.x + y * u.y + z * u.z; T[k++] = x * v.x + y * v.y + z * v.z; T[k++] = x * w.x + y * w.y + z * w.z; }
+  // the triangles sorted into squares, so that a point only looks at those above it. at[c]: where square c starts in L
+  let x0 = 1e99, x1 = -1e99, y0 = 1e99, y1 = -1e99; for (let i = 0; i < T.length; i += 3) { x0 = Math.min(x0, T[i]); x1 = Math.max(x1, T[i]); y0 = Math.min(y0, T[i + 1]); y1 = Math.max(y1, T[i + 1]); } const Q = 48, sx = Q / (x1 - x0 + 1e-9), sy = Q / (y1 - y0 + 1e-9), at = new Int32Array(Q * Q + 1), sq = (v, o, k) => Math.max(0, Math.min(Q - 1, Math.floor((v - o) * k))); let L = null;
+  const each = f => { for (let i = 0; i < T.length; i += 9) { const e = 1e-3, xa = sq(Math.min(T[i], T[i + 3], T[i + 6]) - e, x0, sx), xb = sq(Math.max(T[i], T[i + 3], T[i + 6]) + e, x0, sx), ya = sq(Math.min(T[i + 1], T[i + 4], T[i + 7]) - e, y0, sy), yb = sq(Math.max(T[i + 1], T[i + 4], T[i + 7]) + e, y0, sy); for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) f(y * Q + x, i); } };
+  each(c => at[c + 1]++); for (let c = 0; c < Q * Q; c++) at[c + 1] += at[c]; L = new Int32Array(at[Q * Q]); { const w = at.slice(); each((c, i) => { L[w[c]++] = i; }); }
   return (a, b) => {
-    let best = null, near = 1e9, nd = 0; for (let i = 0; i < T.length; i += 9) {
-      const Ax = T[i], Ay = T[i + 1], Bx = T[i + 3], By = T[i + 4], Cx = T[i + 6], Cy = T[i + 7], D = (By - Cy) * (Ax - Cx) + (Cx - Bx) * (Ay - Cy); if (Math.abs(D) < 1e-10) continue; const U = ((By - Cy) * (a - Cx) + (Cx - Bx) * (b - Cy)) / D, V = ((Cy - Ay) * (a - Cx) + (Ax - Cx) * (b - Cy)) / D, W = 1 - U - V;
-      if (U > -1e-4 && V > -1e-4 && W > -1e-4) { const d = U * T[i + 2] + V * T[i + 5] + W * T[i + 8]; if (best === null || d > best) best = d; } else { const e = (Ax - a) ** 2 + (Ay - b) ** 2; if (e < near) { near = e; nd = T[i + 2]; } }
+    let best = null, near = 1e9, nd = 0; const c = sq(b, y0, sy) * Q + sq(a, x0, sx); for (let all = 0; all < 2 && best === null; all++) for (let j = all ? 0 : at[c], end = all ? T.length / 9 : at[c + 1]; j < end; j++) {   // nothing above it: the nearest corner of all
+      const i = all ? j * 9 : L[j], Ax = T[i], Ay = T[i + 1], Bx = T[i + 3], By = T[i + 4], Cx = T[i + 6], Cy = T[i + 7], D = (By - Cy) * (Ax - Cx) + (Cx - Bx) * (Ay - Cy); if (Math.abs(D) < 1e-10) continue; const U = ((By - Cy) * (a - Cx) + (Cx - Bx) * (b - Cy)) / D, V = ((Cy - Ay) * (a - Cx) + (Ax - Cx) * (b - Cy)) / D, W = 1 - U - V;
+      if (U > -1e-4 && V > -1e-4 && W > -1e-4) { const d = U * T[i + 2] + V * T[i + 5] + W * T[i + 8]; if (best === null || d > best) best = d; } else if (all) { const e = (Ax - a) ** 2 + (Ay - b) ** 2; if (e < near) { near = e; nd = T[i + 2]; } }
     } return best === null ? nd : best;
   };
 }
