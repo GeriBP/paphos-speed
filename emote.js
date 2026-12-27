@@ -99,14 +99,14 @@ function things() {
 
 // the same body with its right hand closed: everything but the open hand, plus a fist in the colour of the skin
 const fists = new WeakMap();
-function closed(g) {
-  if (fists.has(g)) return fists.get(g); const A = g.attributes, n = A.position.count, H = hand(true), [cx, cy] = GRIP(1), C = A.color.itemSize, open = i => A.skinIndex.getX(i) === FORE + 1 && A.skinWeight.getX(i) > .99 && A.position.getY(i) < .862, I = []; let skin = null; for (let i = 0; i < n && !skin; i++) if (open(i) && A.position.getY(i) < .8) skin = [A.color.getX(i), A.color.getY(i), A.color.getZ(i)];
+function closed(g, J) {
+  if (fists.has(g)) return fists.get(g); const A = g.attributes, n = A.position.count, H = hand(true), [cx, cy] = GRIP(1, J), C = A.color.itemSize, open = i => A.skinIndex.getX(i) === FORE + 1 && A.skinWeight.getX(i) > .99 && A.position.getY(i) < .862, I = []; let skin = null; for (let i = 0; i < n && !skin; i++) if (open(i) && A.position.getY(i) < .8) skin = [A.color.getX(i), A.color.getY(i), A.color.getZ(i)];
   for (let i = 0; i < g.index.count; i += 3) { const t = [0, 1, 2].map(j => g.index.getX(i + j)); if (!t.every(open)) I.push(...t); } for (const i of H.I) I.push(i + n);
   const o = new THREE.BufferGeometry(), put = (name, size, f) => { const a = A[name].array, b = new a.constructor(a.length + H.P.length * size); b.set(a); H.P.forEach((p, i) => b.set(f(p, i), a.length + i * size)); o.setAttribute(name, new THREE.BufferAttribute(b, size, A[name].normalized)); };
   put('position', 3, p => [cx + p[0], cy + p[1], p[2]]); put('normal', 3, (p, i) => H.N[i]); put('color', C, (p, i) => { const k = H.k[i], c = skin.map((v, j) => k > 0 ? mix(v, 1, .1) : k < 0 ? v * [.86, .74, .7][j] : v); return C === 4 ? [...c, 1] : c; }); put('skinIndex', 4, () => [FORE + 1, 0, 0, 0]); put('skinWeight', 4, () => [1, 0, 0, 0]);
   o.setIndex(I); o.boundingSphere = g.boundingSphere; fists.set(g, o); return o;
 }
-function grab(body, o, on) { const m = body.children[0]; if (on === !!o.open) return; if (on) { o.open = m.geometry; m.geometry = closed(o.open); } else { m.geometry = o.open; o.open = null; } }
+function grab(body, o, on) { const m = body.children[0]; if (on === !!o.open) return; if (on) { o.open = m.geometry; m.geometry = closed(o.open, body.userData.joints); } else { m.geometry = o.open; o.open = null; } }
 
 // pose a body over whatever it is doing. ground(x, z) gives the height of the ground, or null inside a room. Returns how low the body is, 0 to 1
 const own = new WeakMap(), G = Array.from({ length: 13 }, () => new THREE.Quaternion());

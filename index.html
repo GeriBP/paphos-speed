@@ -15,7 +15,7 @@
 <div id="hud" hidden>
   <div id="logo"><b>PAPHOS <i>SPEED</i></b><span id="area">Harbour</span></div>
   <div id="top">
-    <div><button id="bTime" aria-label="Time of day" title="Time of day"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button><button id="bCam" aria-label="Change camera" title="Camera (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button id="bReset" aria-label="Back on the road" title="Back on the road (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5M4.6 10A8 8 0 1 1 5 15.500"/></svg></button><button id="bOpt" aria-label="Menu" title="Menu (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5v14M15.500 5v14" stroke-width="3.500"/></svg></button></div>
+    <div><button id="bTime" aria-label="Time of day" title="Time of day"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button><button id="bCam" aria-label="Change camera" title="Camera (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button id="bReset" aria-label="Back on the road" title="Back on the road (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5M4.6 10A8 8 0 1 1 5 15.500"/></svg></button><button id="bHero" aria-label="Your character" title="Your character (O)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.500" r="4"/><path d="M4 21c0-5 3.500-7.500 8-7.500s8 2.500 8 7.500"/></svg></button><button id="bOpt" aria-label="Menu" title="Menu (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5v14M15.500 5v14" stroke-width="3.500"/></svg></button></div>
     <div><button id="bRetos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h14l-3 4.500 3 4.500H5"/></svg>Challenges</button><button id="bCars">Cars</button><button id="bNet" title="Play together (N)">Friends <b id="bNetN"></b></button><button id="bF">Get out</button></div>
   </div>
   <ul id="netL" hidden></ul>
@@ -43,7 +43,7 @@
 <section id="title">
   <div><h1>PAPHOS <i>SPEED</i></h1><p>The real streets of Paphos, from the harbour to the old town. Pick your car.</p>
   <div id="carsT" class="rides" role="group" aria-label="Your car"></div>
-  <div id="load"><i></i></div><div class="go"><button id="start" disabled>Tracing the streets of Paphos</button><label id="gearT"><input id="tMan" type="checkbox"><span><b>Manual gears</b><i class="pc">Q down, E up. V switches while you drive</i><i class="ph">+ and − buttons. Off: automatic</i></span></label></div><small id="loadMsg"></small></div>
+  <div id="load"><i></i></div><div class="go"><button id="start" disabled>Tracing the streets of Paphos</button><button id="tHero" type="button">Your character</button><label id="gearT"><input id="tMan" type="checkbox"><span><b>Manual gears</b><i class="pc">Q down, E up. V switches while you drive</i><i class="ph">+ and − buttons. Off: automatic</i></span></label></div><small id="loadMsg"></small></div>
 </section>
 
 <section id="mapP" class="panel" hidden>
@@ -60,6 +60,12 @@
   <div id="tuneA"><header><b id="tuneN"></b><span id="tuneK"></span></header><nav id="tuneT"></nav><div id="tuneL"></div></div>
   <div id="tuneB"><span>Your money</span><b id="tuneC"></b></div><p id="tuneS" role="status"></p>
   <div id="tuneF"></div><button class="x" data-close>Drive out</button>
+</section>
+
+<section id="heroP" class="panel" aria-label="Your character" hidden>
+  <div id="heroV"></div>
+  <div id="heroA"><header><b>Your character</b></header><nav id="heroT"></nav><div id="heroL"></div><footer><button id="heroR">Surprise me</button><button id="heroS">Standard look</button></footer></div>
+  <button class="x" data-close>Done</button>
 </section>
 
 <section id="retosP" class="panel sheet" hidden><h2>Challenges</h2><div id="retosL"></div><button class="x" data-close>Close</button></section>
@@ -95,9 +101,9 @@
       <label>Sound<input id="oVol" type="range" min="0" max="1" step=".05"></label>
     </div>
     <div>
-      <h3>My game</h3><dl id="stats"></dl>
+      <h3>My game</h3><dl id="stats"></dl><button id="mHero">Change your character</button>
       <h3>Controls</h3>
-      <p>W A S D or arrows to drive or walk. Shift is the nitrous, once a garage has fitted it. The garages are the yellow dots on the map: drive in to change your car. Space is the handbrake. V switches between manual and automatic gears. With manual gears, Q shifts down and E shifts up, and the car never shifts by itself. For reverse, slow down below 5 km/h and press Q from first; then the gas drives you backwards. In first gear, full gas and full steering make a rear-wheel-drive car drift, and from a standstill it does donuts; four-wheel drive hardly slides. To spin the wheels when you pull away, hold the handbrake and the gas, then let go of the handbrake. Lift off the gas to end a slide. F gets in or out of any car. E uses doors and counters. M map, T challenges, G cars, N friends, C camera, L lights, H horn, R puts the car back on the road. On foot, 1 to 9 are emotes and B lists them. A gamepad works too: LB and RB shift manual gears, and up on the D-pad switches between manual and automatic. On foot the D-pad waves, sunbathes, laughs and dances.</p>
+      <p>W A S D or arrows to drive or walk. Shift is the nitrous, once a garage has fitted it. The garages are the yellow dots on the map: drive in to change your car. Space is the handbrake. V switches between manual and automatic gears. With manual gears, Q shifts down and E shifts up, and the car never shifts by itself. For reverse, slow down below 5 km/h and press Q from first; then the gas drives you backwards. In first gear, full gas and full steering make a rear-wheel-drive car drift, and from a standstill it does donuts; four-wheel drive hardly slides. To spin the wheels when you pull away, hold the handbrake and the gas, then let go of the handbrake. Lift off the gas to end a slide. F gets in or out of any car. E uses doors and counters. M map, T challenges, G cars, N friends, O your character, C camera, L lights, H horn, R puts the car back on the road. On foot, 1 to 9 are emotes and B lists them. A gamepad works too: LB and RB shift manual gears, and up on the D-pad switches between manual and automatic. On foot the D-pad waves, sunbathes, laughs and dances.</p>
     </div>
   </div>
   <small>Map: © OpenStreetMap contributors and Overture Maps Foundation. Terrain: Mapzen terrain tiles. Shop signs come from open map data and may be out of date. Not affiliated with Subaru, Porsche or Honda.</small>

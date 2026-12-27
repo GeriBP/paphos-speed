@@ -91,7 +91,7 @@ export function makeQuests(G) {
   }
   function carry(foot, inside) {                                           // coffees in front with both hands, the can in the right fist
     for (const [d, o] of orders) o.visible = inside && (!q || q.d !== d || q.step === 'fetch'); const hold = !!(q && q.step !== 'fetch' && foot), H = G.hero(), cupQ = hold && q.d.meter === 'cup'; if (!H) return; const B = H.userData.bones, J = H.userData.joints;
-    if (!tray.parent) { H.add(tray); const g = GRIP(1); drink.rotation.x = -Math.PI / 2; drink.position.set(g[0] - J[FORE + 1][0], g[1] - J[FORE + 1][1], g[2] - J[FORE + 1][2] + .075); B[FORE + 1].add(drink); } tray.visible = cupQ; drink.visible = hold && !cupQ; if (!hold) return;
+    if (!tray.parent) { H.add(tray); drink.rotation.x = -Math.PI / 2; B[FORE + 1].add(drink); } if (hold) { const g = GRIP(1, J); drink.position.set(g[0] - J[FORE + 1][0], g[1] - J[FORE + 1][1], g[2] - J[FORE + 1][2] + .075); } tray.visible = cupQ; drink.visible = hold && !cupQ; if (!hold) return;
     if (!cupQ) { B[ARM + 1].rotation.set(.28, 0, .05); B[FORE + 1].rotation.x = 1.2; return; }
     tray.position.set(0, 1.06, -.36); for (const k of [0, 1]) { B[ARM + k].rotation.set(.42, 0, (k ? 1 : -1) * -.06); B[FORE + k].rotation.x = 1.12; }
   }

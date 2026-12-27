@@ -13,6 +13,7 @@ import { makeGolfR } from './golfr.js';
 import { makeHilux } from './hilux.js';
 import { makeDriver } from './driver.js';
 import { isHex } from './mixer.js';
+import { onLook } from './avatar.js';
 
 export const RIDES = {
   sti: { make: makeSTI, name: 'Subaru Impreza WRX STI', short: '2002 WRX STI', year: 2002, facts: ['265 hp, 2.0 turbo flat four', 'Four-wheel drive, 1,470 kg'], accel: 5.5, top: 244, feel: 'Steady, and the gas pulls it through bends' },
@@ -36,7 +37,7 @@ export const paintName = kind => isHex(mine[kind]) ? `Custom ${mine[kind].toUppe
 let mine = {};                                                            // chosen colour of each car, kept with the saved game
 export const colours = o => { mine = o; };
 export function repaint(kind) { const p = built[kind]?.mats?.paint; if (!p) return; p.userData.own ??= p.color.getHex(); const c = paintOf(mine[kind]); c ? p.color.set(c) : p.color.setHex(p.userData.own); }
-const built = {};
+const built = {}; onLook(l => { for (const k in built) built[k].driver?.wear(l); });
 // a new, independent copy of a car with its driver (for other players); ride() gives the one that you drive
 export function build(kind) {
   const m = RIDES[kind].make(), seen = new Set(), glass = []; m.group.traverse(o => {
@@ -57,7 +58,7 @@ function paint(q) {
       { vec3 sc=mix(vec3(1.),dot(gSunC,vec3(.2126,.7152,.0722))/max(gSunC,vec3(1e-3)),.55*(1.-gAir.y)); sc=min(sc,vec3(3.)); reflectedLight.directDiffuse*=sc; reflectedLight.directSpecular*=mix(vec3(1.),sc,.7); }   // a low orange sun would turn grey paint to bronze: the eye corrects for that`); };
 }
 // takes a car that is no longer driven out of memory; it is built again when it is chosen again
-export function forget(kind) { const m = built[kind]; if (!m) return; delete built[kind]; m.group.traverse(o => { o.geometry?.dispose(); for (const q of [].concat(o.material || [])) for (const k in q) if (q[k]?.isTexture && q[k] !== q.envMap) q[k].dispose(); }); }
+export function forget(kind) { const m = built[kind]; if (!m) return; delete built[kind]; m.driver?.drop(); m.driver?.group.removeFromParent(); m.group.traverse(o => { o.geometry?.dispose(); for (const q of [].concat(o.material || [])) for (const k in q) if (q[k]?.isTexture && q[k] !== q.envMap) q[k].dispose(); }); }
 export const ride = kind => { if (!built[kind]) { built[kind] = build(kind); repaint(kind); } return built[kind]; };
 
 // the picker: one card per car, used on the start screen and in the game

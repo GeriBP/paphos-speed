@@ -1,20 +1,25 @@
 // The player at the wheel of the STI: sits in the right-hand seat, holds the rim, feeds the wheel through both hands,
 // leans in bends and looks over the shoulder when reversing.
 import * as THREE from 'three';
-import { person, HERO, HIP, SPINE, HEAD, ARM, FORE, THIGH, SHIN, FOOT, GRIP } from './folk.js';
+import { HIP, SPINE, HEAD, ARM, FORE, THIGH, SHIN, FOOT, GRIP } from './folk.js';
+import { avatar, wear, bin, myLook } from './avatar.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI = Math.PI;
 const SIZE = .95, R = .182, SEAT = [.6, .19];                               // body scale, wheel radius, height and depth of the hips in the car
 const HOME = [PI - .52, .52], REACH = 1.15;                                 // where each hand holds the rim (left, right) and how far it follows the wheel
 
 // pass: the passenger instead, in the left-hand seat with the hands on the thighs
-export function makeDriver(car, pass = false) {
-  const X = pass ? -car.eye[0] : car.eye[0], sit = car.seat?.hip || SEAT, ped = car.seat?.pedal || [.375, -.49], g = person(900, { ...HERO, fist: true }), B = g.userData.bones, J = g.userData.joints; g.scale.setScalar(SIZE); g.position.set(X, 0, 0); g.traverse(o => { o.castShadow = false; }); car.cab.add(g); g.visible = false;
+// look: the code of what the person looks like (avatar.js). wear(look) changes it later and costs nothing when it is the same
+export function makeDriver(car, pass = false, look = myLook()) {
+  const X = pass ? -car.eye[0] : car.eye[0], sit = car.seat?.hip || SEAT, ped = car.seat?.pedal || [.375, -.49], g = avatar(look, true), B = g.userData.bones; g.scale.setScalar(SIZE); g.position.set(X, 0, 0); g.traverse(o => { o.castShadow = false; }); car.cab.add(g); g.visible = false;
   B[HIP].position.set(0, sit[0] / SIZE, sit[1] / SIZE);
   const m = new THREE.Matrix4(), bx = V(), by = V(), bz = V(), basis = (d, z, q) => { by.copy(d).negate().normalize(); bz.copy(z).addScaledVector(by, -z.dot(by)).normalize(); bx.crossVectors(by, bz); return q.setFromRotationMatrix(m.makeBasis(bx, by, bz)); };   // -y along the limb, z behind it
-  const rest = (a, b) => basis(V().subVectors(b, a), V(0, 0, 1), Q()).invert(), P = J.map(p => V(...p)), limb = [];
-  for (const k of [0, 1]) { const s = k ? 1 : -1, grip = V(...GRIP(s)); limb.push({ s, up: ARM + k, lo: FORE + k, l1: P[ARM + k].distanceTo(P[FORE + k]), l2: P[FORE + k].distanceTo(grip), r1: rest(P[ARM + k], P[FORE + k]), r2: rest(P[FORE + k], grip), par: SPINE, off: V().subVectors(P[ARM + k], P[SPINE]) }); }
+  const rest = (a, b) => basis(V().subVectors(b, a), V(0, 0, 1), Q()).invert(), limb = []; let P;
+  function measure() {
+  const J = g.userData.joints; P = J.map(p => V(...p)); limb.length = 0; for (const k of [0, 1]) { const s = k ? 1 : -1, grip = V(...GRIP(s, J)); limb.push({ s, up: ARM + k, lo: FORE + k, l1: P[ARM + k].distanceTo(P[FORE + k]), l2: P[FORE + k].distanceTo(grip), r1: rest(P[ARM + k], P[FORE + k]), r2: rest(P[FORE + k], grip), par: SPINE, off: V().subVectors(P[ARM + k], P[SPINE]) }); }
   for (const k of [0, 1]) limb.push({ s: k ? 1 : -1, up: THIGH + k, lo: SHIN + k, l1: P[THIGH + k].distanceTo(P[SHIN + k]), l2: P[SHIN + k].distanceTo(P[FOOT + k]), r1: rest(P[THIGH + k], P[SHIN + k]), r2: rest(P[SHIN + k], P[FOOT + k]), par: HIP, off: V().subVectors(P[THIGH + k], P[HIP]) });
+  }
+  measure();
   const qr = { [HIP]: Q(), [SPINE]: Q() }, S = V(), D = V(), E = V(), F = V(), pole = V(), q1 = Q(), q2 = Q(), t = V();
   // two bones that reach from their root to T; back = where the back of the hand's side points (the thumb is opposite)
   function reach(L, T, bend, back, knee) {
@@ -39,5 +44,5 @@ export function makeDriver(car, pass = false) {
     }
     for (const k of [0, 1]) { const L = limb[2 + k]; T.set(L.s * .11, ped[0], ped[1]).divideScalar(SIZE); bend.set(L.s * .42, 1, -.2); const q = reach(L, T, bend, null, true); foot.setFromEuler(e.set(.42, L.s * -.12, 0)); B[FOOT + k].quaternion.copy(q).invert().multiply(foot); }
   }
-  update(.02, 0, { r: 0, vx: 0, steer: 0 }, false); return { group: g, update, hands: H };
+  update(.02, 0, { r: 0, vx: 0, steer: 0 }, false); return { group: g, update, hands: H, wear(l) { if (wear(g, l, true)) { B[HIP].position.set(0, sit[0] / SIZE, sit[1] / SIZE); measure(); } }, drop: () => { bin(g); g.traverse(o => o.skeleton?.dispose()); } };
 }
