@@ -33,6 +33,7 @@ import { speedAmount, speedfx } from './speedfx.js';
 import { makeQuests } from './pablo.js';
 import { makeMulti } from './multi.js';
 import { makeMenu } from './menu.js';
+import { showCredit } from './credit.js';
 import { makeBall } from './ball.js';
 import { makeRadar } from './radar.js';
 import { FIELD, prepareField, buildField } from './pbfield.js';
@@ -520,6 +521,7 @@ $('start').onclick = () => { if (mode !== 'title') return; mode = 'play'; reach(
   // connect after the first pictures: they can hold up a slow phone for so long that the server gives up waiting
   const to = menu.wish, join = r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => multi.go(false, r)))); if (to) { $('netName').value = save.name || ''; if (to.open) openPanel('netP'); else join(to); } else if (back) { jump(back.x, back.z); $('netName').value = back.name === 'Driver' ? '' : back.name; join(back); } setInterval(keepBack, 3000);
 };
+showCredit($('title').firstElementChild);
 // the games anybody can join and what is new, beside the start button while the city loads. A game picked too early is joined as soon as the city stands
 const menu = makeMenu({ save, store, playing: () => mode !== 'title', inLobby: () => openP === 'netP' && !multi.on, go: r => { if (mode !== 'title') multi.go(false, r); else if (!$('start').disabled) $('start').click(); } });
 boot().then(() => { if (menu.wish) $('start').click(); }).catch(e => { console.error(e); $('start').textContent = 'The game could not load'; $('loadMsg').textContent = /WebGL/i.test(e.message) ? 'This browser has 3D graphics (WebGL) turned off.' : `Reload the page to try again. (${e.message})`; });
