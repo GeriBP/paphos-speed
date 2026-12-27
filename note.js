@@ -93,8 +93,8 @@ export function makeNote() {
   decal(shell, frame([-.475, .872, 1.86], [-.12, .06, 1]), .175, .044, canvasTex(400, 104, (c, w, h) => { c.fillStyle = '#e9edf0'; c.strokeStyle = '#3c4246'; c.lineWidth = 6; c.font = '900 92px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText('NOTE', w / 2, h * .54, w - 20); c.fillText('NOTE', w / 2, h * .54, w - 20); }));
   S.plates(.5, -2.15, .8, 1.897);
 
-  S.wheelSet([1.48, 1.485], .205, [.1, .1], (r, h) => Array.from({ length: 10 }, (_, i) => { const e = i % 2 ? 1 : -1; return [plate([[-.009, .03], [.009, .03], [.017 + e * .002, r * .45], [.021 + e * .006, r * .75], [.013 + e * .009, r * .985], [-.013 + e * .009, r * .985], [-.021 + e * .006, r * .75], [-.017 + e * .002, r * .45]], .016, .005), new THREE.Matrix4().makeRotationX((i + e * .06) / 10 * 6.2832).multiply(at(h * .74, 0, 0, 0, Math.PI / 2, 0)).multiply(at(0, 0, 0, .06, e * .22, 0))]; }));
-  const c = S.cabin({ D: .36, hip: .6, seatZ: .1, dashZ: -.6, dashY: .985, floor: .3, wheel: [.965, -.31], back: 1.36, belt: .99, wide: .735, front: -.78, tunnel: .5, gear: -.2, dz: -.18, sixty: 200, red: 6400, max: 8 }); S.bench(.6, .84);
+  S.wheelSet([1.48, 1.485], .205, [.1, .1], 'note', M.wheel, { logo: 'nissan', disc: .68 });
+  const c = S.cabin({ logo: 'nissan', tint: '#ffb45a', D: .36, hip: .6, seatZ: .1, dashZ: -.6, dashY: .985, floor: .3, wheel: [.965, -.31], back: 1.36, belt: .99, wide: .735, front: -.78, tunnel: .5, gear: -.2, dz: -.18, sixty: 200, red: 6400, max: 8 }); S.bench(.6, .84);
   S.inside(cbox(1.02, .02, 1.5), M.liner, 0, 1.468, .55); S.inside(cbox(1.3, .02, .4), M.trim, 0, 1.04, 1.42);
   return S.finish(c, { eye: [.36, 1.265, -.02], L: 2.6, seat: { hip: [.65, .13], pedal: [.4, -.6] } });
 }

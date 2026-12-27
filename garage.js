@@ -1,6 +1,6 @@
 // The cars you can choose. Each model is built the first time it is needed, so a phone only pays for the car in use.
 import * as THREE from 'three';
-import { makeSTI } from './sti.js';
+import { makeSTI } from './impreza.js';
 import { makeCayman } from './cayman.js';
 import { makeS2000 } from './s2000.js';
 import { makeMX5 } from './mx5.js';

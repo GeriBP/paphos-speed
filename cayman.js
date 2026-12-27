@@ -11,7 +11,7 @@ const bw = smooth([[-1, .8], [-.5, .768], [0, .752], [.4, .748], [.8, .705], [1.
 const yb = smooth([[-1, .84], [-.5, .87], [.3, .88], [.8, .885], [1.2, .87], [1.6, .79], [2.05, .68]]), yr = smooth([[-1.0, .8], [-.84, .9], [-.6, 1.035], [-.27, 1.212], [-.1, 1.268], [.1, 1.3], [.3, 1.307], [.5, 1.294], [.8, 1.222], [1.0, 1.15], [1.45, .982], [1.7, .89], [1.95, .79], [2.05, .74]]);
 
 export function makeCayman() {
-  const M = materials(0x08090b, { metalness: .2, roughness: .28 }), S = workshop(M, AX, WR), { add, sides, opening, recess, edge, decal, seam, curvePts, headlamp, grille } = S; M.reg = 'KVA 270';
+  const M = materials(0x08090b, { metalness: .2, roughness: .28 }), S = workshop(M, AX, WR), { add, sides, opening, recess, edge, decal, seam, curvePts, headlamp, grille } = S; M.house = new THREE.MeshStandardMaterial({ color: 0x8f959b, metalness: .7, roughness: .36, side: THREE.DoubleSide }); M.reg = 'KVA 270';
   let shell = S.skin({ plan: PLAN, fan: [-1.35, 1.6], H, Rx: smooth([[-2.25, .1], [-2, .15], [-1.6, .21], [-1.2, .2], [-.7, .13], [.3, .12], [.9, .2], [1.5, .2], [1.9, .14], [2.1, .06]]), Ry: smooth([[-2.25, .11], [-2, .16], [-1.6, .25], [-1.2, .26], [-.7, .21], [.3, .21], [.9, .25], [1.5, .26], [1.9, .2], [2.1, .13]]),
     low: smooth([[-2.25, .2], [-1.6, .185], [.8, .19], [1.6, .22], [1.9, .27], [2.11, .3]]), tuck: (y, z) => { const k = clamp((.5 - y) / .3, 0, 1); return k * k * (z < -1.9 ? .03 : z > 1.6 ? .06 : .04) - (z < -1.6 ? .02 * bell(y, .22, .04) : 0); }, hole: (x, z) => x < bw(z) - .035 && z > -.6 && z < .98 });
   const px = z => { for (let i = 1; i < PLAN.length; i++) if (z <= PLAN[i][1]) return lerp(PLAN[i - 1][0], PLAN[i][0], (z - PLAN[i - 1][1]) / (PLAN[i][1] - PLAN[i - 1][1])); return 0; };
@@ -26,7 +26,7 @@ export function makeCayman() {
     { const p = [s * .54, .435, fz(.54) - .002], G = frame(p, [s * .3, 0, -1]); const L = q => lathe(q, 26).rotateX(Math.PI / 2); S.put(G, L([[.05, -.04], [.05, .0], [.044, .006], [.041, 0]]), M.trim, 0, 0, 0); S.put(G, L([[.041, -.002], [.03, -.02], [0, -.026]]), M.refl, 0, 0, 0); S.put(G, L([[.041, 0], [.02, .005], [0, .006]]), M.lens, 0, 0, 0); }
     // headlamp
     const C = [s * .625, H(.625, -1.79), -1.79], n = [s * .3, .8, -.62], G = frame(C, n), e = Math.sign(G.u.x * s) || 1, egg = Array.from({ length: 40 }, (_, i) => { const a = i / 40 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), v = q * .175; return [e * (c * .135 + v * .28), v + c * .02]; });
-    shell = headlamp(shell, G, egg, [[e * .02, .052, .066, 1], [e * -.035, -.075, .044, 0]], M.refl, .05, (F, fl) => { S.put(F, plate(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 6.283; return [Math.cos(a) * .03, Math.sin(a) * .018]; }), .006, .003), M.amber, e * .055, -.045, fl + .004); });
+    shell = headlamp(shell, G, egg, [[e * .02, .052, .066, 1], [e * -.035, -.075, .044, 0]], M.house, .05, (F, fl) => { S.put(F, plate(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 6.283; return [Math.cos(a) * .03, Math.sin(a) * .018]; }), .006, .003), M.amber, e * .055, -.045, fl + .004); });
     { const G = frame([s * .85, .583, -1.6], [s, 0, -.12]), f = Math.sign(G.u.z), o = opening(shell, G, [[-.075, -.018], [.075, -.02], [.085, 0], [.075, .018], [-.06, .02]].map(([a, b]) => [a * f, b]), .02); shell = o.g; add(o.piece, M.amber); edge(G, o.loop, M.trim, .003, .002); }
   });
   // rear: lamps round the corner, plate recess, central tail pipe
@@ -68,8 +68,8 @@ export function makeCayman() {
   { const z = 1.74, G = frame([0, C.Y(0, z), z], [0, .9, .42]); decal(roof, G, .36, .066, canvasTex(720, 132, (c, w, h) => { c.fillStyle = '#d5dade'; c.font = 'italic 700 118px "Brush Script MT", "Snell Roundhand", "Segoe Script", cursive'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Cayman', w / 2, h * .5, w - 20); })); }
   S.plates(.345, -2.262, .49, 2.1); add(new THREE.PlaneGeometry(1.3, .5).rotateX(-1.2).deleteAttribute('uv'), M.carpet, 0, .92, .98);
 
-  S.wheelSet([1.49, 1.534], .222, [.103, .118], (r, h) => { const L = []; for (let i = 0; i < 5; i++) for (const o of [-1, 1]) L.push([plate([[-.012, .04], [.012, .04], [.0125, r * .97], [-.0125, r * .97]], .022, .006), new THREE.Matrix4().makeRotationX(i * 1.2566 + o * .13).multiply(at(h * .72, 0, 0, 0, Math.PI / 2, 0)).multiply(at(0, 0, 0, .05, 0, 0))]); return L; });
-  const c = S.cabin({ D: .36, hip: .4, seatZ: .27, dashZ: -.42, dashY: .81, wheel: [.79, -.13], back: .72, belt: .885, wide: .715, tunnel: .42, sixty: 300, red: 7300, max: 8 });
+  S.wheelSet([1.49, 1.534], .222, [.103, .118], 'cayman', M.wheel, { logo: 'porsche', holes: 16, disc: .74, cap: M.chrome });
+  const c = S.cabin({ logo: 'porsche', tint: '#ffb04a', bright: true, D: .36, hip: .4, seatZ: .27, dashZ: -.42, dashY: .81, wheel: [.79, -.13], back: .72, belt: .885, wide: .715, tunnel: .42, sixty: 300, red: 7300, max: 8 });
   S.inside(cbox(.9, .02, .6), M.liner, 0, 1.225, .24);
   return S.finish(c, { eye: [.36, 1.06, .17], L: 2.415, seat: { hip: [.445, .3], pedal: [.29, -.42] } });
 }

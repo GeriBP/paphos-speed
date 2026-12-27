@@ -67,8 +67,8 @@ export function makeMX5() {
   decal(shell, frame([0, H(0, -1.84), -1.84], [0, .85, -.5]), .07, .042, canvasTex(160, 96, (c, w, h) => { c.lineWidth = 9; c.strokeStyle = '#e9edf0'; c.beginPath(); c.ellipse(80, 48, 70, 40, 0, 0, 7); c.stroke(); c.beginPath(); c.ellipse(80, 48, 26, 26, 0, 0, 7); c.stroke(); }));
   S.plates(.405, -1.968, .61, 2.012);
 
-  S.wheelSet([1.41, 1.43], .18, [.09, .09], (r, h) => Array.from({ length: 7 }, (_, i) => [plate([[-.03, .035], [.03, .035], [.019, r * .6], [.026, r * .97], [-.026, r * .97], [-.019, r * .6]], .024, .008), new THREE.Matrix4().makeRotationX(i / 7 * 6.2832).multiply(at(h * .7, 0, 0, 0, Math.PI / 2, 0)).multiply(at(0, 0, 0, .05, 0, 0))]));
-  const c = S.cabin({ D: .35, hip: .34, seatZ: .33, dashZ: -.36, dashY: .765, floor: .17, wheel: [.725, -.08], back: .72, belt: .79, wide: .69, front: -.45, tunnel: .4, gear: .04, sixty: 220, red: 7200, max: 8, needle: '#ff6a2a' });
+  S.wheelSet([1.41, 1.43], .18, [.09, .09], 'mx5', M.wheel, { logo: 'mazda', disc: .7 });
+  const c = S.cabin({ logo: 'mazda', tint: '#7fe08a', trimM: M.dash2, D: .35, hip: .34, seatZ: .33, dashZ: -.36, dashY: .765, floor: .17, wheel: [.725, -.08], back: .72, belt: .79, wide: .69, front: -.45, tunnel: .4, gear: .04, sixty: 220, red: 7200, max: 8, needle: '#ff6a2a' });
   let up = 0; for (const l of lamps) l.visible = false; const move = (_, a) => { up += ((a.lights ? 1 : 0) - up) * (a.still ? 1 : .14); for (const p of pods) p.rotation.x = up * TH; for (const l of lamps) l.visible = up > .02; for (const l of shut) l.visible = up <= .02; };
   return Object.assign(S.finish(c, { eye: [.35, 1.01, .24], L: 2.265, seat: { hip: [.385, .36], pedal: [.26, -.38] }, live: [...pods, ...lamps, ...shut], move }), { pop: { pods, lamps, shut, angle: TH } });   // pop: multi.js lifts the lamps of a friend's car
 }

@@ -431,7 +431,7 @@ function updSmoke(dt) {
 }
 antilag.init(scene, v => snd.bang(v)); let farCars = [];
 // one beam per headlamp: how far each lamp sits from the middle of the car, and its height
-const LAMP = { sti: [.59, .63], cayman: [.59, .67], s2000: [.58, .57], mx5: [.52, .7], colt: [.53, .68], prado: [.59, .93], note: [.52, .76], evo: [.45, .61], gc8: [.53, .61], golfr: [.68, .67], hilux: [.66, 1.05], wagon: [.61, .66] };
+const LAMP = { sti: [.61, .65], cayman: [.59, .67], s2000: [.58, .57], mx5: [.52, .7], colt: [.53, .68], prado: [.59, .93], note: [.52, .76], evo: [.45, .61], gc8: [.53, .61], golfr: [.68, .67], hilux: [.66, 1.05], wagon: [.61, .66] };
 // where the bonnet camera sits on cars that are taller or have a shorter bonnet: height and distance ahead of the middle
 const HOOD = { colt: [1.19, -1.15], note: [1.22, -1.17], prado: [1.45, -1.2], hilux: [1.62, -1.3], suv: [1.33, -1.2], tnote: [1.25, -1.25], pickup: [1.42, -1.5], van: [1.52, -1.9] };
 const beams = [-1, 1].map(k => { const l = new THREE.SpotLight(0xffecd0, 0, 130, .37, 1, .45); l.k = k; scene.add(l, l.target); return l; });

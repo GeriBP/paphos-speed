@@ -8,7 +8,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + 
 // scoop: where a wide factory scoop starts, half its width and its height, so that a new one covers it
 // where the exhaust ends; twin: one on each side. cut: the factory wing that a different spoiler replaces, everything behind z and above y (the third number lifts y towards the rear window)
 export const FIT = {
-  sti: { pipe: [-.36, .2, 2.22], cut: [1.6, 1.022] }, cayman: { pipe: [0, .292, 2.12] }, s2000: { pipe: [.5, .262, 2.04], twin: true }, mx5: { pipe: [.5, .235, 2.0] }, colt: { pipe: [.35, .255, 1.83], hatch: true }, prado: { pipe: [.55, .4, 2.28], hatch: true },
+  sti: { pipe: [-.385, .285, 2.205], cut: [9, 9] }, cayman: { pipe: [0, .292, 2.12] }, s2000: { pipe: [.5, .262, 2.04], twin: true }, mx5: { pipe: [.5, .235, 2.0] }, colt: { pipe: [.35, .255, 1.83], hatch: true }, prado: { pipe: [.55, .4, 2.28], hatch: true },
   wagon: { pipe: [-.36, .29, 2.17], hatch: true, scoop: [-1.575, .365, .1] },
   golfr: { pipe: [.6, .285, 2.05], twin: true, hatch: true }, hilux: { pipe: [.55, .42, 2.67] },
   note: { pipe: [.4, .27, 1.93], hatch: true }, evo: { pipe: [-.47, .315, 2.25], cut: [1.71, 1.03, .22] }, gc8: { pipe: [-.375, .262, 2.23], cut: [1.53, 1.035] },
@@ -49,7 +49,7 @@ function measure(kind, body) {
   if (maps.has(kind)) return maps.get(kind); const M = { top: new Map(), side: new Map(), front: new Map(), rear: new Map() }, set = (m, a, b, w) => { const k = Math.round(a / CELL) * 1000 + Math.round(b / CELL) + 200; const o = m.get(k); if (o === undefined || w > o) m.set(k, w); }, c = FIT[kind]?.cut, V = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], q = new THREE.Vector3();
   body.updateWorldMatrix(true, false); const inv = body.matrixWorld.clone().invert(), m4 = new THREE.Matrix4();
   for (const o of body.children) {
-    if (!o.isMesh || o.userData.tuned || o.material.map || o.material.transparent && !o.material.isMeshPhysicalMaterial) continue; o.updateMatrix(); m4.copy(o.matrix); const p = (o.userData.whole || o.geometry).attributes.position, I = (o.userData.whole || o.geometry).index, n = I ? I.count : p.count;
+    if (!o.isMesh || o.userData.tuned || o.userData.wing && c || o.material.map || o.material.transparent && !o.material.isMeshPhysicalMaterial) continue; o.updateMatrix(); m4.copy(o.matrix); const p = (o.userData.whole || o.geometry).attributes.position, I = (o.userData.whole || o.geometry).index, n = I ? I.count : p.count;
     for (let i = 0; i < n; i += 3) {
       let far = 0; for (let k = 0; k < 3; k++) V[k].fromBufferAttribute(p, I ? I.getX(i + k) : i + k).applyMatrix4(m4); if (c && winged(c, (V[0].y + V[1].y + V[2].y) / 3, (V[0].z + V[1].z + V[2].z) / 3)) continue;
       for (let k = 0; k < 3; k++) far = Math.max(far, V[k].distanceTo(V[(k + 1) % 3])); const N = Math.min(24, Math.ceil(far / CELL / .8));
@@ -94,10 +94,10 @@ const cuts = new WeakMap();
 function noWing(v, L, hide) {
   const c = FIT[v.kind]?.cut; if (!c || !L.sp) return; const box = new THREE.Box3(), mid = new THREE.Vector3();
   for (const o of [...v.body.children]) {
-    if (!o.isMesh || o.userData.tuned) continue; const g = o.geometry; g.boundingBox || g.computeBoundingBox(); o.updateMatrix(); box.copy(g.boundingBox).applyMatrix4(o.matrix); if (box.max.z < c[0] || box.max.y < c[1]) continue;
+    if (!o.isMesh || o.userData.tuned) continue; if (o.userData.wing) { hide(o); continue; } const g = o.geometry; g.boundingBox || g.computeBoundingBox(); o.updateMatrix(); box.copy(g.boundingBox).applyMatrix4(o.matrix); if (box.max.z < c[0] || box.max.y < c[1]) continue;
     box.getCenter(mid); if (o.material.map || o.material.transparent) { if (mid.z > c[0] && mid.y > c[1]) hide(o); continue; }
-    if (g.index || o.position.lengthSq() > 1e-6) { if (mid.z > c[0] && mid.y > c[1]) hide(o); continue; }
-    let q = cuts.get(g); if (!q) { const p = g.attributes.position, n = g.attributes.normal, P = [], N = []; for (let i = 0; i < p.count; i += 3) { if (winged(c, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3)) continue; for (let k = 0; k < 3; k++) { P.push(p.getX(i + k), p.getY(i + k), p.getZ(i + k)); N.push(n.getX(i + k), n.getY(i + k), n.getZ(i + k)); } } q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); cuts.set(g, q); }
+    if (o.position.lengthSq() > 1e-6) { if (mid.z > c[0] && mid.y > c[1]) hide(o); continue; }
+    let q = cuts.get(g); if (!q) { const G = g.index ? g.toNonIndexed() : g, p = G.attributes.position, n = G.attributes.normal, P = [], N = []; for (let i = 0; i < p.count; i += 3) { if (winged(c, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3)) continue; for (let k = 0; k < 3; k++) { P.push(p.getX(i + k), p.getY(i + k), p.getZ(i + k)); N.push(n.getX(i + k), n.getY(i + k), n.getZ(i + k)); } } q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); cuts.set(g, q); }
     v.dress.geo.push([o, g]); o.userData.whole = g; o.geometry = q;
   }
 }

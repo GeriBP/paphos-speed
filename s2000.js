@@ -60,7 +60,7 @@ export function makeS2000() {
   decal(shell, frame([0, .545, -2.03], [0, .4, -1]), .085, .068, badge); decal(shell, frame([0, .75, 2.0], [0, 0, 1]), .085, .068, badge); decal(shell, frame([.33, .74, 2.0], [0, 0, 1]), .2, .034, canvasTex(600, 102, (c, w, h) => { c.fillStyle = '#eef1f4'; c.font = 'italic 900 104px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('S2000', w / 2, h * .54, w - 20); }));
   S.plates(.42, -2.058, .535, 2.058);
 
-  S.wheelSet([1.47, 1.51], .216, [.105, .12], (r, h) => Array.from({ length: 6 }, (_, i) => [plate([[-.022, .04], [.022, .04], [.0125, r * .7], [.02, r * .97], [-.02, r * .97], [-.0125, r * .7]], .024, .007), new THREE.Matrix4().makeRotationX(i / 6 * 6.2832).multiply(at(h * .72, 0, 0, 0, Math.PI / 2, 0)).multiply(at(0, 0, 0, .05, 0, 0))]));
-  const c = S.cabin({ D: .36, hip: .4, seatZ: .3, dashZ: -.36, dashY: .8, wheel: [.77, -.08], back: .7, belt: .875, wide: .69, front: -.45, tunnel: .45, gear: .02, hoops: true, red: 9000, max: 9, needle: '#ff9a2e', bg: '#0b0a08', style: 'digital' });
+  S.wheelSet([1.47, 1.51], .216, [.105, .12], 's2000', M.wheel, { logo: 'honda',  });
+  const c = S.cabin({ logo: 'honda', tint: '#ff9a4a', bucket: true, bright: true, D: .36, hip: .4, seatZ: .3, dashZ: -.36, dashY: .8, wheel: [.77, -.08], back: .7, belt: .875, wide: .69, front: -.45, tunnel: .45, gear: .02, hoops: true, red: 9000, max: 9, needle: '#ff9a2e', bg: '#0b0a08', style: 'digital' });
   return S.finish(c, { eye: [.36, 1.045, .21], L: 2.4, seat: { hip: [.445, .33], pedal: [.29, -.4] } });
 }

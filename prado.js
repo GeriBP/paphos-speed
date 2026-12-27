@@ -38,7 +38,7 @@ export function makePrado() {
   sides(s => {
     const F = frame([s * .76, 1.45, .5], [s, .3, 0]);
     for (const [P, m] of [[[[-.73, 1.185], [-.62, 1.31], [-.47, 1.45], [-.3, 1.565], [-.1, 1.632], [.255, 1.662], [.205, 1.21]], M.glass], [[[.36, 1.22], [.392, 1.67], [1.06, 1.672], [1.14, 1.245]], M.glass], [[[1.235, 1.25], [1.16, 1.672], [1.7, 1.665], [1.77, 1.64], [1.875, 1.46], [1.86, 1.4], [1.72, 1.305], [1.6, 1.265]], M.tint]]) { const o = opening(roof, F, outline(F, soft(P.map(([z, y]) => [s * C.W(z, y), y, z]), 1, .15)), .03, .2); roof = o.g; add(o.piece, m, 0, 0, 0, 0, 0, 0, S.glassG); edge(F, o.loop, M.trim, .013, .003); }
-    add(bar([[.322, 1.69], [.3, 1.45], [.283, 1.2]].map(([z, y]) => [s * (C.W(z, y) + .001), y, z]), .1, .006, [s, 0, 0]), M.trim); add(bar([[1.108, 1.69], [1.15, 1.45], [1.188, 1.23]].map(([z, y]) => [s * (C.W(z, y) + .001), y, z]), .07, .006, [s, 0, 0]), M.trim); add(bar([[.94, 1.665], [.965, 1.23]].map(([z, y]) => [s * (C.W(z, y) + .002), y, z]), .022, .006, [s, 0, 0]), M.trim);
+    add(bar([[.322, 1.69], [.3, 1.45], [.283, 1.2]].map(([z, y]) => [s * (C.W(z, y) + .001), y, z]), .1, .006, [0, 0, 1]), M.trim); add(bar([[1.108, 1.69], [1.15, 1.45], [1.188, 1.23]].map(([z, y]) => [s * (C.W(z, y) + .001), y, z]), .07, .006, [0, 0, 1]), M.trim); add(bar([[.94, 1.665], [.965, 1.23]].map(([z, y]) => [s * (C.W(z, y) + .002), y, z]), .022, .006, [s, 0, 0]), M.trim);
     // roof rails
     add(bar([[.22, 1.8], [.42, 1.852], [.8, 1.866], [1.5, 1.864], [1.78, 1.848], [1.95, 1.79]].map(([z, y]) => [s * .565, y, z]), .034, .03, [s, 0, 0]), M.silver); for (const z of [.5, 1.12, 1.7]) add(cbox(.03, .08, .1, .008), M.silver, s * .565, 1.815, z);
     // rear lamps on the corners, partly in the cabin
@@ -55,7 +55,7 @@ export function makePrado() {
     const X = s * .885, F = frame([X, .8, .2], [s, 0, 0]);
     seam(shell, F, band(X, [[-.74, 1.17], [-.815, 1.08], [-.838, .85], [-.832, .6], [-.8, .478], [.86, .478]])); seam(shell, F, band(X, [[1.19, 1.24], [1.212, 1.1], [1.21, .97]])); seam(shell, F, band(X, [[.29, 1.21], [.272, .95], [.275, .65], [.295, .478]]));
     for (const [z, y] of [[.1, 1.085], [1.0, 1.12]]) { const G = frame([X, y, z], [s, 0, 0]), o = opening(shell, G, soft([[-.075, -.045], [.075, -.045], [.075, .045], [-.075, .045]], 2, .25), .02); shell = o.g; recess(G, o.loop, .025, M.black, -.005); add(bar(Array.from({ length: 9 }, (_, k) => { const a = (k / 4 - 1) * .11; return out(G, [a, .0, o.d(0, 0) + .012 + .012 * (1 - (k / 4 - 1) ** 4)]); }), .03, .014), M.chrome); }
-    add(bar(Array.from({ length: 13 }, (_, k) => { const z = lerp(-.8, .82, k / 12); return [s * .898, .675, z]; }), .075, .02, [s, 0, 0]), M.paint);
+    add(bar(Array.from({ length: 13 }, (_, k) => { const z = lerp(-.8, .82, k / 12); return [s * .898, .675, z]; }), .075, .02), M.paint);
     { const G = frame([X, 1.09, 1.81], [s, 0, 0]); if (s < 0) seam(shell, G, curvePts([[-.1, -.07], [-.1, .06], [-.07, .085], [.07, .085], [.1, .06], [.1, -.06], [.07, -.085], [-.07, -.085], [-.1, -.06]].map(([a, b]) => [X, 1.09 + b, 1.81 + a]), 40), .003); }
     add(bar([[s * .84, .39, -.9], [s * .9, .39, -.8], [s * .9, .39, .74], [s * .84, .39, .84]], .05, .11), M.trim); add(bar([[s * .9, .418, -.72], [s * .9, .418, .66]], .008, .075), M.steel); for (const z of [-.915, 1.88]) add(cbox(.24, .24, .014, .004), M.rubber, s * .78, .35, z, z > 0 ? .08 : -.05);
     seam(shell, FT, curvePts([[s * .52, 1.2, -.92], [s * .505, 1.18, -1.3], [s * .48, 1.12, -1.75], [s * .46, 1.06, -2.09]]), .004); seam(shell, F, band(X, [[-1.92, .845], [-1.83, .845]]), .003); seam(shell, F, band(X, [[1.88, .85], [2.2, .86]]), .003);
@@ -70,8 +70,8 @@ export function makePrado() {
   // the front plate sits on the bumper, the rear one left of the spare wheel
   S.plates(.6, -2.335, .79, 2.325, 0, -.44);
 
-  S.wheelSet([1.575, 1.575], .225, [.125, .125], (r, h) => Array.from({ length: 6 }, (_, i) => [plate([[-.04, .045], [.04, .045], [.03, r * .6], [.044, r * .97], [-.044, r * .97], [-.03, r * .6]], .034, .01), new THREE.Matrix4().makeRotationX(i / 6 * 6.2832).multiply(at(h * .72, 0, 0, 0, Math.PI / 2, 0)).multiply(at(0, 0, 0, .05, 0, 0))]));
-  const c = S.cabin({ D: .39, hip: .86, seatZ: .15, dashZ: -.52, dashY: 1.215, floor: .55, wheel: [1.205, -.24], back: 1.75, belt: 1.16, wide: .79, front: -.75, tunnel: .76, gear: -.12, dz: -.12, sixty: 200, red: 4300, max: 6 }); M.seat.color.set(0x8d8574); M.seat2.color.set(0x7b7465); S.bench(.86, .95, 1.36);
+  S.wheelSet([1.575, 1.575], .225, [.125, .125], 'prado', M.wheel, { logo: 'toyota', logoR: .034, rough: true, disc: .72, under: { y: .4 } });
+  const c = S.cabin({ logo: 'toyota', spokes: 4, screen: 'nav', vents: 'square', D: .39, hip: .86, seatZ: .15, dashZ: -.52, dashY: 1.215, floor: .55, wheel: [1.205, -.24], back: 1.75, belt: 1.16, wide: .79, front: -.75, tunnel: .76, gear: -.12, dz: -.12, sixty: 200, red: 4300, max: 6 }); M.seat.color.set(0x8d8574); M.seat2.color.set(0x7b7465); S.bench(.86, .95, 1.36);
   S.inside(cbox(1.12, .02, 2.1), M.liner, 0, 1.735, .85); S.inside(cbox(1.4, .02, .5), M.trim, 0, 1.17, 1.98);
   return S.finish(c, { eye: [.39, 1.525, .05], L: 2.79, seat: { hip: [.905, .18], pedal: [.64, -.54] } });
 }

@@ -96,8 +96,8 @@ export function makeHilux() {
   { const l = q => lathe(q, 20).rotateX(Math.PI / 2); add(l([[.03, -.4], [.034, 0], [.034, .05], [.029, .05], [.027, 0]]), M.steel, .55, .42, 2.62); }
   S.plates(.8, zf(0, .8) - .012, .625, 2.812, 0, 0);
 
-  S.wheelSet([1.55, 1.55], .222, [.13, .13], (r, h) => Array.from({ length: 6 }, (_, i) => [-1, 1].map(k => [plate([[k * .014 - .011, .045], [k * .014 + .011, .045], [k * .037 + .013, r * .97], [k * .037 - .013, r * .97]], .03, .007), new THREE.Matrix4().makeRotationX(i / 6 * 6.2832).multiply(at(h * .72, 0, 0, 0, Math.PI / 2, 0)).multiply(at(0, 0, 0, .05, 0, 0))])).flat());
-  const c = S.cabin({ D: .37, hip: .93, seatZ: -.12, dashZ: -.78, dashY: 1.27, floor: .6, wheel: [1.262, -.5], back: .98, belt: 1.27, wide: .74, front: -.95, tunnel: .82, gear: -.38, dz: -.3, sixty: 200, red: 4300, max: 6, needle: '#ff6a2a' }); M.seat.color.set(0x2c2e31); M.seat2.color.set(0x24262a); S.bench(.93, .56, 1.3);
+  S.wheelSet([1.55, 1.55], .222, [.13, .13], 'hilux', M.wheel, { logo: 'toyota', logoR: .034, rough: true, disc: .72, under: { y: .42 } });
+  const c = S.cabin({ logo: 'toyota', spokes: 4, screen: 'nav', vents: 'square', bright: true, D: .37, hip: .93, seatZ: -.12, dashZ: -.78, dashY: 1.27, floor: .6, wheel: [1.262, -.5], back: .98, belt: 1.27, wide: .74, front: -.95, tunnel: .82, gear: -.38, dz: -.3, sixty: 200, red: 4300, max: 6, needle: '#ff6a2a' }); M.seat.color.set(0x2c2e31); M.seat2.color.set(0x24262a); S.bench(.93, .56, 1.3);
   S.inside(cbox(1.08, .02, 1.2), M.liner, 0, 1.815, .28);
   S.inside(sheet(Array.from({ length: 7 }, (_, j) => Array.from({ length: 15 }, (_, i) => { const z = lerp(-1.125, -.8, j / 6), x = (i / 7 - 1) * .755; return [x, H(x, z) + .012, z]; }))), M.dash, 0, 0, 0); sides(s => S.inside(cbox(.1, .03, 1.95, .008), M.dash2, s * .727, 1.305, .02));   // over the bodywork inside the windows
   // riding in the bed: y floor, x free half width, z front and back wall, rail height of the side walls. at: feet (stand) or seat (sit); th: turn about Y, 0 looks ahead; hold: where a hand goes

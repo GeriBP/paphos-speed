@@ -34,7 +34,7 @@ export function makeColt() {
   sides(s => {
     const F = frame([s * .72, 1.22, .2], [s, .32, 0]);
     for (const [P, m] of [[[[-.985, .985], [-.62, 1.195], [-.585, 1.2], [-.665, 1.02], [-.74, .995]], M.glass], [[[-.63, 1.015], [-.52, 1.215], [-.44, 1.29], [-.25, 1.38], [0, 1.435], [.275, 1.45], [.205, 1.055]], M.glass], [[[.36, 1.065], [.385, 1.455], [.7, 1.45], [.91, 1.432], [.985, 1.28], [.985, 1.11]], M.glass], [[[1.02, 1.4], [1.23, 1.355], [1.275, 1.3], [1.24, 1.18], [1.19, 1.125], [1.13, 1.12]], M.tint]]) { const o = opening(roof, F, outline(F, soft(P.map(([z, y]) => [s * C.W(z, y), y, z]), 1, .18)), .03, .2); roof = o.g; add(o.piece, m, 0, 0, 0, 0, 0, 0, S.glassG); edge(F, o.loop, M.trim, .012, .003); }
-    add(bar([[.3, 1.49], [.27, 1.25], [.262, 1.055]].map(([z, y]) => [s * (C.W(z, y) + .001), y, z]), .075, .006, [s, 0, 0]), M.trim);
+    add(bar([[.3, 1.49], [.27, 1.25], [.262, 1.055]].map(([z, y]) => [s * (C.W(z, y) + .001), y, z]), .075, .006, [0, 0, 1]), M.trim);
     seam(roof, frame([s * .56, 1.5, .4], [s * .15, 1, 0]), curvePts([[s * .59, 1.4, -.45], [s * .56, 1.52, 0], [s * .545, 1.53, .5], [s * .53, 1.51, 1.0], [s * .515, 1.48, 1.45]]), .004);
     // tall rear lamps: one half in the cabin, one in the body
     const G = frame([s * .68, 1.1, 1.68], [s * .5, .1, 1]), L = P => outline(G, soft(P.map(([x, y, z]) => [s * x, y, z]), 1, .2)); { const o = opening(roof, G, L([[.545, 1.4, 1.58], [.6, 1.39, 1.5], [.7, 1.2, 1.55], [.76, 1.04, 1.58], [.625, 1.04, 1.76], [.59, 1.2, 1.68]]), .02, .16); roof = o.g; add(o.piece, M.tail); edge(G, o.loop, M.black, .004, .003); }
@@ -68,8 +68,8 @@ export function makeColt() {
   decal(shell, frame([.46, .7, 1.83], [0, 0, 1]), .13, .034, canvasTex(400, 104, (c, w, h) => { c.fillStyle = '#e8ecef'; c.font = '900 96px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('COLT', w / 2, h * .54, w - 20); }));
   S.plates(.515, -2.045, .468, 1.838);
 
-  S.wheelSet([1.46, 1.445], .182, [.088, .088], (r, h) => Array.from({ length: 8 }, (_, i) => [plate([[-.022, .035], [.022, .035], [.03, r * .97], [-.03, r * .97]], .02, .006), new THREE.Matrix4().makeRotationX(i / 8 * 6.2832).multiply(at(h * .74, 0, 0, 0, Math.PI / 2, 0)).multiply(at(0, 0, 0, .04, 0, 0))]));
-  const c = S.cabin({ D: .36, hip: .6, seatZ: .1, dashZ: -.6, dashY: .985, floor: .3, wheel: [.965, -.31], back: 1.36, belt: .99, wide: .735, front: -.78, tunnel: .5, gear: -.2, dz: -.18, sixty: 220, red: 6500, max: 8 }); S.bench(.6, .84);
+  S.wheelSet([1.46, 1.445], .182, [.088, .088], 'colt', M.wheel, { logo: 'mitsubishi', disc: .7 });
+  const c = S.cabin({ logo: 'mitsubishi', tint: '#ffb45a', D: .36, hip: .6, seatZ: .1, dashZ: -.6, dashY: .985, floor: .3, wheel: [.965, -.31], back: 1.36, belt: .99, wide: .735, front: -.78, tunnel: .5, gear: -.2, dz: -.18, sixty: 220, red: 6500, max: 8 }); S.bench(.6, .84);
   S.inside(cbox(1.02, .02, 1.5), M.liner, 0, 1.488, .55); S.inside(cbox(1.3, .02, .4), M.trim, 0, 1.04, 1.42);
   return S.finish(c, { eye: [.36, 1.265, .0], L: 2.5, seat: { hip: [.65, .13], pedal: [.4, -.6] } });
 }
