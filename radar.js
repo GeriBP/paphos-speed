@@ -74,7 +74,7 @@ export function makeRadar({ scene, me, save, store, calm, snd }) {
   }
   const pulse = t => t < 0 ? 0 : Math.exp(-t * 16), light = t => calm ? pulse(t) * .4 : Math.max(pulse(t), pulse(t - .13) * .8);     // two quick flashes, or one soft one with reduced motion
   const R = {
-    last: null, posts, dots: () => sites.map(S => where(S.T)), rows: () => TRAPS.map(T => { const b = best[T.id], n = b ? starsFor(T, b) : 0; return [`Speed trap: ${T.name}`, T.where, `Stars at ${T.stars.join(', ')} km/h. ${b ? `Your best ${Math.round(b)} km/h ${'★'.repeat(n)}${'☆'.repeat(3 - n)}` : 'Not caught yet'}`, `Speed trap, ${T.name}`, ...where(T)]; }),
+    last: null, posts, dots: () => sites.map(S => where(S.T)), rows: () => TRAPS.map(T => { const b = best[T.id], n = b ? starsFor(T, b) : 0; return [`Speed trap: ${T.name}`, T.where, `Stars at ${T.stars.join(', ')} km/h`, `Speed trap, ${T.name}`, ...where(T), { id: T.id, best: b ? `Your best ${Math.round(b)} km/h ${'★'.repeat(n)}${'☆'.repeat(3 - n)}` : 'Not caught yet' }]; }),
     update(dt) {
       const c = me(), s = c?.s; if (s) {
         const dx = s.x - px, dz = s.z - pz, moved = Math.hypot(dx, dz), same = c === car && moved < 12;                                  // a jump on the map is not driving

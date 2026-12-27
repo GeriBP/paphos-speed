@@ -121,6 +121,6 @@ export function makeQuests(G) {
     const aim = [['Gold', q.d.gold], ['Silver', q.d.silver], ['Bronze', q.d.bronze]].find(a => q.t <= a[1]);
     return [fmt(q.t), left < 45 ? `Stop, get out and ${q.d.last()}` : `${far} to ${nm(q.d.to)}${aim ? `. ${aim[0]} until ${at(aim[1])}` : ''}`];
   }
-  const rows = () => LIST.map(d => { plan(d); const r = rec(d.id); return [d.title, d.about(), `${(d.len / 1000).toFixed(1)} km. Gold ${at(d.gold)}, silver ${at(d.silver)}, bronze ${at(d.bronze)}. ${r.best ? `Your best ${fmt(r.best)}, ${r.stars.reduce((a, b) => a + b, 0)} of 3 stars` : 'Not finished yet'}`, () => start(d)]; });
+  const rows = () => LIST.map(d => { plan(d); const r = rec(d.id); return [d.title, d.about(), `${(d.len / 1000).toFixed(1)} km. Gold ${at(d.gold)}, silver ${at(d.silver)}, bronze ${at(d.bronze)}. ${r.best ? `Your best ${fmt(r.best)}, ${r.stars.reduce((a, b) => a + b, 0)} of 3 stars` : 'Not finished yet'}`, () => start(d), { id: d.id, km: d.len, t: [d.gold, d.silver, d.bronze].map(at), best: r.best ? `Your best ${fmt(r.best)}, ${r.stars.reduce((a, b) => a + b, 0)} of 3 stars` : 'Not finished yet', badge: r.best ? medal(d, r.best).toLowerCase().replace('finished', '') : '' }]; });
   return { build, start, update, action, hud, rows, end, finish, spill, plan, get on() { return q; }, reset() { if (q) spill(8); } };
 }

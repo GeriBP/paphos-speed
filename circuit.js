@@ -155,7 +155,7 @@ export function makeCircuit(G) {
     box: i => place(-Math.round((10.6 + i * 8) / C.step), i % 2 ? 2.6 : -2.6),   // the painted boxes of the starting grid, 0 is pole position
     reset() { const s = G.me()?.s; if (!s || back === null || !near(s.x, s.z) || locate(s.x, s.z).d > 45) return null; if (L && !L.dirty) { L.dirty = true; G.strayed?.(); } px = undefined; return place(back); },
     pack() { const m = mine(); return m ? [m.t, ...m.s, m.k, L ? L.n : 0] : null; },
-    rows: () => { const m = mine(), r = best(); return [[NAME, `A closed circuit with ${SECTORS.length + 1} timed sectors. The clock starts when you cross the line. Leave the track with all four wheels and the lap does not count. Friends in your game share the scoreboard.`, `${(C.len / 1000).toFixed(2)} km. ${m ? `Your best ${lapTime(m.t)} with the ${G.names(m.k)}` : 'No lap yet'}${r && !r.me ? `. Record ${lapTime(r.t)} by ${r.n}` : ''}`]]; },
+    rows: () => { const m = mine(), r = best(); return [[NAME, `A closed circuit with ${SECTORS.length + 1} timed sectors. The clock starts when you cross the line. Leave the track with all four wheels and the lap does not count. Friends in your game share the scoreboard.`, `${m ? `Your best ${lapTime(m.t)} with the ${G.names(m.k)}` : 'No lap yet'}${r && !r.me ? `. Record ${lapTime(r.t)} by ${r.n}` : ''}`, C.len]]; },
   };
 }
 // the race as a list of gates, for main.js: LAPS rounds with GATES gates each, the last one being the line

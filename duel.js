@@ -171,6 +171,6 @@ export function makeDuel(G, base, C) {
     if (!R) return Q.hud(left); if (R.cd > 1) return ['Get ready', C.rule || 'Through every gate, first one back wins']; const m = Math.max(0, T.end - R.s), gap = Math.round(R.s - B.at), who = R.birdT ? 'He has finished' : Math.abs(gap) < 6 ? 'Side by side' : gap > 0 ? `You lead by ${gap} m` : `He leads by ${-gap} m`;
     return [fmt(R.t), `${who}, ${m > 950 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`} to go`];
   }
-  const row = () => { track(); return [C.title, C.text, `${((T?.len || 0) / 1000).toFixed(1)} km. ${rec.n ? `Your best ${fmt(rec.best)}, won ${rec.won} of ${rec.n}` : 'Not finished yet'}`, start]; };
+  const row = () => { track(); return [C.title, C.text, `${((T?.len || 0) / 1000).toFixed(1)} km. ${rec.n ? `Your best ${fmt(rec.best)}, won ${rec.won} of ${rec.n}` : 'Not finished yet'}`, start, { id: C.id, km: T?.len, best: rec.n ? `Your best ${fmt(rec.best)}, won ${rec.won} of ${rec.n}` : 'Not finished yet', badge: rec.won ? 'won' : '' }]; };
   return Object.create(Q, Object.getOwnPropertyDescriptors({ build, update, hud, reset, action, heard, flames, talk, rows: () => G.friends?.() ? Q.rows() : [...Q.rows(), row()], end(msg) { if (R) stop(msg === 'Quest cancelled' ? 'Race cancelled' : msg); else Q.end(msg); }, start(d, place) { return d === C.id ? start() : Q.start(d, place); }, get on() { return R || Q.on; }, get hold() { return !!R && R.cd > 1 || Q.hold; }, get [C.id]() { return { C, through, clean, his, paceFor, B, T: track(), R, lap, spot, smp, locate, HOME }; } }));
 }
