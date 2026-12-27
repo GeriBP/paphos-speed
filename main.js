@@ -327,7 +327,7 @@ function press(k) {
 }
 // onto the paintball field on foot; your car waits where it is
 function toField() {
-  if (chal) endChal(); if (quest.on) quest.end('Quest cancelled'); job = null; if (foot?.ride) leaveRide('You left the car'); inside = false; shop.lamp.visible = false; if (me) { const s = me.s; Object.assign(s, { wx: 0, wz: 0, r: 0, speed: 0 }); lastCar = me; me = null; poseCar(lastCar); hero.visible = true; }
+  if (chal) endChal(); if (quest.on) quest.end('Quest cancelled'); job = null; dropLoan(); if (foot?.ride) leaveRide('You left the car'); inside = false; shop.lamp.visible = false; if (me) { const s = me.s; Object.assign(s, { wx: 0, wz: 0, r: 0, speed: 0 }); lastCar = me; me = null; poseCar(lastCar); hero.visible = true; }
   foot = { x: FIELD.x, z: FIELD.z - FIELD.hl + 1.2, y: groundH(FIELD.x, FIELD.z - FIELD.hl + 1.2), th: Math.PI, vy: 0, v: 0, ph: 0 }; look.yaw = Math.PI; look.pitch = -.05; clearGuide(); camSnap = true; syncTouch(); updateNear(foot.x, foot.z, true);
 }
 // onto the circuit in your own car, rolling up to the start line
