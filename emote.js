@@ -24,7 +24,7 @@ export function depth(e, age, stop) { const at = stop ?? (e.dur && age > e.dur ?
 // ---------- poses. Lengths in metres, x to the right, y up, z forward (the body faces -Z, so forward is turned round in solve)
 // hip: height above its place when standing, forward. tilt: hips forward (+) or back, side, turn. feet: [x, height of the ankle, forward, toes up]
 // hands: [x, y, z forward, twist] on the chest of someone standing, or on the ground in front of the body when world is set. elbow: where it points
-const A0 = .085, pose = o => ({ hip: [0, 0], tilt: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0], feet: [[-.09, A0, 0, 0], [.09, A0, 0, 0]], hands: [[-.235, .79, .07, 0], [.235, .79, .07, 0]], elbow: [[-.35, -.2, -1], [.35, -.2, -1]], ...o });
+export const A0 = .085, pose = o => ({ hip: [0, 0], tilt: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0], feet: [[-.09, A0, 0, 0], [.09, A0, 0, 0]], hands: [[-.235, .79, .07, 0], [.235, .79, .07, 0]], elbow: [[-.35, -.2, -1], [.35, -.2, -1]], ...o });
 function stand() { return pose({}); }
 function wave(t) {
   const s = sin(t * 9.5), b = sin(t * 2.4);
@@ -76,7 +76,7 @@ const blend = (p, q, t) => Array.isArray(p) ? p.map((v, i) => blend(v, q[i], t))
 function frames(p, J) { M.compose(P.set(0, J[0][1] + p.hip[0], -p.hip[1]), Q.setFromEuler(E.set(-p.tilt[0], p.tilt[1], p.tilt[2])), ONE); M2.compose(P.set(0, J[SPINE][1] - J[0][1], 0), QC.setFromEuler(E.set(-p.chest[0], p.chest[1], p.chest[2])), ONE); return M2.premultiply(M); }
 // hands always end up written on the chest, so that two poses can be mixed whatever they were written on
 function settle(p, J) { if (p.world) { const F = frames(p, J).invert(); p.hands = p.hands.map(h => { P.set(h[0], h[1], -h[2]).applyMatrix4(F); return [P.x, P.y + J[SPINE][1], -P.z, h[3]]; }); } return p; }
-function solve(p, J, out) {
+export function solve(p, J, out) {
   const y0 = J[0][1]; out[0].setFromEuler(E.set(-p.tilt[0], p.tilt[1], p.tilt[2])); out[SPINE].setFromEuler(E.set(-p.chest[0], p.chest[1], p.chest[2])); out[HEAD].setFromEuler(E.set(-p.head[0], p.head[1], p.head[2])); frames(p, J);
   for (const k of [0, 1]) {
     { const h = J[THIGH + k], A = J[SHIN + k], B = J[FOOT + k], L1 = Math.hypot(h[1] - A[1], h[2] - A[2]), L2 = Math.hypot(A[1] - B[1], A[2] - B[2]), f = p.feet[k]; a.set(h[0], h[1] - y0, h[2]).applyMatrix4(M);
