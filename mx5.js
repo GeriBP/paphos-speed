@@ -76,7 +76,7 @@ export function makeMX5() {
   const word = (t, f = 'italic 900 100px Arial') => canvasTex(600, 120, (c, w, h) => { c.fillStyle = '#eef1f4'; c.font = f; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, w / 2, h * .54, w - 20); });
   decal(shell, frame([-.23, .7, 2.012], [0, 0, 1]), .17, .034, word('MX-5')); decal(shell, frame([.23, .7, 2.012], [0, 0, 1]), .17, .034, word('mazda', '900 110px Arial'));
   { const t = canvasTex(400, 100, (c, w, h) => { c.lineWidth = 5; c.strokeStyle = 'rgba(20,20,22,.75)'; c.font = '900 92px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText('mazda', w / 2, h * .5, w - 16); }); decal(shell, frame([.52, .395, fz(.52)], [.4, 0, -1]), .15, .036, t); }
-  S.plates(.452, -1.972, .61, 2.012);
+  S.plates(.425, -1.972, .61, 2.012);
 
   S.wheelSet([1.41, 1.43], .18, [.09, .09], 'mx5', M.wheel, { logo: 'mazda', disc: .7 });
   const c = S.cabin({ logo: 'mazda', tint: '#7fe08a', trimM: M.dash2, D: .35, hip: .34, seatZ: .33, dashZ: -.36, dashY: .765, floor: .17, wheel: [.725, -.08], back: .72, belt: .79, wide: .69, front: -.45, tunnel: .4, gear: .04, sixty: 220, red: 7200, max: 8, needle: '#ff6a2a' });
