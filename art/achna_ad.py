@@ -3,7 +3,7 @@
 import sys
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 car, bg = [Image.open(f).convert('RGB') for f in sys.argv[1:3]]
-box = (240, 200, 2040, 1100); car, bg = car.crop(box), bg.crop(box)
+box = (260, 130, 2060, 1030); car, bg = car.crop(box), bg.crop(box)
 W, H = 1536, 768; car, bg = car.resize((W, H), 1), bg.resize((W, H), 1)
 # speed: everything behind the car is smeared sideways, the car stays sharp
 m = ImageChops.difference(car, bg).convert('L').point(lambda v: 255 if v > 14 else 0).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.MinFilter(7)).filter(ImageFilter.GaussianBlur(1.2))
