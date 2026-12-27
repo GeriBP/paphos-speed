@@ -8,7 +8,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + 
 // scoop: where a wide factory scoop starts, half its width and its height, so that a new one covers it
 // where the exhaust ends; twin: one on each side. cut: the factory wing that a different spoiler replaces, everything behind z and above y (the third number lifts y towards the rear window)
 export const FIT = {
-  sti: { pipe: [-.385, .285, 2.205], cut: [9, 9] }, cayman: { pipe: [0, .292, 2.12] }, s2000: { pipe: [.5, .262, 2.04], twin: true }, mx5: { pipe: [.5, .235, 2.0] }, colt: { pipe: [.35, .255, 1.83], hatch: true }, prado: { pipe: [.55, .4, 2.28], hatch: true },
+  sti: { pipe: [-.36, .2, 2.22], cut: [1.6, 1.022] }, cayman: { pipe: [0, .292, 2.12] }, s2000: { pipe: [.5, .262, 2.04], twin: true }, mx5: { pipe: [.5, .235, 2.0] }, colt: { pipe: [.35, .255, 1.83], hatch: true }, prado: { pipe: [.55, .4, 2.28], hatch: true },
   wagon: { pipe: [-.36, .29, 2.17], hatch: true, scoop: [-1.575, .365, .1] },
   golfr: { pipe: [.6, .285, 2.05], twin: true, hatch: true }, hilux: { pipe: [.55, .42, 2.67] },
   note: { pipe: [.4, .27, 1.93], hatch: true }, evo: { pipe: [-.47, .315, 2.25], cut: [1.71, 1.03, .22] }, gc8: { pipe: [-.375, .262, 2.23], cut: [1.53, 1.035] },
