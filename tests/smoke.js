@@ -1,4 +1,4 @@
-// Drift particles in the real game: pictures into /tmp/work, counts and the time update() takes. node tests/smoke.js [car] [time] [road|dirt]
+// Drift particles in the real game: pictures into out, counts and the time update() takes. node tests/smoke.js [car] [time] [road|dirt]
 const [,,car='sti',time='day',where='road']=process.argv;(async()=>{const{b,g}=await require('./lib')({viewport:{width:+process.env.VW||1280,height:+process.env.VH||720},...(process.env.VW?{hasTouch:true,isMobile:true}:{})});await g.evaluate(()=>document.getElementById('start').click());
 await g.evaluate(([c,t])=>{const G=game;G.setTime(t);G.setRide(c);for(const q of G.traffic)q.g.position.y=-99;G.jump(2446,-2512)},[car,time]);
 const run=(n,k)=>g.evaluate(([n,k])=>{for(const q of['KeyW','KeyA','KeyD','KeyS','Space'])game.keys[q]=!!k[q];const f=game.drift.update;for(let i=0;i<n;i++){game.tick(1/60);game.camera(1/60)}const s=game.me.s;return{...game.drift.stats(),kmh:Math.round(s.speed*3.6),skid:+s.skid.toFixed(2),F:+(s.spinF||0).toFixed(2),R:+(s.spinR||0).toFixed(2),road:s.onRoad}},[n,k]);

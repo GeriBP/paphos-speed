@@ -12,4 +12,4 @@ for n in sys.argv[3:]:
     r=urllib.request.urlopen(urllib.request.Request('http://localhost:8200/eval',data=J[k].encode()),timeout=115).read().decode()
     try:o=json.JSONDecoder().raw_decode(r)[0]
     except Exception:print(r[:600]);continue
-    Image.open(io.BytesIO(base64.b64decode(o.split(',')[1]))).save(f'/tmp/work/o/{k}.jpg',quality=95);print(k)
+    Image.open(io.BytesIO(base64.b64decode(o.split(',')[1]))).save(f'out/o/{k}.jpg',quality=95);print(k)

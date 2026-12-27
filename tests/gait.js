@@ -7,4 +7,4 @@ const stride=(1.2+.05*V+.048*V*V)*Math.max(.35,Math.min(1,V/1.1)),cyc=stride/V;f
 const c=new T.PerspectiveCamera(16,innerWidth/innerHeight,.1,60);c.position.set(0,1.1,-17);c.lookAt(0,.9,0);r.setPixelRatio(1);r.setRenderTarget(null);r.render(s,c);
 // foot sliding: in the world the planted foot must not move
 const p=F.person(901,F.HERO);s.add(p);let x=0,slide=0,low=9,n=0,last=[null,null];for(let i=0;i<600;i++){p.userData.move(1/240,V);x+=V/240;p.position.z=-x;p.updateMatrixWorld(true);[11,12].forEach((k,j)=>{const v=new T.Vector3(0,-.07,-.12).applyMatrix4(p.userData.bones[k].matrixWorld);low=Math.min(low,v.y);if(v.y<.035&&last[j]&&last[j].y<.035){slide=Math.max(slide,Math.abs(v.z-last[j].z)*240);n++}last[j]=v})}
-return JSON.stringify({cycle:+cyc.toFixed(2),lowestBall:+low.toFixed(3),planted:n,worstSlide:+slide.toFixed(2)+' m/s'})},[+V,view]));await g.screenshot({path:`/tmp/work/${out}.jpg`,type:'jpeg',quality:88});await b.close()})()
+return JSON.stringify({cycle:+cyc.toFixed(2),lowestBall:+low.toFixed(3),planted:n,worstSlide:+slide.toFixed(2)+' m/s'})},[+V,view]));await g.screenshot({path:`out/${out}.jpg`,type:'jpeg',quality:88});await b.close()})()

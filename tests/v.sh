@@ -1,6 +1,6 @@
 #!/bin/bash
 # v.sh out "name,x,z,tx,tz,pitch[,eye]" ... : views from a point towards a target, then a contact sheet; split over 3 browsers
-cd /tmp/work/t; out=$1; shift; python3 - "$@" > /tmp/work/t/views.txt <<'P'
+cd tests; out=$1; shift; python3 - "$@" > tests/views.txt <<'P'
 import sys,math,json
 L=[]
 for a in sys.argv[1:]:

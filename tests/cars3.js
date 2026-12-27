@@ -1,5 +1,5 @@
 // the picker, a change of car while driving, in and out, each car's engine loops, and pictures; arg phone = small screen
-const ph=process.argv[2]==='phone';(async()=>{const{b,g}=await require('./lib')(ph?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1100,height:640}});const p=ph?'p':'d',S=async n=>g.screenshot({path:`/tmp/work/r${p}${n}.jpg`,type:'jpeg',quality:85});
+const ph=process.argv[2]==='phone';(async()=>{const{b,g}=await require('./lib')(ph?{viewport:{width:390,height:844},hasTouch:true,isMobile:true}:{viewport:{width:1100,height:640}});const p=ph?'p':'d',S=async n=>g.screenshot({path:`out/r${p}${n}.jpg`,type:'jpeg',quality:85});
 await S(0);if(ph){await g.setViewportSize({width:844,height:390});await S('L');await g.setViewportSize({width:390,height:844})}
 await g.evaluate(()=>document.querySelector('#carsT [data-car=cayman]').click());await g.evaluate(()=>{start.click();for(let i=0;i<20;i++)game.tick(1/60);game.hud(1)});
 const o=[];for(const k of['cayman','s2000','sti']){await g.evaluate(k=>{game.press('KeyG');document.querySelector(`#carsL [data-car=${k}]`).click();for(let i=0;i<10;i++)game.tick(1/60)},k);

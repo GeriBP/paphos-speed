@@ -1,5 +1,5 @@
 import json,sys,math
-B=json.load(open('/tmp/work/site/buildings.json'))
+B=json.load(open('./buildings.json'))
 def ring(a):
     x,z=a[0],a[1];o=[(x/10,z/10)]
     for i in range(2,len(a),2): x+=a[i];z+=a[i+1];o.append((x/10,z/10))

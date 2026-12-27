@@ -2,7 +2,7 @@ import sys,glob,json,math
 for p in glob.glob('/tmp/venv/lib/python3*/site-packages'): sys.path.insert(0,p)
 from PIL import Image,ImageDraw,ImageFont
 x0,z0,x1,z1,out=float(sys.argv[1]),float(sys.argv[2]),float(sys.argv[3]),float(sys.argv[4]),sys.argv[5]
-S=1700/max(x1-x0,z1-z0);W=int((x1-x0)*S);H=int((z1-z0)*S);im=Image.new('RGB',(W,H),'#f4f1ea');d=ImageDraw.Draw(im);D='/tmp/work/site/'
+S=1700/max(x1-x0,z1-z0);W=int((x1-x0)*S);H=int((z1-z0)*S);im=Image.new('RGB',(W,H),'#f4f1ea');d=ImageDraw.Draw(im);D='./'
 F=ImageFont.truetype(glob.glob('/usr/share/fonts/**/DejaVuSans.ttf',recursive=True)[0],13);F2=ImageFont.truetype(glob.glob('/usr/share/fonts/**/DejaVuSans.ttf',recursive=True)[0],11)
 def ring(q):
     o=[[q[0]/10,q[1]/10]]

@@ -17,4 +17,4 @@ head='''// The way from Konia down to Caffè Nero, made by art/pelicanline.js, p
 '''
 body='export const LINE = [\n'+'\n'.join(','.join(map(str,out[i:i+80]))+',' for i in range(0,len(out),80)).rstrip(',')+'];\n'
 body+='// the gates, the last one is the finish: metres along the line, then how far it reaches to the left and to the right\nexport const GATES = '+json.dumps(rows).replace(' ','')+';\n'
-open('/root/w/r3/beerusline.js' if __import__('os').path.isdir('/root/w/r3') else __import__('os').path.expanduser('~/w/r3/beerusline.js'),'w').write(head+body); print(d[-1],n)
+open('beerusline.js','w').write(head+body); print(d[-1],n)

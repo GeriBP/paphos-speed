@@ -28,4 +28,4 @@ if(G.save.time!=='{time}')await G.setTime('{time}');G.jump({x},{z});const s=G.me
 for(let i=0;i<30;i++)G.tick(1/60);if({run}){{G.keys.KeyW=true;for(let i=0;i<{run}*60;i++)G.tick(1/60);G.keys.KeyW=false}}for(let i=0;i<8;i++)G.signs.update(s.x,s.z);
 const put={json.dumps(put)};if(put[0]){{[s.x,s.z,s.th]=put[0];s.speed=0;for(let i=0;i<12;i++)G.tick(1/60);G.shotCam={{x:put[1][0],z:put[1][1],eye:{eye},yaw:Math.atan2(put[1][0]-put[2][0],put[1][1]-put[2][1]),pitch:{pitch}}}}}else if({eye}){{const f=s.th+{a},X=s.x+Math.sin(f)*{d or 1},Z=s.z+Math.cos(f)*{d or 1};G.shotCam={{x:X,z:Z,eye:{eye},yaw:Math.atan2(-(s.x-X),-(s.z-Z))+(Math.cos({a})>0?.12:-.12),pitch:{pitch}}}}}
 G.render(.05);for(let i=0;i<2;i++)G.tick(1/60);G.render(.016);G.render(.016);const u=G.renderer.domElement.toDataURL('image/jpeg',.95);G.shotCam=null;return [G.renderer.domElement.width,u]""")
-    if r: Image.open(io.BytesIO(base64.b64decode(r[1].split(',')[1]))).save(f'/tmp/work/o/{k}.jpg',quality=95);print(k,r[0])
+    if r: Image.open(io.BytesIO(base64.b64decode(r[1].split(',')[1]))).save(f'out/o/{k}.jpg',quality=95);print(k,r[0])

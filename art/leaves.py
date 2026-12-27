@@ -122,4 +122,4 @@ def tuft(x0, y0, cols, dry):
             for j in range(9): C.leaf(p[7][0] + R.normal(0, 2.5), p[7][1] + j * 3.2 - 4, -math.pi / 2 + R.normal(0, .8), 8, 1.6, (196, 172, 118), v0, .1, rib=False)
     C.done()
 tuft(0, 1536, [(98, 128, 52), (84, 112, 44), (118, 140, 64)], 0); tuft(512, 1536, [(186, 160, 106), (170, 142, 90), (150, 136, 84), (204, 182, 130)], 1)
-sheet.paste((255, 255, 255, 255), (2016, 2016, 2048, 2048)); sheet.save(out + '/leaves.webp', quality=88, alpha_quality=95, method=5); bg = Image.new('RGB', (N, N), (150, 175, 205)); bg.paste(sheet, (0, 0), sheet); bg.save('/tmp/work/leaf/s.jpg', quality=90)
+sheet.paste((255, 255, 255, 255), (2016, 2016, 2048, 2048)); sheet.save(out + '/leaves.webp', quality=88, alpha_quality=95, method=5); bg = Image.new('RGB', (N, N), (150, 175, 205)); bg.paste(sheet, (0, 0), sheet); bg.save('out/leaf/s.jpg', quality=90)

@@ -29,4 +29,4 @@ head='''// The pelican's lap, made by art/pelicanline.js and art/pelicanline.py:
 '''
 body='export const LINE = [\n'+'\n'.join(','.join(map(str,out[i:i+80]))+',' for i in range(0,len(out),80)).rstrip(',')+'];\n'
 body+='// the gates, the last one is the finish: metres along the line, then how far it reaches to the left and to the right\nexport const GATES = '+json.dumps(rows).replace(' ','')+';\n'
-open('/root/w/r2/pelicanline.js','w').write(head+body)
+open('pelicanline.js','w').write(head+body)

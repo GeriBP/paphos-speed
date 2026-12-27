@@ -6,5 +6,5 @@ from PIL import Image
 out,*n=sys.argv[1:]
 W=Image.new('RGB',(1560,1000))
 for i,k in enumerate(n):
-    im=Image.open('/tmp/work/%s.jpg'%k).convert('RGB');im.thumbnail((515,495));W.paste(im,(i%3*520,i//3*500))
+    im=Image.open('out/%s.jpg'%k).convert('RGB');im.thumbnail((515,495));W.paste(im,(i%3*520,i//3*500))
 W.save(out,quality=88)
