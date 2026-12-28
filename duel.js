@@ -126,11 +126,11 @@ export function makeDuel(G, base, C) {
     G.mark(f.x, f.z, 0, 0); gate(f); }
   function race(dt, me) {
     const p = me.s, g = T.gates[R.gate], L = locate(p.x, p.z, R.s - 40, Math.min(R.s + 70, (g ? g.s : T.end) + 40)); if (L.d < 25) R.s = L.s;
-    if (g && through(g, p.x, p.z)) { R.gate++; R.s = Math.max(R.s, g.s); G.beep(880, .12); aim(); } else if (g && L.d < 25 && L.s > g.s + 14 && R.t - (R.miss || -9) > 6) { R.miss = R.t; G.toast('You missed the gate. Turn round and drive through it', 4); G.beep(300, .25); }
+    if (g && through(g, p.x, p.z)) { R.gate++; R.s = Math.max(R.s, g.s); G.gate(R.gate, T.gates.length); aim(); } else if (g && L.d < 25 && L.s > g.s + 14 && R.t - (R.miss || -9) > 6) { R.miss = R.t; G.toast('You missed the gate. Turn round and drive through it', 4); G.beep(300, .25); }
     if (!R.birdT && B.at >= T.end) { R.birdT = R.t; G.toast(C.home, 3); } if (R.gate >= T.gates.length && through(T.goal, p.x, p.z)) finish();
   }
   function finish() {
-    const t = R.t, won = !R.birdT, gap = won ? 0 : t - R.birdT, behind = Math.round(T.end - B.at), first = !rec.best, best = first || t < rec.best, old = rec.best; rec.n++; if (won) rec.won++; rec.last = won ? 1 : 0; if (best) rec.best = t; G.store(); R = null; gate(); G.clearGuide(); count(''); G.beep(won ? 1320 : 880, .5);
+    const t = R.t, won = !R.birdT, gap = won ? 0 : t - R.birdT, behind = Math.round(T.end - B.at), first = !rec.best, best = first || t < rec.best, old = rec.best; rec.n++; if (won) rec.won++; rec.last = won ? 1 : 0; if (best) rec.best = t; G.store(); R = null; gate(); G.clearGuide(); count(''); if (won) G.win(); else G.beep(880, .5);
     const say = won ? C.beaten[rec.won === 1 ? 0 : 1] : C.wins[gap < 4 ? 0 : 1], him = C.him[0].toUpperCase() + C.him.slice(1);
     G.result({ title: won ? `You beat ${C.him}` : `${him} wins`, say, rows: [['Time', fmt(t) + (best ? first ? ', your first' : ', a new best' : `, best ${fmt(old)}`)], won ? ['He was behind by', `${behind} m`] : [`Behind ${C.him}`, `${gap.toFixed(1)} s`], ['Won so far', `${rec.won} of ${rec.n}`]], stars: [[C.made, 1], ['Within 4 seconds of him', won || gap < 4 ? 1 : 0], [`Beat ${C.him}`, won ? 1 : 0]], again: start });
   }

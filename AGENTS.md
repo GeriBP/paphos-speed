@@ -56,6 +56,7 @@ node tests/challenges.js       # in a second one: the Challenges panel and its b
 | multiplayer | `multi.js`, `multirace.js`, `rejoin.js`, and `npm test` in `server/` |
 | buildings, roads, fences | `onroad.js`, `onpavement.js` (through `gfx.js`), `routes.js` for the races that pass there |
 | traffic and people | `flow.js` |
+| sounds | `sfx.js`, `sndothers.js`, `limit.js` |
 | panels and start screen | `challenges.js`, `titles.js`, `phone.js` |
 | loading screen, pause menu | `menu.js`, `hero.js` |
 | how menus open, close and highlight | `motion.js` |
@@ -81,7 +82,7 @@ Units are metres. x points east, z points south, y up. The front of a car points
 | `net.js`, `multi.js` | playing together |
 | `folk.js`, `avatar.js`, `heroshop.js`, `emote.js`, `life.js` | people, the player's looks, emotes, traffic and street life |
 | `quests.js`, `race.js`, `duel.js`, `radar.js`, `circuit.js`, `paintball.js`, `challenges.js` | things to do, and their panel |
-| `engine.js`, `sound.js` | engine sounds, made by code |
+| `engine.js`, `sfx.js`, `sound.js` | sounds: the engines and everything else, made by code, and the mixer that plays them. Where `audio/takes.bin` has a recording, the mixer takes that instead |
 | `loading.js`, `pause.js` | the street map that lights up while the game loads, and the pause menu |
 | `motion.js` | the motion of the menus, with the part "motion" at the end of `style.css` |
 | `news.js` | what is new on the start screen |
@@ -118,6 +119,11 @@ Units are metres. x points east, z points south, y up. The front of a car points
 - Whatever arrives was written by another player's page. Check it before you use it, and show text as text, never as HTML.
 - A friend's car is a copy with only some fields of the model. Code in `render()` and `camera()` that expects more has frozen the game before; `rideall.js` finds this.
 - All players of a game need the same version.
+
+**Sound**
+- Something that happens often is played with `sfx()` in `sound.js`: it takes another take each time and moves its pitch a little. Notes that mean something (`beep`, `gate`, `win`) stay in tune.
+- Most people listen on a laptop or a phone, which play almost nothing below 200 Hz. A new sound needs its weight above that; `node tests/sfx.js` checks crashes and engines this way.
+- `audio/takes.bin` holds recordings and is not in the repository, because most of them may not be passed on as files. `art/takes.py` makes it. Without it the browser reports one missing file and the game plays the sounds of `sfx.js`, so every sound needs a version there or in `sound.js`.
 
 **The compiled version**
 - `server/build.mjs` makes small edits to some files (the list `EDITS`) and stops if one no longer fits. If you change such a line, update the edit.

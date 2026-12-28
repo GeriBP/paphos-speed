@@ -240,7 +240,7 @@ export function person(seed, L0) {                                            //
     B[0].position.y = y0 - Math.sin(p) ** 2 * a * .055; R(HIP).y = Math.sin(p) * a * .13; R(HIP).x = -run * .22; R(SPINE).y = -Math.sin(p) * a * .24; R(SPINE).z = 0; R(HEAD).y = Math.sin(p) * a * .11; R(HEAD).x = 0;
   };
   const go = gait(R, B, J); let from = null, t0 = 0;                       // from: the pose at the moment of stopping, which melts into standing
-  g.userData.move = (dt, v, air) => { go(dt, v, air, g.userData.back); from = 1; };    // back: the steps go backwards
+  g.userData.move = (dt, v, air) => { g.userData.ph = go(dt, v, air, g.userData.back); from = 1; };    // back: the steps go backwards. ph: 0 to 1, a foot comes down at 0 and at .5
   g.userData.idle = (t, look = 0) => { if (from === 1) { go(0, 0); from = B.map(b => [b.rotation.x, b.rotation.y, b.rotation.z, b.position.y]); t0 = t; } stand(t, look); if (from) { const w = 1 - step(0, .25, t - t0); if (w > 0 && t >= t0) B.forEach((b, i) => { const q = from[i], o = b.rotation; o.set(mix(o.x, q[0], w), mix(o.y, q[1], w), mix(o.z, q[2], w)); if (!i) b.position.y = mix(b.position.y, q[3], w); }); else from = null; } };
   const stand = (t, look) => { for (const k of [0, 1]) { const s = k ? 1 : -1; R(THIGH + k).set(0, 0, 0); R(SHIN + k).x = -.04; R(FOOT + k).x = .04; R(ARM + k).x = .03 * Math.sin(t * .9 + k); R(ARM + k).z = s * .05; R(FORE + k).set(.18, 0, 0); R(ARM + k).y = 0; } B[0].position.y = y0; R(HIP).set(0, 0, .015 * Math.sin(t * .5)); R(SPINE).set(.012 * Math.sin(t * 1.4), 0, -.02 * Math.sin(t * .5)); R(HEAD).set(.02 * Math.sin(t * .7), look, 0); };
   g.userData.idle(0); g.userData.bones = B; g.userData.joints = J; g.userData.key = L0?.key; topper(g, made); return g;
@@ -270,6 +270,7 @@ function gait(R, B, J) {
       const g = -Math.cos((u - mix(.98, .92, r)) * 2 * Math.PI);                    // the arm goes against its own leg
       R(ARM + q).set(g * mix(.42, .78, r) * k - .22 * r - flight * .2, 0, s * (.05 + .1 * r + flight * .5)); R(FORE + q).set(mix(.3 + g * .16 * k, 1.62 + g * .3, r) * Math.max(.6, k), 0, -s * .28 * r);
     }
+    return u0;
   };
 }
 // someone sitting (or standing) still, as plain geometry that can be merged with other things
