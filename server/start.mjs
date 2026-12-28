@@ -14,5 +14,5 @@ front.on('upgrade', (q, s, head) => {
   const t = net.connect(GAME, HOST, () => { const h = { ...q.headers, 'x-forwarded-for': from(q) }; t.write(`${q.method} ${q.url} HTTP/1.1\r\n${Object.entries(h).map(([k, v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n`); t.write(head); s.pipe(t).pipe(s); });
   t.on('error', () => s.destroy()); s.on('error', () => t.destroy());
 });
-front.listen(PORT, () => console.log(`Paphos Speed: http://localhost:${PORT}`));
+front.listen(PORT, () => console.log(`Aphrodite Speed: http://localhost:${PORT}`));
 const end = () => { for (const k of kids) k.kill(); process.exit(); }; process.on('SIGINT', end); process.on('SIGTERM', end);

@@ -1,4 +1,4 @@
-# Paphos Speed: server and build
+# Aphrodite Speed: server and build
 
 The game itself is in the folder above. `npm run build` copies it into `src/` first, so change the game there and never in `src/`.
 

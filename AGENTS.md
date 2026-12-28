@@ -1,6 +1,6 @@
 # Guide for coding agents
 
-Paphos Speed is a 3D driving game on the real map of Paphos, Cyprus. Plain JavaScript modules and three.js 0.170, no framework and no build step for the game itself. This file tells you how to run it, where things are, how to check your work, and what has gone wrong before.
+Aphrodite Speed (first called Paphos Speed; the repository and the keys of the saved games keep that name, or players would lose their progress) is a 3D driving game on the real map of Paphos, Cyprus. Plain JavaScript modules and three.js 0.170, no framework and no build step for the game itself. This file tells you how to run it, where things are, how to check your work, and what has gone wrong before.
 
 ## Rules for contributing
 

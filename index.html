@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Paphos Speed</title>
+<title>Aphrodite Speed</title>
 <meta name="claude:search" content="A 3D open-world driving game set on the real streets of Paphos, Cyprus. Drive a blue 2002 WRX STI, a 2007 Porsche Cayman or a Honda S2000 from the harbour up to the old town, get out and walk, run timed challenges, a coffee quest and bakery deliveries, and use the city map with a route guide. Also known as a car game, driving simulator or city explorer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,500;0,600;0,700;0,800;1,800;1,900&family=Saira+Condensed:wght@600;700&display=swap">
@@ -15,12 +15,12 @@
 <section id="load" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100">
   <div id="loadM"><img src="./tex/map.webp" alt=""><img class="lit" src="./tex/map-lit.webp" alt="">
     <span data-at="2" style="left:36.8%;top:88.3%">Paphos Castle</span><span data-at="29" style="left:46.8%;top:48.3%">Kings Avenue Mall</span><span data-at="50" style="left:33.7%;top:15.2%">Tombs of the Kings</span><span data-at="55" style="left:61.3%;top:20.5%">Old town</span><span data-at="70" style="left:87.4%;top:37%">Stadium</span></div>
-  <b class="mark">PAPHOS<br><i>SPEED</i></b>
+  <b class="mark">APHRODITE<br><i>SPEED</i></b>
   <p><b id="loadP">0%</b><span id="loadT">Tracing the streets of Paphos</span></p>
 </section>
 
 <div id="hud" hidden>
-  <div id="logo"><b>PAPHOS <i>SPEED</i></b><span id="area">Harbour</span></div>
+  <div id="logo"><b>APHRODITE <i>SPEED</i></b><span id="area">Harbour</span></div>
   <div id="top">
     <div><button id="bTime" aria-label="Time of day" title="Time of day"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></button><button id="bCam" aria-label="Change camera" title="Camera (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button id="bReset" aria-label="Back on the road" title="Back on the road (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5M4.6 10A8 8 0 1 1 5 15.500"/></svg></button><button id="bHero" aria-label="Your character" title="Your character (O)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.500" r="4"/><path d="M4 21c0-5 3.500-7.500 8-7.500s8 2.500 8 7.500"/></svg></button><button id="bOpt" aria-label="Menu" title="Menu (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5v14M15.500 5v14" stroke-width="3.500"/></svg></button></div>
     <div><button id="bRetos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h14l-3 4.500 3 4.500H5"/></svg>Challenges</button><button id="bCars">Cars</button><button id="bNet" title="Play together (N)">Friends <b id="bNetN"></b></button><button id="bF">Get out</button></div>
@@ -48,7 +48,7 @@
 <div id="emoP" role="group" aria-label="Emotes" hidden></div>
 
 <section id="title" inert>
-  <div><h1>PAPHOS <i>SPEED</i></h1><p>The real streets of Paphos, from the harbour to the old town. Pick your car.</p>
+  <div><h1>APHRODITE <i>SPEED</i></h1><p>The real streets of Paphos, from the harbour to the old town. Pick your car.</p>
   <div id="carsT" class="rides" role="group" aria-label="Your car"></div>
   <div class="go"><button id="start" disabled>Drive</button><button id="tHero" type="button">Your character</button><button id="tMenu" type="button" aria-expanded="false" aria-controls="menu">Public games and news <b></b></button><label id="gearT"><input id="tMan" type="checkbox"><span><b>Manual gears</b><i class="pc">Q down, E up. V switches while you drive</i><i class="ph">+ and − buttons. Off: automatic</i></span></label></div><small id="loadMsg" role="status"></small></div>
   <aside id="menu" aria-label="Public games and news">

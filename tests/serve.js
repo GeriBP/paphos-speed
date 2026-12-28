@@ -7,4 +7,4 @@ http.createServer((q, r) => {
   if (u === '/') u = '/index.html'; if (u.split('/').some(s => s.startsWith('.'))) { r.writeHead(404); return r.end(); }
   const f = p.join(root, u.startsWith('/three/') ? 'node_modules/three/build/' + p.posix.basename(u) : u);
   fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'Content-Type': TY[p.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); r.end(d); });
-}).listen(port, host, () => console.log(`Paphos Speed: http://localhost:${port}/`));
+}).listen(port, host, () => console.log(`Aphrodite Speed: http://localhost:${port}/`));
