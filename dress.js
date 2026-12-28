@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { cbox, plate, sheet, join, bar } from './sti.js';
 import { crease, lathe, at } from './coachwork.js';
 import { WHEELC, VINYLC, NEONC } from './tune.js';
-import { soil } from './grime.js';
 import { together } from './lean.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, S = THREE.DoubleSide;
 // scoop: where a wide factory scoop starts, half its width and its height, so that a new one covers it
@@ -102,7 +101,7 @@ function noWing(v, L, hide) {
     box.getCenter(mid); if (o.material.map || o.material.transparent) { if (mid.z > c[0] && mid.y > c[1]) hide(o); continue; }
     if (o.position.lengthSq() > 1e-6) { if (mid.z > c[0] && mid.y > c[1]) hide(o); continue; }
     let q = cuts.get(g); if (!q) { const G = g.index ? g.toNonIndexed() : g, p = G.attributes.position, n = G.attributes.normal, m = G.attributes.aMix, P = [], N = [], K = []; for (let i = 0; i < p.count; i += 3) { if (winged(c, (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3)) continue; for (let k = 0; k < 3; k++) { P.push(p.getX(i + k), p.getY(i + k), p.getZ(i + k)); N.push(n.getX(i + k), n.getY(i + k), n.getZ(i + k)); if (m) K.push(...m.array.subarray((i + k) * 4, (i + k) * 4 + 4)); } } q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); if (m) q.setAttribute('aMix', new THREE.Uint16BufferAttribute(K, 4, true)); cuts.set(g, q); }
-    v.dress.geo.push([o, g]); o.userData.whole = g; o.geometry = q; soil(o, v.body);
+    v.dress.geo.push([o, g]); o.userData.whole = g; o.geometry = q;
   }
 }
 
@@ -181,7 +180,7 @@ export function undress(v) {
   const d = v.dress; if (!d) return; v.dress = null; for (const o of d.add) o.removeFromParent(); for (const o of d.hide) o.visible = true; for (const [o, g] of d.geo) { o.geometry = g; delete o.userData.whole; } for (const [o, m] of d.mat) o.material = m; for (const g of d.own) g.dispose(); v.body.position.y = 0; for (const w of v.wheels) w.steer.rotation.z = 0;
 }
 export function dress(v, L) {
-  undress(v); const d = v.dress = { add: [], hide: [], geo: [], mat: [], own: [], L }, shared = new Set(); if (!L) return; const put = (o, to) => { o.userData.tuned = true; o.castShadow = !o.material.transparent; to.add(o); d.add.push(o); if (o.material === v.paint) soil(o, v.body); if (to === v.body && !shared.has(o.geometry)) d.own.push(o.geometry); }, hide = o => { if (o.visible) { o.visible = false; d.hide.push(o); } };
+  undress(v); const d = v.dress = { add: [], hide: [], geo: [], mat: [], own: [], L }, shared = new Set(); if (!L) return; const put = (o, to) => { o.userData.tuned = true; o.castShadow = !o.material.transparent; to.add(o); d.add.push(o); if (to === v.body && !shared.has(o.geometry)) d.own.push(o.geometry); }, hide = o => { if (o.visible) { o.visible = false; d.hide.push(o); } };
   const p = v.paint; if (p) { const f = p.userData.factory ||= Object.fromEntries(KEEP.map(k => [k, p[k]])), had = p.clearcoat > 0; Object.assign(p, FINISH[L.fi] || f); if (had !== p.clearcoat > 0) p.needsUpdate = true; }
   noWing(v, L, hide); wheels(v, L, put, hide);
   if (L.sp > 1 || L.kt || L.sc) { const F = measure(v.kind, v.body); spoiler(v, L, F, put); kit(v, L, F, put); scoop(v, L, F, put); }

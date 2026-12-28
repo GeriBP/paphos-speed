@@ -1,4 +1,4 @@
-# Paphos Speed
+# Aphrodite Speed
 
 A 3D driving game on the real streets of Paphos, Cyprus. It runs in the browser, on computers and phones, with nothing to install.
 
