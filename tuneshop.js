@@ -8,6 +8,7 @@ import { PARTS, SLIDES, LOOKS, WHEELC, VINYLC, NEONC, BARS, stock, clean, price,
 import { dress, glowU } from './dress.js';
 import { wrench } from './pits.js';
 import { stage } from './post.js';
+import { pop, slide, roll } from './motion.js';
 export const CASH = 75000;                                                // what everybody starts with: enough to build one car completely
 const TEST_CASH = 300000;                                                 // while the game is being tested nobody starts a visit with less than this. Set it to 0 to go back to earning the money
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), euro = n => '€' + Math.round(n).toLocaleString('en-GB'), $ = i => document.getElementById(i);
@@ -24,7 +25,7 @@ export function makeTuneshop(G) {
   M.wear = c => { const t = M.of(c); c.s.spec = specOf(c.kind, t); show(c, t); }; M.wearAs = (c, t, L) => { c.s.spec = specOf(c.kind, t); c.model.kind = c.kind; dress(wardrobe(c.model), L || lookOf(t)); }; /* a friend's car, with that friend's parts */ M.of = c => c.stock ? stock() : tuneOf(c.kind); M.pay = n => { save.cash += n; G.store(); };
 
   // ---------- the room
-  let S = null, cam, floor, room, shade, ring, key, exp0 = 1, car = null, pit = null, t = null, tab = 0, cat = null, pre = null, clock = 0, idle = 0, kick = 0, dropFrom = 0, sure = 0; const V = { a: 2.5, h: .34, d: 6.3, y: .55, z: 0 }, turn = { a: 0, h: 0, d: 1 }, ptr = new Map(); let pinch = 0;
+  let S = null, cam, floor, room, shade, ring, key, exp0 = 1, car = null, pit = null, t = null, tab = 0, cat = null, pre = null, clock = 0, idle = 0, kick = 0, dropFrom = 0, sure = 0, from = null, rows = null; const V = { a: 2.5, h: .34, d: 6.3, y: .55, z: 0 }, turn = { a: 0, h: 0, d: 1 }, ptr = new Map(); let pinch = 0;
   const pic = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const x = new THREE.CanvasTexture(c); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x; };
   function build() {
     S = new THREE.Scene(); cam = new THREE.PerspectiveCamera(34, 1, .1, 60);
@@ -44,7 +45,7 @@ export function makeTuneshop(G) {
 
   // ---------- opening and leaving
   M.open = (c, p) => {
-    if (!S) build(); M.on = true; car = c; pit = p; t = { ...tuneOf(c.kind) }; cat = pre = null; tab = 0; sure = 0; clock = idle = 0; Object.assign(turn, { a: 0, h: 0, d: 1 }); G.openPanel('tuneP'); document.body.classList.add('shop'); exp0 = R.toneMappingExposure; G.scene.remove(c.g); S.add(c.g); c.model.driver.group.visible = false; aim('rest', true); $('tuneN').textContent = p.name; page(); figs(); G.sound(); $('tuneL').querySelector('button')?.focus({ focusVisible: false });
+    if (!S) build(); M.on = true; car = c; pit = p; t = { ...tuneOf(c.kind) }; cat = pre = from = null; tab = 0; sure = 0; clock = idle = 0; Object.assign(turn, { a: 0, h: 0, d: 1 }); G.openPanel('tuneP'); document.body.classList.add('shop'); exp0 = R.toneMappingExposure; G.scene.remove(c.g); S.add(c.g); c.model.driver.group.visible = false; aim('rest', true); $('tuneN').textContent = p.name; page(); figs(); G.sound(); $('tuneL').querySelector('button')?.focus({ focusVisible: false });
   };
   M.leave = () => { if (!M.on) return; M.on = false; keep(); document.body.classList.remove('shop'); ptr.clear(); R.toneMappingExposure = exp0; S.remove(car.g); G.scene.add(car.g); M.wear(car); car.g.position.set(car.s.x, car.s.y, car.s.z); G.done(car, pit); car = null; };
   M.back = () => { if (!cat) return false; pick(null); return true; };
@@ -53,7 +54,7 @@ export function makeTuneshop(G) {
 
   // ---------- buying. A part that you take off gives all its money back, so trying things out never costs anything
   function fit(id, i) {
-    if (t[id] === i) return; const d = price(id, i) - price(id, t[id]); if (d > save.cash) { G.beep(150, .12); say(`You need ${euro(d - save.cash)} more. Challenges and deliveries pay`); return; } save.cash -= d; t[id] = i; pre = null; kick = 1; keep(); show(car, t); figs(); page(true); G.beep(d ? 740 : 560, .06); if (d) G.fitted(id); say(d > 0 ? `Fitted for ${euro(d)}` : d < 0 ? `${euro(-d)} back in your pocket` : '');
+    if (t[id] === i) return; const d = price(id, i) - price(id, t[id]); if (d > save.cash) { G.beep(150, .12); say(`You need ${euro(d - save.cash)} more. Challenges and deliveries pay`); return; } save.cash -= d; t[id] = i; pre = null; kick = 1; keep(); show(car, t); figs(); page(true); pop($('tuneL').querySelector((id === cat ? '.opt[aria-pressed=true],' : '') + '.dots [aria-pressed=true]')); G.beep(d ? 740 : 560, .06); if (d) G.fitted(id); say(d > 0 ? `Fitted for ${euro(d)}` : d < 0 ? `${euro(-d)} back in your pocket` : '');
   }
   const say = s => { const e = $('tuneS'); e.textContent = s; clearTimeout(say.t); say.t = setTimeout(() => e.textContent = '', 2600); };
   const peek = (id, i) => { const n = id && t[id] !== i ? { ...t, [id]: i } : null; if (!n && !pre) return; pre = n; if (!M.on) return; if (LOOKS.some(q => q.id === id) || !n || ['sus', 'exh'].includes(id)) show(car, n || t); figs(); };
@@ -63,10 +64,10 @@ export function makeTuneshop(G) {
   function dots(q, cols) { const b = el('div', 'dots'); b.setAttribute('role', 'group'); b.setAttribute('aria-label', q.name); q.items.forEach(([n, cost], i) => { const o = el('button', cols[i] ? '' : 'none', cols[i] ? undefined : n); if (cols[i]) o.style.setProperty('--c', cols[i]); o.title = cost ? `${n}, ${euro(cost)}` : n; o.setAttribute('aria-label', o.title); o.setAttribute('aria-pressed', t[q.id] === i); over(o, q.id, i); o.onclick = () => fit(q.id, i); b.append(o); }); return b; }
   const over = (o, id, i) => { o.onpointerenter = e => { if (e.pointerType === 'mouse') peek(id, i); }; o.onpointerleave = e => { if (e.pointerType === 'mouse') peek(); }; };
   function page(stay) {
-    const L = $('tuneL'), top = stay ? L.scrollTop : 0, at = stay && L.contains(document.activeElement) ? [...L.querySelectorAll('button')].indexOf(document.activeElement) : -1; L.textContent = ''; $('tuneC').textContent = euro(save.cash); $('tuneK').textContent = RIDES[car.kind].name; [...$('tuneT').children].forEach((b, i) => b.setAttribute('aria-pressed', i === tab));
+    const L = $('tuneL'), top = stay ? L.scrollTop : 0, at = stay && L.contains(document.activeElement) ? [...L.querySelectorAll('button')].indexOf(document.activeElement) : -1; L.textContent = ''; roll($('tuneC'), save.cash, euro); $('tuneK').textContent = RIDES[car.kind].name; [...$('tuneT').children].forEach((b, i) => b.setAttribute('aria-pressed', i === tab));
     const all = TABS[tab][2], q = all.find(o => o.id === cat);
     if (cat) { const h = el('button', 'back', `‹ ${cat === 'col' ? 'Paint' : q.name}`); h.setAttribute('aria-label', 'Back'); h.onclick = () => pick(null); L.append(h); }
-    if (cat === 'col') { const b = el('div'); tints(b, car.kind, i => { G.setColour(i); if (i !== 'mix') { page(true); G.beep(560, .06); } }); L.append(b, el('p', '', 'Colours are free. Custom mixes your own.')); }
+    if (cat === 'col') { const b = el('div'); tints(b, car.kind, i => { G.setColour(i); if (i !== 'mix') { page(true); pop(L.querySelector('.tints [aria-pressed=true]')); G.beep(560, .06); } }); L.append(b, el('p', '', 'Colours are free. Custom mixes your own.')); }
     else if (cat && cat === 'ne') L.append(dots(q, NEONC), el('p', '', 'A strip of light under the car. It shows best at night.'));
     else if (cat) {
       q.items.forEach(([n, cost, about], i) => { const b = el('button', 'opt'), d = cost - price(cat, t[cat]), on = t[cat] === i; b.setAttribute('aria-pressed', on); b.append(el('b', '', n), el('i', d > save.cash ? 'dear' : '', on ? 'Fitted' : cost ? euro(cost) : 'Free')); if (about) b.append(el('span', '', about)); over(b, cat, i); b.onclick = () => fit(cat, i); L.append(b); });
@@ -79,12 +80,14 @@ export function makeTuneshop(G) {
       for (const o of all) { if (IN[o.id]) continue; const b = el('button', 'cat'), n = o.items.length - 1; b.append(el('b', '', o.name), el('span', t[o.id] ? 'on' : '', o.items[t[o.id]][0])); if (tab === 0 && o.id !== 'tyr' && o.id !== 'sus') { const p = el('u'); for (let i = 1; i <= n; i++) p.append(el('s', i <= t[o.id] ? 'on' : '')); b.append(p); } b.onclick = () => pick(o.id); L.append(b); }
       const w = worth(t); if (w) { const z = el('button', 'wide', sure ? 'Tap again to take everything off' : `Take everything off, ${euro(w)} back`); z.onclick = () => { if (!sure) { sure = 1; return page(true); } save.cash += w; t = { ...stock(), h: t.h, k: t.k, b: t.b, g: t.g }; kick = 1; sure = 0; keep(); show(car, t); figs(); page(); G.beep(420, .1); }; L.append(z); }
     }
+    if (!stay && from) slide(L, 26 * Math.sign(tab - from[0] || !!cat - from[1])); from = [tab, !!cat];
     L.scrollTop = top; if (at >= 0) L.querySelectorAll('button')[at]?.focus({ focusVisible: false, preventScroll: true });
   }
   // the figures come from a test drive with the real physics, which takes a moment on a phone: so after the click has been drawn
   function figs() { clearTimeout(figs.t); figs.t = setTimeout(() => {
     if (!M.on) return; const a = figures(car.kind, t), b = pre ? figures(car.kind, pre) : a, F = $('tuneF'), N = [['Power', o => `${o.hp} hp`, 'hp', 1], ['0 to 100', o => `${o.t100.toFixed(1)} s`, 't100', -1], ['Top speed', o => `${o.top} km/h`, 'top', 1], ['Weight', o => `${o.kg.toLocaleString('en-GB')} kg`, 'kg', -1], ['100 to 0', o => `${Math.round(o.stop)} m`, 'stop', -1], ['Grip in bends', o => `${o.g.toFixed(2)} g`, 'g', 1]];
-    F.textContent = ''; const B = el('div', 'bars'); BARS.forEach((n, i) => { const r = el('div'), x = el('div'), lo = Math.min(a.bars[i], b.bars[i]), d = b.bars[i] - a.bars[i], m = el('i'), e = el('i', d > 0 ? 'up' : 'dn'); m.style.width = lo * 100 + '%'; e.style.width = Math.abs(d) * 100 + '%'; x.append(m, e); r.append(el('span', '', n), x); B.append(r); }); const D = el('dl'); for (const [n, f, k, s] of N) { const d = (b[k] - a[k]) * s, x = Math.abs(d) < (k === 'g' ? .006 : k === 't100' ? .05 : .5) ? '' : d > 0 ? 'up' : 'dn', c = el('div'); c.append(el('dt', '', n), el('dd', x, f(b))); D.append(c); } F.append(B, D);
+    if (!rows) { const B = el('div', 'bars'), D = el('dl'); rows = [BARS.map(n => { const r = el('div'), x = el('div'), m = el('i'), e = el('i'); x.append(m, e); r.append(el('span', '', n), x); B.append(r); return [m, e]; }), N.map(([n]) => { const c = el('div'), v = el('dd'); c.append(el('dt', '', n), v); D.append(c); return v; })]; F.append(B, D); }   // made once, so that the bars can glide
+    rows[0].forEach(([m, e], i) => { const d = b.bars[i] - a.bars[i]; m.style.width = Math.min(a.bars[i], b.bars[i]) * 100 + '%'; e.style.width = Math.abs(d) * 100 + '%'; if (d) e.className = d > 0 ? 'up' : 'dn'; }); N.forEach(([, f, k, s], i) => { const d = (b[k] - a[k]) * s; rows[1][i].className = Math.abs(d) < (k === 'g' ? .006 : k === 't100' ? .05 : .5) ? '' : d > 0 ? 'up' : 'dn'; rows[1][i].textContent = f(b); });
   }, 30); }
 
   // ---------- turning the car with a finger or the mouse

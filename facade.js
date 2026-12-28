@@ -8,6 +8,7 @@ import { GONE } from './sites.js';
 import { buildCustom, extras } from './custom.js';
 import { Wall, CITY, packed } from './cells.js';
 import { buildYards } from './yards.js';
+import { turn } from './loading.js';
 
 export const sky = { hor: { value: new THREE.Color('#c4dcea') }, top: { value: new THREE.Color('#2f74c4') }, sun: { value: new THREE.Vector3(0, 1, 0) } };
 const WALLS = { 0: ['#f1e8d6', '#f6f1e7', '#ecd9b6', '#e9c79c', '#f3dfc2', '#e2c49a', '#f0d2b4', '#e7e2d6'], 1: ['#f4eee1', '#efe3cb', '#e8d3ae', '#f7f3ea', '#e4c8a2', '#efd4b0', '#e9ddc8', '#f0e0c4', '#dfbf98'], 2: ['#ebe2d2', '#dcd3c5', '#f1eadc', '#cfc7ba', '#e2c9a2'], 3: ['#f6f0e4', '#efdcbc', '#f8f4ec', '#ecd2ac', '#f3e6cf'], 4: ['#cbc8c0', '#b9bdbf', '#d6cfc0'], 5: ['#dcc08c', '#d3b67e'], 6: ['#d8d8d4'] };
@@ -137,13 +138,14 @@ const EMI = `totalEmissiveRadiance+=gE; if(uNight>.01)totalEmissiveRadiance+=gM*
 const BODY = BODY0.replace('REALHOOK', REALK);
 const AWN = ['#b3372c', '#1f5c8f', '#2f6b4a', '#c98a2b', '#7a2f3a', '#e8e0cf', '#35424f'];
 
-export function buildBuildings(scene) {
+const F1 = .1, F2 = .2, F3 = .52, F4 = .68, F5 = .92;                       // how far each pass takes the loading screen
+export async function buildBuildings(scene) {
   const T = 350, tiles = new Map(); W.wallHash = new Map(); W.heaters = []; W.tiles = tiles; W.shopWalls = [];
   const white = col('#f1efe9'), slab = col('#dcd8cf'), tileC = ['#b9623a', '#a95a3a', '#c4774a', '#b06a48'].map(col), roofC = ['#c9c4ba', '#bdb8ae', '#d6d2c8', '#b5a999'].map(col), grey = col('#8f9498'), iron = col('#2a2d31'), awn = AWN.map(col);
   const signs = new Map(); for (const s of W.signs) { const k = Math.floor(s[1] / 100) * 9973 + Math.floor(s[2] / 100); (signs.get(k) || signs.set(k, []).get(k)).push(s); }
   const onWall = (a, q, l) => { const out = [], seen = new Set(); for (let X = Math.floor((Math.min(a[0], q[0]) - 1) / 10); X <= Math.floor((Math.max(a[0], q[0]) + 1) / 10); X++) for (let Z = Math.floor((Math.min(a[1], q[1]) - 1) / 10); Z <= Math.floor((Math.max(a[1], q[1]) + 1) / 10); Z++) for (const s of signs.get(X * 9973 + Z) || []) { if (seen.has(s)) continue; seen.add(s); const x = s[1] / 10 - a[0], z = s[2] / 10 - a[1], ux = (q[0] - a[0]) / l, uz = (q[1] - a[1]) / l, t = x * ux + z * uz; if (t > 0 && t < l && Math.abs(x * uz - z * ux) < .22 && Math.sin(s[3] / 100) * uz - Math.cos(s[3] / 100) * ux > .8) out.push([t / l, s]); } return out; };
   const late = [], homes = [], HC = [-686, 1154], realQ = [], cheap = new Map(), fine = new Map(); const tile = (M, t, x, z) => { const k = Math.floor(x / t) + ',' + Math.floor(z / t); if (!M.has(k)) M.set(k, { b: new Wall(M !== tiles), x: (Math.floor(x / t) + .5) * t, z: (Math.floor(z / t) + .5) * t }); return M.get(k).b; };
-  W.buildings.forEach((b, bi) => {
+  const house = (b, bi) => {
     if (GONE.has(W.buildings.indexOf(b))) return; const kind = b[0], h = b[1] / 10, fl = b[2]; let p = ring(b.slice(3)); const n = p.length; if (n < 3) return; if (Math.hypot(p[0][0] + 1101, p[0][1] - 1369) < 26) return;   // the castle is modelled by hand
     let A = 0, cx = 0, cz = 0; for (let i = 0; i < n; i++) { const q = p[(i + 1) % n]; A += p[i][0] * q[1] - q[0] * p[i][1]; cx += p[i][0]; cz += p[i][1]; } cx /= n; cz /= n; if (A < 0) p.reverse(); A = Math.abs(A) / 2;
     let lo = 1e9, hi = -1e9; for (const q of p) { const y = groundH(q[0], q[1]); lo = Math.min(lo, y); hi = Math.max(hi, y); }
@@ -190,10 +192,11 @@ export function buildBuildings(scene) {
     if (!auto && (kind === 1 || kind === 3) && fl >= 2) { walls.sort((a, b) => b[0] - a[0]); walls.slice(0, kind === 3 ? 6 : 3).forEach((q, i) => { if (q[0] > 5) late.push(['bal', B, q, base, fh, fl, seed, kind, bi + i, near]); }); }
     if (near && !auto && kind < 4) for (const q of walls) if (q[0] > 5 && rnd(bi, q[0]) < .5) late.push(['ac', B, q, base, fh, fl, bi]);
     if (kind === 5) { const R = Math.min(3.2, Math.sqrt(A) * .22), seg = 20; let prev = null; for (let j = 0; j <= 8; j++) { const f = Math.max(0, (j - 1) / 7) * Math.PI / 2, y = j === 0 ? top - .5 : top + 2 + Math.sin(f) * R, rr = Math.cos(f) * R, cur = []; for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2; cur.push(B.v(cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr, Math.cos(a) * Math.cos(f), Math.sin(f), Math.sin(a) * Math.cos(f), j < 2 ? wc : tileC[0], F9, [1, 3, 1])); } if (prev) for (let i = 0; i < seg; i++) B.quad(prev[i], cur[i], cur[i + 1], prev[i + 1]); prev = cur; } }
-  });
+  };
+  for (const [i, b] of W.buildings.entries()) { house(b, i); await turn(i / W.buildings.length * F1); }
   // second pass, now that every wall is known: balconies, air conditioners and awnings only where there is room
-  for (const e of late) {
-    const B = e[1], F9 = [0, 0, 9, 0], F15 = [0, 0, 15, 0], one = [1, 3, 1], Q = (P, N, c, f) => { const o = B.n; for (let i = 0; i < 4; i++) { const w = P[i]; B.v(w[0], w[1], w[2], N[0], N[1], N[2], c, f ? f[i] : F15, one); } B.quad(o, o + 1, o + 2, o + 3); };
+  let k = 0; for (const e of late) {
+    await turn(F1 + k++ / late.length * (F2 - F1)); const B = e[1], F9 = [0, 0, 9, 0], F15 = [0, 0, 15, 0], one = [1, 3, 1], Q = (P, N, c, f) => { const o = B.n; for (let i = 0; i < 4; i++) { const w = P[i]; B.v(w[0], w[1], w[2], N[0], N[1], N[2], c, f ? f[i] : F15, one); } B.quad(o, o + 1, o + 2, o + 3); };
     if (e[0] === 'awn') { const [, , a, q, nx, nz, y, uw, c, us, D1] = e, D = Math.min(D1, awnRoom(a, q)), k = .04, dx = q[0] - a[0], dz = q[1] - a[1], x0 = a[0] + dx * k, z0 = a[1] + dz * k, x1 = q[0] - dx * k, z1 = q[1] - dz * k; if (D < .5) continue; const w = uw * (1 - 2 * k), yt = y + 2.62, yb = y + 2.28, X0 = x0 + nx * D, Z0 = z0 + nz * D, X1 = x1 + nx * D, Z1 = z1 + nz * D, f = [[0, 0, 14, us], [0, D, 14, us], [w, D, 14, us], [w, 0, 14, us]];
       Q([[x0, yt, z0], [X0, yb, Z0], [X1, yb, Z1], [x1, yt, z1]], [nx * .25, .97, nz * .25], c, f); Q([[X0, yb, Z0], [X0, yb - .24, Z0], [X1, yb - .24, Z1], [X1, yb, Z1]], [nx, 0, nz], c, f); for (const [xa, za, xb, zb, s] of [[x0, z0, X0, Z0, -1], [x1, z1, X1, Z1, 1]]) Q([[xa, yb, za], [xa, yt, za], [xb, yb, zb], [xb, yb - .02, zb]], [-nz * s, 0, nx * s], c); continue; }
     if (e[0] === 'ac') { const [, , [l, a, q, nx, nz, bays, bw], base, fh, fl, bi] = e; for (let f = 1; f < fl; f++) for (let b = 0; b < bays; b++) if (rnd(bi + f * 31, b + 7) < .13) { const t = (b + .04) * bw / l, x = a[0] + (q[0] - a[0]) * t, z = a[1] + (q[1] - a[1]) * t, ux = (q[0] - a[0]) / l, uz = (q[1] - a[1]) / l, y = base + f * fh + .35, D = .34, w = .8, hh = .56, c = col('#e4e3de'), X = x + nx * D, Z = z + nz * D; Q([[X, y, Z], [X, y + hh, Z], [X + ux * w, y + hh, Z + uz * w], [X + ux * w, y, Z + uz * w]], [nx, 0, nz], c); Q([[x, y + hh, z], [X, y + hh, Z], [X + ux * w, y + hh, Z + uz * w], [x + ux * w, y + hh, z + uz * w]], [0, 1, 0], c); for (const s of [0, w]) Q([[x + ux * s, y, z + uz * s], [x + ux * s, y + hh, z + uz * s], [X + ux * s, y + hh, Z + uz * s], [X + ux * s, y, Z + uz * s]], [ux * (s ? 1 : -1), 0, uz * (s ? 1 : -1)], c); Q([[X + nx * .01 + ux * .12, y + .08, Z + nz * .01 + uz * .12], [X + nx * .01 + ux * .12, y + .48, Z + nz * .01 + uz * .12], [X + nx * .01 + ux * .52, y + .48, Z + nz * .01 + uz * .52], [X + nx * .01 + ux * .52, y + .08, Z + nz * .01 + uz * .52]], [nx, 0, nz], grey); } continue; }
@@ -212,10 +215,11 @@ export function buildBuildings(scene) {
       }
     }
   }
-  buildYards(homes, (x, z) => tile(tiles, T, x, z));
+  await buildYards(homes, (x, z) => tile(tiles, T, x, z), f => turn(F2 + f * (F3 - F2))); k = 0;
   // third pass: the detailed facades of the harbour, Kings Avenue and Neapolis University area
   TX.length = 0; W.fine = []; const mid = v => (Math.floor(v / 140) + .5) * 140, rich = (x, z) => Math.hypot(mid(x) - HC[0], mid(z) - HC[1]) < 340;   // phones: ordinary houses keep their flat facades, except around the harbour
   for (const q of realQ) {
+    await turn(F3 + k++ / realQ.length * (F4 - F3));
     const { bi, p, base, lo, hi, S, auto, hand, kind, cx, cz, A } = q, n = p.length; if (hand) continue; if (auto && W.phone && !rich(cx, cz)) { q.top = base + S.gh + (S.fl - 1) * S.fh; continue; } const K = new Kit(auto ? tile(fine, 140, cx, cz) : tile(tiles, T, cx, cz)), sh = S.gh;
     const y1 = S.gh + (S.fl - 1) * S.fh, ann = []; q.top = base + y1;
     K.mass(p, base, S, { bi, lo: lo - base - .6, edge: (i, F) => {
@@ -228,12 +232,12 @@ export function buildBuildings(scene) {
       if (G.band) K.box(F, 0, F.l, yb - .12, yb + .12, 0, .3, KC[G.band]); W.shopWalls.push([F.a, F.q]); o.units = yb; return o; } });
     extras(K, q, S, { seen, inset });
   }
-  buildCustom({ realQ, tile: (x, z) => tile(tiles, T, x, z), onWall, seen });
+  await turn(F4); buildCustom({ realQ, tile: (x, z) => tile(tiles, T, x, z), onWall, seen });
   const make = holes => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaToCoverage: holes, userData: { keep: true, n: 'if(abs(vN2.y)<.5&&gM<.5&&(vK.x<9.5||vK.x>39.5&&vK.x<41.5)){ float al=vW.x*vN2.z-vW.z*vN2.x,pd=length(cameraPosition-vW); vec2 pn=(textureLod(tWall,vec2(al,vW.y)*.42,gL+2.69).gb-.5)*smoothstep(40.,8.,pd)+(textureLod(tWall,vec2(al,vW.y)*.071,gL+.13).gb-.5)*.6*smoothstep(120.,30.,pd); vec3 q=normalize(vN2)+vec3(vN2.z,0.,-vN2.x)*pn.x*.55+vec3(0.,1.,0.)*pn.y*.55; vec3 qv=normalize((viewMatrix*vec4(q,0.)).xyz); normal=dot(qv,normal)<0.?-qv:qv; }', u: { uHor: sky.hor, uTop: sky.top, uSun: sky.sun } } });
   const dress = (m, frag) => packed(patch(m, 'vF=fac.xy;vK=vec4(fac.zw,fad.xy);gFl=fad.z;vN2=normal;', frag, 'attribute vec4 fac;attribute vec3 fad;varying vec2 vF;varying vec3 vN2;flat varying vec4 vK;flat varying float gFl;', 'flat varying float gFl;' + HEAD, EMI)), full = BODY.replace('vN2.x*0.+gFl', 'gFl');
   const walls = furn => [false, true].map(holes => { const m = dress(make(holes), holes ? full : full.replaceAll('discard;', ';')); if (furn) m.defines = { FURN: 1 }; return m; });
   CITY.whole = !W.phone; CITY.begin(W.renderer, scene, ...walls(false)); CITY.rich = W.phone ? null : walls(true);   // the furnished shops are a big shader: main.js builds it while the game already runs
-  for (const t of tiles.values()) { t.mesh = t.b.mesh(); t.b = null; }
+  await turn(F5); for (const t of tiles.values()) { await turn(F5); t.mesh = t.b.mesh(); t.b = null; }
   for (const [k, f] of fine) { const c = cheap.get(k); f.b.near = true; for (const t of [f, c]) { t.mesh = t.b.mesh(); t.b = null; } W.fine.push({ x: f.x, z: f.z, f: f.mesh, c: c.mesh }); }
   for (const [k, c] of cheap) if (!fine.has(k)) { c.mesh = c.b.mesh(); c.b = null; } CITY.end();
   W.lod = (x, z) => { const R = 330 * (W.quality ?? 1); for (const t of W.fine) { const on = Math.abs(t.x - x) < R + 70 && Math.abs(t.z - z) < R + 70; t.f.visible = on; t.c.visible = !on; } }; W.lod(0, 1e6); buildText(scene);

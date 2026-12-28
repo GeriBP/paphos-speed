@@ -6,6 +6,7 @@ import { CHOICES, FACE, avatar, wear, bin, pack, unpack, clean, standard, lucky,
 import { act, rest } from './emote.js';
 import { mix as mixer } from './mixer.js';
 import { stage } from './post.js';
+import { pop, slide } from './motion.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), $ = i => document.getElementById(i), by = Object.fromEntries(CHOICES.map(c => [c.id, c]));
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; if (tag === 'button') e.type = 'button'; return e; };
@@ -36,7 +37,7 @@ export function makeWardrobe(G) {
   M.leave = () => { if (!M.on) return; M.on = false; keep(); document.body.classList.remove('shop', 'wardrobe'); ptr.clear(); R.toneMappingExposure = lamp; S.remove(doll); bin(doll); doll.traverse(o => o.skeleton?.dispose()); doll = null; };
   const keep = () => { wait = 0; const c = pack(l); if (c === myLook()) return; setLook(c); G.save.hero = c; G.store(); };
   // the figure on the stage changes at the next picture; the game, the save and the friends follow a moment later
-  const put = (id, v, quiet) => { l = clean({ ...l, [id]: v }); fresh = true; wait = .5; if (!quiet) { look(id); page(true); G.beep(560, .05); } };
+  const put = (id, v, quiet) => { l = clean({ ...l, [id]: v }); fresh = true; wait = .5; if (!quiet) { look(id); page(true); pop($('heroL').querySelector(`[data-id=${id}] [aria-pressed=true]`)); G.beep(560, .05); } };
   const still = () => { if (hello > -5) { hello = -9; rest(doll); } };          // no waving arm in front of the face
   const look = id => { still(); const v = VIEW[id] || HOME[tab]; if (v !== to) { to = v; Object.assign(turn, { a: 0, h: 0, d: 1 }); } };
 
@@ -55,7 +56,7 @@ export function makeWardrobe(G) {
     }
     L.scrollTop = top; if (at?.[0]) L.querySelector(`[data-id=${at[0]}]`)?.lastChild.children?.[at[1]]?.focus({ focusVisible: false, preventScroll: true });
   }
-  TABS.forEach(([n], i) => { const b = el('button', '', n); b.onclick = () => { tab = i; to = HOME[i]; if (M.on) still(); Object.assign(turn, { a: 0, h: 0, d: 1 }); page(); }; $('heroT').append(b); });
+  TABS.forEach(([n], i) => { const b = el('button', '', n); b.onclick = () => { const from = tab; tab = i; to = HOME[i]; if (M.on) still(); Object.assign(turn, { a: 0, h: 0, d: 1 }); page(); slide($('heroL'), 26 * Math.sign(i - from)); }; $('heroT').append(b); });
   const all = n => { l = clean(n); fresh = true; wait = .5; to = FULL; Object.assign(turn, { a: 0, h: 0, d: 1 }); page(true); G.beep(740, .06); };
   $('heroR').onclick = () => all(lucky()); $('heroS').onclick = () => all(standard());
 
