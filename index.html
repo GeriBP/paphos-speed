@@ -12,6 +12,13 @@
 <body>
 <canvas id="view" aria-label="3D view of Paphos"></canvas>
 
+<section id="load" role="progressbar" aria-label="Loading the game" aria-valuemin="0" aria-valuemax="100">
+  <div id="loadM"><img src="./tex/map.webp" alt=""><img class="lit" src="./tex/map-lit.webp" alt="">
+    <span data-at="2" style="left:36.8%;top:88.3%">Paphos Castle</span><span data-at="29" style="left:46.8%;top:48.3%">Kings Avenue Mall</span><span data-at="50" style="left:33.7%;top:15.2%">Tombs of the Kings</span><span data-at="55" style="left:61.3%;top:20.5%">Old town</span><span data-at="70" style="left:87.4%;top:37%">Stadium</span></div>
+  <b class="mark">PAPHOS<br><i>SPEED</i></b>
+  <p><b id="loadP">0%</b><span id="loadT">Tracing the streets of Paphos</span></p>
+</section>
+
 <div id="hud" hidden>
   <div id="logo"><b>PAPHOS <i>SPEED</i></b><span id="area">Harbour</span></div>
   <div id="top">
@@ -40,10 +47,10 @@
 
 <div id="emoP" role="group" aria-label="Emotes" hidden></div>
 
-<section id="title">
+<section id="title" inert>
   <div><h1>PAPHOS <i>SPEED</i></h1><p>The real streets of Paphos, from the harbour to the old town. Pick your car.</p>
   <div id="carsT" class="rides" role="group" aria-label="Your car"></div>
-  <div id="load"><i></i></div><div class="go"><button id="start" disabled>Tracing the streets of Paphos</button><button id="tHero" type="button">Your character</button><button id="tMenu" type="button" aria-expanded="false" aria-controls="menu">Public games and news <b></b></button><label id="gearT"><input id="tMan" type="checkbox"><span><b>Manual gears</b><i class="pc">Q down, E up. V switches while you drive</i><i class="ph">+ and − buttons. Off: automatic</i></span></label></div><small id="loadMsg" role="status"></small></div>
+  <div class="go"><button id="start" disabled>Drive</button><button id="tHero" type="button">Your character</button><button id="tMenu" type="button" aria-expanded="false" aria-controls="menu">Public games and news <b></b></button><label id="gearT"><input id="tMan" type="checkbox"><span><b>Manual gears</b><i class="pc">Q down, E up. V switches while you drive</i><i class="ph">+ and − buttons. Off: automatic</i></span></label></div><small id="loadMsg" role="status"></small></div>
   <aside id="menu" aria-label="Public games and news">
     <button id="menuX" type="button">Close</button>
     <div id="menuR" hidden><h2>Public games</h2><label>Your name<input id="menuName" maxlength="14" autocomplete="off" placeholder="Driver"></label><ul class="rooms" id="roomsT"></ul><button id="menuNew" type="button">Open your own game</button></div>
@@ -95,27 +102,35 @@
 
 <section id="questP" class="panel" hidden><div><h2 id="questT"></h2><p id="questSay"></p><dl id="questD"></dl><ul id="questS"></ul><button id="questAgain">Run it again</button><button data-close>Keep driving</button></div></section>
 
-<section id="optP" class="panel sheet" hidden>
-  <h2>Menu</h2>
-  <div class="cols">
-    <div>
-      <h3>Options</h3>
-      <label>Time of day<select id="oTime"><option value="day">Day</option><option value="sunset">Sunset</option><option value="night">Night</option></select></label>
-      <label>Graphics<select id="oQ"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Light, for older phones</option></select></label>
-      <label>Gears<select id="oGear"><option value="0">Automatic</option><option value="1">Manual</option></select></label>
-      <label>On foot<select id="oFoot"><option value="3">Third person</option><option value="1">First person</option></select></label>
-      <label>Traffic<select id="oTraf"><option value="18">Normal</option><option value="30">Busy</option><option value="0">None</option></select></label>
-      <label>Speed effect<select id="oRush"><option value="1">On</option><option value="0">Off</option></select></label>
-      <label>Sound<input id="oVol" type="range" min="0" max="1" step=".05"></label>
-    </div>
-    <div>
-      <h3>My game</h3><dl id="stats"></dl><button id="mHero">Change your character</button>
-      <h3>Controls</h3>
-      <p>W A S D or arrows to drive or walk. Shift is the nitrous, once a garage has fitted it. The garages are the yellow dots on the map: drive in to change your car. Space is the handbrake. V switches between manual and automatic gears. With manual gears, Q shifts down and E shifts up, and the car never shifts by itself. For reverse, slow down below 5 km/h and press Q from first; then the gas drives you backwards. In first gear, full gas and full steering make a rear-wheel-drive car drift, and from a standstill it does donuts; four-wheel drive hardly slides. To spin the wheels when you pull away, hold the handbrake and the gas, then let go of the handbrake. Lift off the gas to end a slide. F gets in or out of any car. E uses doors and counters. M map, T challenges, G cars, N friends, O your character, C camera, L lights, H horn, R puts the car back on the road. On foot, 1 to 9 are emotes and B lists them. A gamepad works too: LB and RB shift manual gears, and up on the D-pad switches between manual and automatic. On foot the D-pad waves, sunbathes, laughs and dances.</p>
-    </div>
+<section id="optP" class="panel" aria-label="Menu" hidden>
+  <nav>
+    <h2 id="optT">Paused</h2>
+    <button data-close>Keep driving<kbd>Esc</kbd></button>
+    <button data-key="KeyM">Map<kbd>M</kbd></button><button data-key="KeyT">Challenges<kbd>T</kbd></button><button data-key="KeyG">Cars<kbd>G</kbd></button><button data-key="KeyN">Friends<kbd>N</kbd></button><button id="mHero">Your character<kbd>O</kbd></button>
+    <hr>
+    <button data-sub="optS">Settings</button><button data-sub="optC">Controls</button>
+    <p><span id="optN"></span><button data-sub="optM">Your numbers and map credits</button></p>
+  </nav>
+  <div id="optS" class="sub" hidden>
+    <header><h3>Settings</h3><button class="back" data-sub="">Back</button></header>
+    <div class="row"><span>Time of day</span><select id="oTime" hidden><option value="day">Day</option><option value="sunset">Sunset</option><option value="night">Night</option></select></div>
+    <div class="row"><span>Graphics</span><select id="oQ" hidden><option value="auto">Automatic</option><option value="high">High</option><option value="low" title="For older phones">Light</option></select></div>
+    <div class="row"><span>Gears</span><select id="oGear" hidden><option value="0">Automatic</option><option value="1">Manual</option></select></div>
+    <div class="row"><span>Traffic</span><select id="oTraf" hidden><option value="0">None</option><option value="18">Normal</option><option value="30">Busy</option></select></div>
+    <div class="row"><span>View on foot</span><select id="oFoot" hidden><option value="3">Third person</option><option value="1">First person</option></select></div>
+    <div class="row"><span>Speed effect</span><select id="oRush" hidden><option value="0">Off</option><option value="1">On</option></select></div>
+    <label class="row"><span>Sound</span><input id="oVol" type="range" min="0" max="1" step=".05"></label>
   </div>
-  <small>Map: © OpenStreetMap contributors and Overture Maps Foundation. Terrain: Mapzen terrain tiles. Shop signs come from open map data and may be out of date. Not affiliated with any car maker, sponsor or business shown in the game.</small>
-  <button class="x" data-close>Back to the game</button>
+  <div id="optC" class="sub" hidden>
+    <header><h3>Controls</h3><div id="optK" class="segs" role="group" aria-label="Controls for"></div><button class="back" data-sub="">Back</button></header>
+    <div id="optH"></div>
+    <div class="tips"><p><b>Reverse in manual.</b> Slow below 5 km/h and shift down from first. The gas then drives you backwards.</p><p><b>Spin the wheels.</b> Hold the handbrake and the gas, then let go of the handbrake.</p><p><b>Drift.</b> Rear-wheel drive, first gear, full gas and full steering. Lift off the gas to end it.</p><p><b>Garages.</b> They are the yellow dots on the map. Drive in to change your car.</p></div>
+  </div>
+  <div id="optM" class="sub" hidden>
+    <header><h3>Your game so far</h3><button class="back" data-sub="">Back</button></header>
+    <dl id="stats"></dl>
+    <small>Map: © OpenStreetMap contributors and Overture Maps Foundation. Terrain: Mapzen terrain tiles. Shop signs come from open map data and may be out of date. Not affiliated with any car maker, sponsor or business shown in the game.</small>
+  </div>
 </section>
 <script type="module" src="./main.js"></script>
 </body>

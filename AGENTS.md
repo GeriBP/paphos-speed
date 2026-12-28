@@ -57,6 +57,8 @@ node tests/challenges.js       # in a second one: the Challenges panel and its b
 | buildings, roads, fences | `onroad.js`, `onpavement.js` (through `gfx.js`), `routes.js` for the races that pass there |
 | traffic and people | `flow.js` |
 | panels and start screen | `challenges.js`, `titles.js`, `phone.js` |
+| loading screen, pause menu | `menu.js`, `hero.js` |
+| how menus open, close and highlight | `motion.js` |
 
 - Run the scripts that open several players one at a time. Together they run out of memory and report shader errors that aren't real.
 - Without a graphics card everything is slow, and frame rates mean nothing. Measure frame rates on a real card, at least 25 seconds after pressing Drive: until then shaders are still being compiled.
@@ -80,6 +82,8 @@ Units are metres. x points east, z points south, y up. The front of a car points
 | `folk.js`, `avatar.js`, `heroshop.js`, `emote.js`, `life.js` | people, the player's looks, emotes, traffic and street life |
 | `quests.js`, `race.js`, `duel.js`, `radar.js`, `circuit.js`, `paintball.js`, `challenges.js` | things to do, and their panel |
 | `engine.js`, `sound.js` | engine sounds, made by code |
+| `loading.js`, `pause.js` | the street map that lights up while the game loads, and the pause menu |
+| `motion.js` | the motion of the menus, with the part "motion" at the end of `style.css` |
 | `news.js` | what is new on the start screen |
 | `art/` | scripts that painted textures and skies, run by hand |
 | `server/` | relay, compiled version, server scripts; see `server/README.md` |
@@ -118,6 +122,16 @@ Units are metres. x points east, z points south, y up. The front of a car points
 **The compiled version**
 - `server/build.mjs` makes small edits to some files (the list `EDITS`) and stops if one no longer fits. If you change such a line, update the edit.
 - It also renames pictures. A new file that loads a picture by name needs its own line in `EDITS` and in the file filter below it; otherwise the picture is missing only in the compiled version.
+
+**Motion of the menus**
+- `hidden` opens and closes a panel at once, for the game and the tests. Only the picture takes longer, by CSS. Don't wait for an animation in the code.
+- Move with `translate` and `scale`, not `transform`: that one already places many panels.
+- Many lists are made anew at every click, or four times a second. An animation in their CSS plays again each time: use `arrive()` for what opens and `pop()` for what was chosen.
+- Measure a panel only after `document.getAnimations()` has finished.
+
+**Loading**
+- Everything is built on one thread, and while a long loop runs the page stands still. Put `await turn(done)` from `loading.js` in new loops that take longer than a tenth of a second or so.
+- After a change to the coast or the roads run `node art/loadmap.js`: it draws the map of the loading screen.
 
 **Adding things**
 - A new challenge needs a line in `KIND` in `challenges.js` and a picture of 400 x 225 in `tex/ch-<id>.webp`, taken in the game.

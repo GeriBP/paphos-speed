@@ -17,7 +17,7 @@ function pavements() {
   return (x, z) => { const i = Math.floor((x - HC[0] + HR) / R), j = Math.floor((z - HC[1] + HR) / R); return i < 0 || j < 0 || i >= S || j >= S ? 0 : A[j * S + i]; };
 }
 
-export function buildYards(homes, tile) {
+export async function buildYards(homes, tile, turn) {
   const T0 = performance.now();
   const site = siteMap(), pave = pavements(), things = new Map(), key = (x, z) => Math.floor(x / 4) * 100003 + Math.floor(z / 4); W.kept = new Set(); W.doors = []; W.yards = { homes: homes.length, gardens: 0, doors: 0, gates: [] };
   const T1 = performance.now(); for (const [L, r] of [[W.parked, 3], [W.trees, 1.1]]) for (const q of L) { const x = q[0] / 10, z = q[1] / 10, k = key(x, z); (things.get(k) || things.set(k, []).get(k)).push([x, z, r]); }
@@ -25,7 +25,8 @@ export function buildYards(homes, tile) {
     if (site(x, z) & 17 || pave(x, z) || offRoad(x, z) < 1.7 || !isLand(x, z)) return true;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of things.get(key(x + i * 4, z + j * 4)) || []) if (Math.hypot(q[0] - x, q[1] - z) < q[2]) return true; return false;
   };
-  for (const h of homes) {
+  let done = 0; for (const h of homes) {
+    await turn(done++ / homes.length);
     const { bi, p, base, kind, fh, top, wc, pitched, walls, shop } = h, n = p.length, K = new Kit(tile(h.cx, h.cz)), r = i => rnd(bi + 7, i), G = (x, z) => groundH(x, z) - base; K.sd = .5; if (h.h < 2.4 || (nearRoad(h.cx, h.cz, 7, 1)?.k ?? 99) > 55) continue; // ---- the paved foot, a metre wide, following the ground
     const pc = C[PAVE[Math.floor(r(1) * 4)]], out = inset(p, -(.75 + r(2) * .5)); if (!W.phone) for (let i = 0; i < n; i++) {
       const a = p[i], q = p[(i + 1) % n], A = out[i], D = out[(i + 1) % n], F = K.F(a, q, 0); if (F.l < 1.2) continue; const m = [(A[0] + D[0]) / 2, (A[1] + D[1]) / 2]; if (pave(...m) || offRoad(...m) < .5 || hitWalls(m[0], m[1], .3) || (nearRoad(m[0], m[1], 7)?.k ?? 99) > 30) continue; const c = Math.max(1, Math.round(F.l / 9)), u = ([x, z]) => [(x - F.x) * F.ux + (z - F.z) * F.uz, (x - F.x) * F.nx + (z - F.z) * F.nz], at = (s, e, t) => { const x = s[0] + (e[0] - s[0]) * t, z = s[1] + (e[1] - s[1]) * t, w = u([x, z]); return [w[0], groundH(x, z) + .09, w[1]]; };

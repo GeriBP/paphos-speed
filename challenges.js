@@ -1,5 +1,6 @@
 // The Challenges panel: one card with a picture for each challenge, and buttons to show only one kind. main.js says what there is; this file only draws it.
 // A new challenge needs a line in KIND and a picture of 400 x 225, tex/ch-<id>.webp.
+import { arrive } from './motion.js';
 const $ = i => document.getElementById(i), el = (t, x, c) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; if (c) e.className = c; return e; };
 const KINDS = [['all', 'All'], ['race', 'Races'], ['time', 'Time trials'], ['job', 'Deliveries'], ['trap', 'Speed traps'], ['paint', 'Paintball']];
 const KIND = { coffee: 'job', energy: 'job', bakery: 'job', konia: 'race', pelican: 'race', beerus: 'race', achna: 'race', a6: 'trap', stadium: 'trap', paintball: 'paint' };   // the rest are time trials
@@ -19,5 +20,5 @@ export function card(o) {
 export function filters() {
   const L = $('retosL'), all = [...L.children], F = $('retosF');
   const pick = k => { shown = k; for (const r of all) r.hidden = k !== 'all' && r.dataset.kind !== k; for (const b of F.children) b.setAttribute('aria-pressed', String(b.dataset.kind === k)); L.scrollTop = 0; };
-  F.replaceChildren(...KINDS.map(([k, n]) => { const b = el('button', n), c = k === 'all' ? all.length : all.filter(r => r.dataset.kind === k).length; b.type = 'button'; b.dataset.kind = k; b.append(el('i', c)); b.onclick = () => pick(k); return b; })); pick(shown);
+  F.replaceChildren(...KINDS.map(([k, n]) => { const b = el('button', n), c = k === 'all' ? all.length : all.filter(r => r.dataset.kind === k).length; b.type = 'button'; b.dataset.kind = k; b.append(el('i', c)); b.onclick = () => { pick(k); arrive(L, 300); }; return b; })); pick(shown);
 }
