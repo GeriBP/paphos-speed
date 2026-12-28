@@ -62,6 +62,12 @@ reach(); document.addEventListener('visibilitychange', () => reach()); addEventL
 
 // ---------- renderer, sky, light
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: W.phone, depth: W.phone, alpha: false, powerPreference: 'high-performance' });
+// Plants, lamps and city cells choose what is in view just before they are drawn (cells.js), and often that is nothing. three.js would still set up everything for them, so they are left out here.
+// The first time they are drawn all the same: that readies their shader, which would otherwise hold up the game when they come into view.
+{ const draw = renderer.renderBufferDirect, met = new WeakMap(); renderer.renderBufferDirect = function (c, s, g, mat, o, part) {
+  if (o.isInstancedMesh && !o.count || o.isBatchedMesh && !o._multiDrawCount) { let m = met.get(o); if (!m) met.set(o, m = new WeakSet()); if (m.has(mat)) return; m.add(mat); }
+  return draw.call(this, c, s, g, mat, o, part);
+}; }
 renderer.toneMapping = THREE.CustomToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // the friends' game you are in is written down, so that after a crash or a reload Drive takes you back to it
 const BACK = 'paphos-back', back = (() => { try { const b = JSON.parse(sessionStorage.getItem(BACK)); return b && Date.now() - b.at < 6e5 ? b : null; } catch { return null; } })();
@@ -504,8 +510,9 @@ function safely(part, f) {
   try { f(); return true; } catch (e) { noteError(e, part); if (++failed > 20) { failed = 0; if (foot?.ride) try { leaveRide('You left the car, because something went wrong in it'); } catch (q) { noteError(q, 'ride'); } } return false; }
 }
 function frame(t) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0), raw = t - last; last = t; if (openP === 'mapP' && !multi.on || document.hidden) return; let ok = true; if (mode === 'play' && !paused) { ok = safely('tick', () => tick(dt)); ok = safely('hud', () => { drawRoute(); hud(dt); }) && ok; } else now += dt * .5, uni.time.value = now; if (openP !== 'mapP') ok = safely('draw', () => render(dt)) && ok; if (ok) failed = 0;
-  if (mode === 'play' && save.q === 'auto' && raw < 400) keepPace(raw);
+  requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || 0), raw = t - last; last = t; if (openP === 'mapP' && !multi.on || document.hidden) return;
+  if (mode === 'play' && save.q === 'auto' && raw < 400 && openP !== 'mapP') keepPace(raw);   // before drawing: a new resolution wipes the canvas, and after drawing that would show as a black flash
+  let ok = true; if (mode === 'play' && !paused) { ok = safely('tick', () => tick(dt)); ok = safely('hud', () => { drawRoute(); hud(dt); }) && ok; } else now += dt * .5, uni.time.value = now; if (openP !== 'mapP') ok = safely('draw', () => render(dt)) && ok; if (ok) failed = 0;
 }
 
 // ---------- start
