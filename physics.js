@@ -108,8 +108,8 @@ export function step(s, inp, dt) {
   if (sp < .25 && !th && !rev) { s.wx *= .8; s.wz *= .8; s.r *= .8; }
   s.th += s.r * dt; const ox = s.x, oz = s.z; s.x += s.wx * dt; s.z += s.wz * dt;
   // walls
-  s.hit = Math.max(0, s.hit - dt * 5); const len = s.kind === 'pickup' ? 1.6 : 1.3;
-  if (!s.lab) for (const o of [-len, 0, len]) { const px = s.x + fx * o, pz = s.z + fz * o, h = hitWalls(px, pz, .92, s.y); if (!h) continue; s.x += h.nx * h.push; s.z += h.nz * h.push; const vn = s.wx * h.nx + s.wz * h.nz; if (vn < 0) { s.wx -= h.nx * vn * 1.25; s.wz -= h.nz * vn * 1.25; s.wx *= .985; s.wz *= .985; s.r += clamp(o * (h.nx * lx + h.nz * lz) * -vn * .12, -1.5, 1.5); if (vn < -2) s.hit = Math.max(s.hit, -vn / 10); } }
+  s.hit = Math.max(0, s.hit - dt * 5); s.rub = Math.max(0, (s.rub || 0) - dt * 9); const len = s.kind === 'pickup' ? 1.6 : 1.3;
+  if (!s.lab) for (const o of [-len, 0, len]) { const px = s.x + fx * o, pz = s.z + fz * o, h = hitWalls(px, pz, .92, s.y); if (!h) continue; s.x += h.nx * h.push; s.z += h.nz * h.push; const vn = s.wx * h.nx + s.wz * h.nz; if (vn < 0) { s.wx -= h.nx * vn * 1.25; s.wz -= h.nz * vn * 1.25; s.wx *= .985; s.wz *= .985; s.r += clamp(o * (h.nx * lx + h.nz * lz) * -vn * .12, -1.5, 1.5); s.rub = 1; if (vn < -2) { s.hit = Math.max(s.hit, -vn / 10); s.hs = h.nx * lx + h.nz * lz; } } }   // rub, hs: for the sound. It slides along something; the side it was hit on, 1 is the right
   if (!s.lab && !W.inMap(s.x, s.z)) { s.x = ox; s.z = oz; s.wx *= -.3; s.wz *= -.3; s.edge = true; }
   s.vx = vx; s.speed = Math.hypot(s.wx, s.wz); s.slip = av > 3 ? Math.max(Math.abs(ar), Math.abs(af) * .8) : 0; s.skid = clamp((s.slip - .11) * 5, 0, 1) * (s.onRoad ? 1 : .35); if (inp.hand && av > 3) s.skid = Math.max(s.skid, .7); if (Math.max(pw, ws, s.wash) > .3) s.skid = Math.max(s.skid, Math.max(pw * .65, ws * .9, dn, s.wash * .8) * (s.onRoad ? 1 : .35)); s.spinF = Math.max(s.wash, c.awd === .5 ? Math.max(ws, pw * .5) : 0); s.spinR = c.awd === 1 ? 0 : Math.max(ws, dn, pw * .7); if (brk > 0 && !inp.hand) s.skid *= .3;
   // suspension and attitude

@@ -20,7 +20,7 @@ const KIND = {
 };
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rand = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 // second-order filters run in place; the loop is gone through twice so that its end meets its beginning
-function biquad(x, type, f, q, gain = 0) {
+export function biquad(x, type, f, q, gain = 0) {
   const w = 2 * Math.PI * Math.min(f, RATE * .45) / RATE, c = Math.cos(w), a = Math.sin(w) / 2 / q, A = 10 ** (gain / 40); let b0, b1, b2, a0, a1 = -2 * c, a2;
   if (type === 'low') { b1 = 1 - c; b0 = b2 = b1 / 2; a0 = 1 + a; a2 = 1 - a; } else if (type === 'high') { b1 = -1 - c; b0 = b2 = -b1 / 2; a0 = 1 + a; a2 = 1 - a; } else if (type === 'band') { b0 = a; b1 = 0; b2 = -a; a0 = 1 + a; a2 = 1 - a; } else { b0 = 1 + a * A; b1 = a1; b2 = 1 - a * A; a0 = 1 + a / A; a2 = 1 - a / A; }
   b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; const n = x.length, o = new Float32Array(n);
@@ -50,4 +50,4 @@ export function starter(len = .95) {
   const n = Math.round(len * RATE), x = new Float32Array(n), r = rand(9); let ph = 0, cr = 0; for (let i = 0; i < n; i++) { const t = i / RATE, up = 1 - Math.exp(-t / .07), load = .5 + .5 * Math.cos(cr * 2 * Math.PI), v = up * (1 - .16 * load); cr += 7.6 * v / RATE; ph += 455 * v / RATE; const a = ph * 2 * Math.PI; x[i] = (Math.sin(a) * .3 + Math.sin(a * 2.01) * .22 + Math.sin(a * 3) * .14 + Math.sin(a * 5.02) * .07 + (r() * 2 - 1) * .1) * (.55 + .45 * load) * up; }
   biquad(x, 'band', 850, .5); const p = new Float32Array(n); for (let k = 0; k < 7; k++) { const s = Math.round((.09 + k * .131) * RATE); for (let i = 0; i < 2600 && s + i < n; i++) p[s + i] += Math.sin(i / RATE * 2 * Math.PI * 58) * Math.exp(-i / 700) * .5; } { const c = Math.round(.012 * RATE); for (let i = 0; i < c; i++) x[i] += (r() * 2 - 1) * .5 * (1 - i / c); } for (let i = 0; i < n; i++) x[i] = (x[i] + p[i]) * Math.min(1, (n - i) / (.05 * RATE)); return x;
 }
-export function pop() { const n = Math.round(.13 * RATE), x = new Float32Array(n), r = rand(31); for (let i = 0; i < n; i++) x[i] = (r() * 2 - 1) * Math.exp(-i / RATE / .009) * 1.4 + Math.sin(2 * Math.PI * 95 * i / RATE) * Math.exp(-i / RATE / .03) * .7; biquad(x, 'low', 1500, .8); return x; }   // unburnt fuel going off in the exhaust
+export function pop(seed = 31) { const n = Math.round(.13 * RATE), x = new Float32Array(n), r = rand(seed); for (let i = 0; i < n; i++) x[i] = (r() * 2 - 1) * Math.exp(-i / RATE / .009) * 1.4 + Math.sin(2 * Math.PI * 95 * i / RATE) * Math.exp(-i / RATE / .03) * .7; biquad(x, 'low', 1500, .8); return x; }   // unburnt fuel going off in the exhaust

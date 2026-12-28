@@ -197,6 +197,7 @@ export function makePaintball(G) {
     const t = clk(), m = min(1, hypot(mx, my)), dead = !me.alive || phase(t) === 'ready', go = m > .1 && !dead; me.run = go && run && !crouch && my > .3 && !T.fire && !T.zoom; const want = go ? (crouch ? 1.9 : T.zoom ? 2.7 : me.run ? 6.5 : 4.5) * m * (my < -.3 ? .78 : my < .3 ? .88 : 1) : 0, sky = f.vy || f.y > groundH(f.x, f.z) + W.up(f.x, f.z) + .08 ? .2 : 1, a = look.yaw + Math.atan2(-mx, my), body = G.hero(); if (go) { const k = min(1, dt * 10 * sky); f.wx = mix(f.wx || 0, -sin(a) * want, k); f.wz = mix(f.wz || 0, -cos(a) * want, k); } else { const k = min(1, dt * 11 * sky); f.wx = mix(f.wx || 0, 0, k); f.wz = mix(f.wz || 0, 0, k); }
     f.v = hypot(f.wx, f.wz); if (f.v > .2) f.dir = Math.atan2(-f.wx, -f.wz); const ox = f.x, oz = f.z; f.x += f.wx * dt; f.z += f.wz * dt; for (let i = 0; i < 2; i++) { const h = hitWalls(f.x, f.z, .38, f.y); if (h) { f.x += h.nx * h.push; f.z += h.nz * h.push; } } if (hypot(f.x - ox, f.z - oz) > .6) { f.x = ox; f.z = oz; }
     const g = groundH(f.x, f.z) + W.up(f.x, f.z); f.vy -= 14 * dt; f.y += f.vy * dt; if (f.y <= g || f.vy <= 0 && f.y < g + .3) { f.y = g; f.vy = 0; if (G.keys.Space && !dead) { f.vy = 4.7; crouch = false; } } me.vx = f.wx; me.vz = f.wz; if (me.mo) f.th = me.mo.hip;
+    { const p = Math.floor((me.mo?.ph || 0) * 2); if (p !== me.foot && f.v > .8 && !f.vy) G.snd.foot(crouch ? 0 : f.v / 7, true); me.foot = p; }
     body.position.set(f.x, f.y, f.z); body.rotation.y = f.th; body.visible = !G.first() || !me.alive;
   }
 

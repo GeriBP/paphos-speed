@@ -118,12 +118,12 @@ export function makeQuests(G) {
   }
   function race(me) {
     const p = me.s, L = locate(p.x, p.z, R.s, 60, 90); if (L.d < 25) { R.s = L.s; R.off = 0; } else if ((R.off += 1) % 30 === 0) { const w = locate(p.x, p.z, T.end / 2, T.end, T.end); if (w.d < 25) R.s = Math.min(w.s, T.gates[R.gate]?.s ?? T.end); }
-    const g = T.gates[R.gate]; if (g && (hyp(p.x - g.x, p.z - g.z) < 24 || L.d < 12 && L.s > g.s && L.s < g.s + 60)) { R.gate++; G.beep(880, .12); aim(); }
+    const g = T.gates[R.gate]; if (g && (hyp(p.x - g.x, p.z - g.z) < 24 || L.d < 12 && L.s > g.s && L.s < g.s + 60)) { R.gate++; G.gate(R.gate, T.gates.length); aim(); }
     R.place = 1 + all.filter(c => c.home || c.at > R.s).length; if (R.gate >= T.gates.length && hyp(p.x - PARKING.x, p.z - PARKING.z) < PARKING.r) finish();
   }
   function finish() {
     const t = R.t, n = 1 + all.filter(c => c.home).length, first = !rec.best, best = first || t < rec.best, old = rec.best, ahead = all.filter(c => c.home).sort((a, b) => a.t - b.t)[0]; rec.n++; if (n === 1) rec.won++; rec.place = rec.place ? Math.min(rec.place, n) : n; if (best) rec.best = t; G.store();
-    R = null; G.clearGuide(); count(''); G.beep(n === 1 ? 1320 : 880, .5); const say = ['“Table for four? The others are still looking for a space. They’re paying.”', '“So close. You pick the starters, the winner picks your seat.”', '“Third. You don’t pay, but you’re not choosing the wine either.”', '“We already ordered. You’re paying, by the way.”'][n - 1];
+    R = null; G.clearGuide(); count(''); if (n === 1) G.win(); else G.beep(880, .5); const say = ['“Table for four? The others are still looking for a space. They’re paying.”', '“So close. You pick the starters, the winner picks your seat.”', '“Third. You don’t pay, but you’re not choosing the wine either.”', '“We already ordered. You’re paying, by the way.”'][n - 1];
     G.result({ title: n === 1 ? `${TITLE}: you won` : `${TITLE}: ${nth(n)} of 4`, say, rows: [['Time', fmt(t) + (best ? first ? ', your first' : ', a new best' : `, best ${fmt(old)}`)], [n === 1 ? 'Won so far' : 'Behind the winner', n === 1 ? `${rec.won} of ${rec.n}` : `${(t - ahead.t).toFixed(1)} s`]], stars: [['Made it to dinner', 1], ['First or second', n <= 2 ? 1 : 0], ['Won the race', n === 1 ? 1 : 0]], again: start });
   }
   const count = x => { const e = document.getElementById('count'); if (e) e.textContent = x; };
